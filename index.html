@@ -186,7 +186,7 @@ const accountIcons = new Map([
   ['chatgpt','https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128'],
   ['microsoft 365','https://www.google.com/s2/favicons?domain=microsoft365.com&sz=128'],
   ['microsoft entra admin','https://learn.microsoft.com/en-us/entra/fundamentals/media/new-name/microsoft-entra-id-icon.png'],
-  ['project44 container track & trace','https://www.google.com/s2/favicons?domain=project44.com&sz=128'],
+  ['oceans insight','https://www.google.com/s2/favicons?domain=project44.com&sz=128'],
   ['stoneprofits','https://www.stoneprofits.com/favicon.ico'],
   ['workspace one uem','https://static.omnissa.com/sites/default/files/styles/image_to_webp/public/2026-08/Workspace_ONE_Logo_png.webp'],
   ['worldwide express speedship','https://www.google.com/s2/favicons?domain=wwex.com&sz=128']
@@ -332,7 +332,8 @@ function renderAccounts(view, signal) {
         try {
           const url = new URL(record.url);
           if (url.protocol !== 'https:' || url.username || url.password) return [];
-          return [{name:record.name.trim(),username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
+          const name = record.name.trim();
+          return [{name:name.toLowerCase() === 'project44 container track & trace' ? 'Oceans Insight' : name,username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
         } catch { return []; }
       });
       entries.sort((first,second) => first.name.localeCompare(second.name));
