@@ -218,8 +218,7 @@ function render() {
 
 function renderShippingEta(view) {
   const oceanUrl = 'https://ctt.ocean-insights.com/#/shipments?lifecycle_status=0_1_2_3_10&page_size=50&shipmentsubscription__status=0_1&sort_id_date=desc';
-  const parameters = new URLSearchParams({environmentId:'Default-55bb229b-0a24-496b-bc7d-cf904d95086a',workflowName:'Ocean Insights Download Test'});
-  const runUrl = 'ms-powerautomate:/console/flow/run?' + parameters.toString().replace(/\+/g,'%20');
+  const runUrl = "ms-powerautomate:/console/flow/run?environmentid=Default-55bb229b-0a24-496b-bc7d-cf904d95086a&workflowid=7c882df9-b76e-4d58-b5e1-341c052a4bd4&source=Other";
   const signal = resourceRequest.signal;
   const card = node('section','','eta-console');
   card.append(node('h1','Shipping ETA'),node('p','Ocean Insights → Purchasing PO report','eta-subtitle'));
@@ -244,7 +243,7 @@ function renderShippingEta(view) {
   stages.append(...milestones);
   const status = node('p','Ready to launch from this work PC.','eta-status');
   status.setAttribute('role','status');
-  const detail = node('p','If Ocean Insights asks you to sign in, finish signing in and try Run Shipping ETA again.','eta-detail');
+  const detail = node('p','If needed, use Open Ocean Insights first. Leave Containers open, then return here to run the update.','eta-detail');
   card.append(actions,progress,stages,status,detail);
   view.append(card);
 
@@ -306,7 +305,6 @@ function renderShippingEta(view) {
     setStage(1);
     status.textContent = 'Launch requested. Waiting for the export to arrive in OneDrive.';
     detail.textContent = 'Confirm the Power Automate launch if Windows asks.';
-    window.open(oceanUrl,'tritonOceanInsights','noopener');
     window.location.href = runUrl;
     void monitor(started);
   };
