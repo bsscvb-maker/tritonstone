@@ -272,7 +272,9 @@ function renderAccounts(view, signal) {
   layout.append(list,grid);
   const back = node('button','← All websites');
   back.hidden = true;
-  controls.append(back,status,layout);
+  const removed = node('button','Removed accounts');
+  removed.hidden = true;
+  controls.append(back,status,removed,layout);
   const results = node('div','','accounts-results');
   const siteHeading = node('h2','','account-site-heading');
   siteHeading.hidden = true;
@@ -282,6 +284,7 @@ function renderAccounts(view, signal) {
   let entries = [];
   let selected = '';
   let ready = false;
+  let showingRemoved = false;
 
   function editDialog(title,fields,buttonLabel,submit) {
     const dialog = node('dialog','','account-edit-dialog');
@@ -363,6 +366,7 @@ function renderAccounts(view, signal) {
   vaultButton.onclick = () => {
     if (unlockedAccountVault) {
       unlockedAccountVault = undefined;
+      showingRemoved = false;
       selected = '';
       draw();
     } else unlockVault();
@@ -375,7 +379,7 @@ function renderAccounts(view, signal) {
     }
     const vault = unlockedAccountVault;
     const saved = vault.records[entry.id];
-    if (saved) entry = {...entry,...saved,url:new URL(saved.url)};
+    if (saved) entry = {...entry,...saved,url:saved.url ? new URL(saved.url) : entry.url};
     editDialog('Edit account',[
       ['Name','text',entry.name],
       ['Website','url',entry.url.href],
@@ -398,13 +402,49 @@ function renderAccounts(view, signal) {
     });
   }
 
+  function changeAccount(entry,action) {
+    if (!unlockedAccountVault) {
+      unlockVault(() => changeAccount(entry,action));
+      return;
+    }
+    const vault = unlockedAccountVault;
+    const current = vault.records[entry.id] || {};
+    const title = {
+      password:'Remove saved password for ',
+      account:'Remove account and its saved password for ',
+      restore:'Restore account '
+    }[action];
+    const label = {password:'Remove password',account:'Remove account',restore:'Restore account'}[action];
+    editDialog(title + (current.name || entry.name) + '?',[],label,async () => {
+      const saved = {...current};
+      if (action !== 'restore') delete saved.password;
+      if (action === 'account') saved.removed = true;
+      if (action === 'restore') delete saved.removed;
+      const records = {...vault.records,[entry.id]:saved};
+      const version = await writeAccountVault(vault.key,vault.salt,records,vault.version,signal);
+      signal.throwIfAborted();
+      if (unlockedAccountVault === vault) unlockedAccountVault = {...vault,records,version};
+      if (action === 'account') selected = '';
+    });
+  }
+
+  removed.onclick = () => {
+    showingRemoved = !showingRemoved;
+    selected = '';
+    input.value = '';
+    draw();
+  };
+
   function draw() {
     vaultButton.textContent = unlockedAccountVault ? 'Lock vault' : 'Unlock saved accounts';
     list.setAttribute('aria-pressed',accountViewMode === 'list');
     grid.setAttribute('aria-pressed',accountViewMode === 'grid');
-    results.classList.toggle('accounts-list',accountViewMode === 'list' || Boolean(selected));
+    results.classList.toggle('accounts-list',accountViewMode === 'list' || Boolean(selected) || showingRemoved);
     back.hidden = !selected;
-    layout.hidden = Boolean(selected);
+    layout.hidden = Boolean(selected) || showingRemoved;
+    removed.hidden = !unlockedAccountVault;
+    removed.textContent = showingRemoved ? 'Active accounts' : 'Removed accounts';
+    removed.setAttribute('aria-pressed',String(showingRemoved));
     siteHeading.hidden = !selected;
     siteHeading.textContent = selected;
     results.classList.toggle('account-site-logins',Boolean(selected));
@@ -412,14 +452,24 @@ function renderAccounts(view, signal) {
     const query = input.value.trim().toLowerCase();
     const accounts = entries.map(entry => {
       const saved = unlockedAccountVault?.records[entry.id];
-      return saved ? {...entry,...saved,url:new URL(saved.url)} : entry;
+      return saved ? {...entry,...saved,url:saved.url ? new URL(saved.url) : entry.url} : entry;
     });
-    const matches = accounts.filter(entry => (!selected || entry.url.hostname === selected) &&
+    const matches = accounts.filter(entry => Boolean(entry.removed) === showingRemoved && (!selected || entry.url.hostname === selected) &&
       [entry.name,entry.url.hostname,entry.username].some(value => value.toLowerCase().includes(query)));
     status.textContent = matches.length === 1 ? '1 account' : matches.length + ' accounts';
     results.replaceChildren();
     if (!matches.length) {
-      results.append(node('div',query ? 'No accounts match your search.' : 'No accounts yet.','accounts-empty'));
+      results.append(node('div',query ? 'No accounts match your search.' : showingRemoved ? 'No removed accounts.' : 'No accounts yet.','accounts-empty'));
+      return;
+    }
+    if (showingRemoved) {
+      for (const entry of matches) {
+        const card = node('article','','accounts-card account-login');
+        const restore = node('button','Restore account');
+        restore.onclick = () => changeAccount(entry,'restore');
+        card.append(node('h3',entry.name),restore);
+        results.append(card);
+      }
       return;
     }
     if (selected) {
@@ -473,6 +523,14 @@ function renderAccounts(view, signal) {
         const edit = node('button','Edit');
         edit.onclick = () => editAccount(entry);
         actions.append(link,edit);
+        if (entry.password) {
+          const removePassword = node('button','Remove password');
+          removePassword.onclick = () => changeAccount(entry,'password');
+          actions.append(removePassword);
+        }
+        const removeAccount = node('button','Remove account');
+        removeAccount.onclick = () => changeAccount(entry,'account');
+        actions.append(removeAccount);
         detail.append(actions);
         if (entry.notes) detail.append(node('p',entry.notes,'account-notes'));
         results.append(detail);
