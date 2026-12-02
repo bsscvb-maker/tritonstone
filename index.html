@@ -133,6 +133,14 @@ header .account{margin-left:auto}
 .account-login .account-login-actions button,.account-login .account-login-actions a{background:#355f8c;color:#fff;border:1px solid #6487a9;padding:7px 11px}
 .account-login .account-login-actions :is(button,a):hover{background:#47739f}
 .account-login .account-notes{color:#d6e5f4;margin:14px 0 0;font-size:.88rem}
+
+.account-login-fields .account-field{display:flex;align-items:center;gap:9px;min-height:34px}
+.account-field span{min-width:0;overflow-wrap:anywhere}
+.account-copy{position:relative;flex:0 0 34px;width:34px;height:34px;padding:0;color:#f3f8fd;background:#355f8c;border:1px solid #6487a9}
+.account-copy:hover{background:#47739f}
+.account-copy::before,.account-copy::after{content:'';position:absolute;width:9px;height:9px;border:1px solid currentColor;border-radius:2px}
+.account-copy::before{left:10px;top:10px}
+.account-copy::after{left:13px;top:13px;background:inherit}
 </style><header><div><strong>TRITON Management Portal</strong><div><small>Purchasing & Information Technology</small></div></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -256,21 +264,31 @@ function renderAccounts(view, signal) {
         detail.append(node('h3',entry.name));
         const fields = node('dl','','account-login-fields');
         const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.username);
-        fields.append(
-          node('dt','Username'),node('dd',isEmail ? '—' : entry.username || '—'),
-          node('dt','Email'),node('dd',isEmail ? entry.username : '—'),
-          node('dt','Password'),node('dd','Use your password manager','account-password-source')
-        );
+        function accountField(label,value) {
+          const field = node('dd','','account-field');
+          field.append(node('span',value || '—'));
+          if (value) {
+            const copy = node('button','','account-copy');
+            copy.type = 'button';
+            copy.title = 'Copy ' + label.toLowerCase();
+            copy.setAttribute('aria-label',copy.title);
+            copy.onclick = async () => {
+              try {
+                await navigator.clipboard.writeText(value);
+                status.textContent = label + ' copied.';
+              } catch {
+                status.textContent = 'Could not copy. Select the value to copy it manually.';
+              }
+            };
+            field.append(copy);
+          }
+          fields.append(node('dt',label),field);
+        }
+        accountField('Username',isEmail ? '' : entry.username);
+        accountField('Email',isEmail ? entry.username : '');
+        fields.append(node('dt','Password'),node('dd','Unavailable','account-password-source'));
         detail.append(fields);
         const actions = node('div','','account-login-actions');
-        if (entry.username) {
-          const copy = node('button','Copy username');
-          copy.onclick = async () => {
-            try { await navigator.clipboard.writeText(entry.username); status.textContent = 'Username copied.'; }
-            catch { status.textContent = 'Could not copy. You can select the username above.'; }
-          };
-          actions.append(copy);
-        }
         const link = node('a','Website','primary');
         link.href = entry.url.href;
         link.target = '_blank';
