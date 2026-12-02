@@ -151,6 +151,12 @@ header .account{margin-left:auto}
 .account-edit-form textarea{padding:8px;border:1px solid #a6bbd0;border-radius:5px;min-height:76px}
 .account-edit-actions{display:flex;justify-content:flex-end;gap:8px}
 .accounts-heading{flex-wrap:wrap}
+
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;max-width:760px}
+.dashboard-shortcut{display:grid;gap:7px;text-align:left;background:#d3dfe9;color:#243d59;border:1px solid #adbed0;border-radius:10px;padding:18px}
+.dashboard-shortcut:hover{background:#c3d4e4;border-color:#7898b7}
+.dashboard-shortcut strong{font-size:1.05rem}
+.dashboard-shortcut span{color:#425b75}
 </style><header><div><strong>TRITON Management Portal</strong><div><small>Purchasing & Information Technology</small></div></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -159,7 +165,7 @@ function node(tag,text,cls) {
   return element;
 }
 
-const historyStack = ['Accounts'];
+const historyStack = ['Dashboard'];
 let position = 0;
 let current = historyStack[0];
 
@@ -182,7 +188,8 @@ function render() {
   logo.alt = 'Triton Stone Group';
   logo.style.setProperty('filter','grayscale(1) invert(1) contrast(4) brightness(2)','important');
   brand.append(logo,node('small','Management Portal'));
-  brand.onclick = () => go('Accounts');
+  brand.onclick = () => go('Dashboard');
+  if (current === 'Dashboard') brand.setAttribute('aria-current','page');
   const resourcesButton = node('button','Employee Resources',current === 'Employee Resources' ? 'active' : '');
   if (current === 'Employee Resources') resourcesButton.setAttribute('aria-current','page');
   resourcesButton.onclick = () => go('Employee Resources');
@@ -196,11 +203,27 @@ function render() {
   view.replaceChildren();
   if (!el('login').hidden) return;
   resourceRequest = new AbortController();
-  if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
+  if (current === 'Dashboard') renderDashboard(view);
+  else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else {
     view.append(node('h1','Employee Resources'));
     renderResources(view);
   }
+}
+
+function renderDashboard(view) {
+  view.append(node('h1','Dashboard'));
+  const shortcuts = node('div','','dashboard-shortcuts');
+  for (const [name,description] of [
+    ['Accounts','Find saved accounts and open their sign-in sites.'],
+    ['Employee Resources','Browse the employee handbook and onboarding documents.']
+  ]) {
+    const shortcut = node('button','','dashboard-shortcut');
+    shortcut.append(node('strong',name),node('span',description));
+    shortcut.onclick = () => go(name);
+    shortcuts.append(shortcut);
+  }
+  view.append(shortcuts);
 }
 
 const accountIcons = new Map([
