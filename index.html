@@ -141,6 +141,16 @@ header .account{margin-left:auto}
 .account-copy::before,.account-copy::after{content:'';position:absolute;width:9px;height:9px;border:1px solid currentColor;border-radius:2px}
 .account-copy::before{left:10px;top:10px}
 .account-copy::after{left:13px;top:13px;background:inherit}
+
+.account-edit-dialog{width:min(92vw,480px);border:1px solid #7798bd;border-radius:12px;color:#24344a;background:#edf3f9;padding:22px}
+.account-edit-dialog::backdrop{background:#172a4190}
+.account-edit-form{display:grid;gap:12px;margin:0}
+.account-edit-form h2,.account-edit-form p{margin:0}
+.account-edit-form label{display:grid;gap:5px;font-weight:600}
+.account-edit-form input,.account-edit-form textarea{width:100%;font:inherit}
+.account-edit-form textarea{padding:8px;border:1px solid #a6bbd0;border-radius:5px;min-height:76px}
+.account-edit-actions{display:flex;justify-content:flex-end;gap:8px}
+.accounts-heading{flex-wrap:wrap}
 </style><header><div><strong>TRITON Management Portal</strong><div><small>Purchasing & Information Technology</small></div></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -176,7 +186,10 @@ function render() {
   const resourcesButton = node('button','Employee Resources',current === 'Employee Resources' ? 'active' : '');
   if (current === 'Employee Resources') resourcesButton.setAttribute('aria-current','page');
   resourcesButton.onclick = () => go('Employee Resources');
-  nav.replaceChildren(brand,node('div','MODULES','nav-label'),resourcesButton);
+  const accountsButton = node('button','Accounts',current === 'Accounts' ? 'active' : '');
+  if (current === 'Accounts') accountsButton.setAttribute('aria-current','page');
+  accountsButton.onclick = () => go('Accounts');
+  nav.replaceChildren(brand,node('div','MODULES','nav-label'),accountsButton,resourcesButton);
   el('back').disabled = position === 0;
   el('forward').disabled = position === historyStack.length - 1;
   const view = el('view');
@@ -202,11 +215,42 @@ const accountIcons = new Map([
 ]);
 let accountViewMode = 'grid';
 
+const accountVaultStorage = 'triton.accounts.vault.v1';
+let unlockedAccountVault;
+const encodeVaultBytes = bytes => btoa(String.fromCharCode(...bytes));
+const decodeVaultBytes = value => Uint8Array.from(atob(value),character => character.charCodeAt(0));
+
+async function deriveAccountVaultKey(passphrase,salt) {
+  const material = await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+
+async function writeAccountVault(key,salt,records,expected,signal) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = new TextEncoder().encode(JSON.stringify(records));
+  let encrypted;
+  try { encrypted = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes)); }
+  finally { bytes.fill(0); }
+  const encoded = JSON.stringify({salt:encodeVaultBytes(salt),iv:encodeVaultBytes(iv),data:btoa(Array.from(encrypted,byte => String.fromCharCode(byte)).join(''))});
+  const save = () => {
+    signal.throwIfAborted();
+    if (localStorage.getItem(accountVaultStorage) !== expected) throw Error('Vault changed in another tab. Reload and try again.');
+    localStorage.setItem(accountVaultStorage,encoded);
+  };
+  if (navigator.locks) await navigator.locks.request(accountVaultStorage,save);
+  else save();
+  return encoded;
+}
+
 function renderAccounts(view, signal) {
   const page = node('div','','accounts-page');
   const heading = node('section','','accounts-heading');
   const refresh = node('button','Refresh');
-  heading.append(node('h1','Accounts'),refresh);
+  const vaultButton = node('button','Unlock saved accounts');
+  const headingActions = node('div','','accounts-layout-controls');
+  headingActions.append(vaultButton,refresh);
+  heading.append(node('h1','Accounts'),headingActions);
 
   const form = node('form','','accounts-search');
   const field = node('div','','accounts-search-field');
@@ -239,7 +283,123 @@ function renderAccounts(view, signal) {
   let selected = '';
   let ready = false;
 
+  function editDialog(title,fields,buttonLabel,submit) {
+    const dialog = node('dialog','','account-edit-dialog');
+    const editor = node('form','','account-edit-form');
+    editor.append(node('h2',title));
+    const inputs = new Map();
+    for (const [label,type,value] of fields) {
+      const field = node('label',label);
+      const control = type === 'textarea' ? node('textarea','') : document.createElement('input');
+      if (type !== 'textarea') control.type = type;
+      if (type === 'password') control.autocomplete = 'new-password';
+      control.value = value;
+      field.append(control);
+      inputs.set(label,control);
+      editor.append(field);
+    }
+    const feedback = node('p','');
+    feedback.setAttribute('role','status');
+    const actions = node('div','','account-edit-actions');
+    const cancel = node('button','Cancel');
+    cancel.type = 'button';
+    cancel.onclick = () => dialog.close();
+    const save = node('button',buttonLabel,'primary');
+    actions.append(cancel,save);
+    editor.append(feedback,actions);
+    dialog.append(editor);
+    page.append(dialog);
+    dialog.addEventListener('close',() => {
+      for (const control of inputs.values()) control.value = '';
+      dialog.remove();
+    });
+    signal.addEventListener('abort',() => { if (dialog.open) dialog.close(); },{once:true});
+    dialog.addEventListener('cancel',event => { if (save.disabled) event.preventDefault(); });
+    editor.onsubmit = async event => {
+      event.preventDefault();
+      save.disabled = true;
+      cancel.disabled = true;
+      feedback.textContent = '';
+      try {
+        const afterSave = await submit(Object.fromEntries([...inputs].map(([label,input]) => [label,input.value])));
+        signal.throwIfAborted();
+        dialog.close();
+        draw();
+        afterSave?.();
+      } catch (error) {
+        if (!signal.aborted) feedback.textContent = error.message;
+      } finally { save.disabled = false; cancel.disabled = false; }
+    };
+    dialog.showModal();
+  }
+
+  function unlockVault(afterUnlock) {
+    const existing = localStorage.getItem(accountVaultStorage);
+    const fields = [['Vault passphrase','password','']];
+    if (!existing) fields.push(['Confirm passphrase','password','']);
+    editDialog(existing ? 'Unlock saved accounts' : 'Create a vault on this device',fields,existing ? 'Unlock' : 'Create vault',async values => {
+      const passphrase = values['Vault passphrase'];
+      if (!existing && (passphrase.length < 12 || passphrase !== values['Confirm passphrase'])) {
+        throw Error('Use at least 12 characters and enter the same passphrase twice.');
+      }
+      const envelope = existing && JSON.parse(existing);
+      const salt = envelope ? decodeVaultBytes(envelope.salt) : crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveAccountVaultKey(passphrase,salt);
+      let records = {};
+      if (envelope) {
+        try {
+          const plaintext = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:decodeVaultBytes(envelope.iv)},key,decodeVaultBytes(envelope.data)));
+          try { records = JSON.parse(new TextDecoder().decode(plaintext)); }
+          finally { plaintext.fill(0); }
+        } catch { throw Error('Could not unlock the vault. Check your passphrase.'); }
+      }
+      const version = envelope ? existing : await writeAccountVault(key,salt,records,null,signal);
+      signal.throwIfAborted();
+      unlockedAccountVault = {key,salt,records,version};
+      return afterUnlock;
+    });
+  }
+
+  vaultButton.onclick = () => {
+    if (unlockedAccountVault) {
+      unlockedAccountVault = undefined;
+      selected = '';
+      draw();
+    } else unlockVault();
+  };
+
+  function editAccount(entry) {
+    if (!unlockedAccountVault) {
+      unlockVault(() => editAccount(entry));
+      return;
+    }
+    const vault = unlockedAccountVault;
+    const saved = vault.records[entry.id];
+    if (saved) entry = {...entry,...saved,url:new URL(saved.url)};
+    editDialog('Edit account',[
+      ['Name','text',entry.name],
+      ['Website','url',entry.url.href],
+      ['Username','text',entry.username],
+      ['Password','password',entry.password || ''],
+      ['Notes','textarea',entry.notes]
+    ],'Save',async values => {
+      if (!values.Name.trim()) throw Error('Enter an account name.');
+      let url;
+      try { url = new URL(values.Website); } catch { throw Error('Enter a valid HTTPS website.'); }
+      if (url.protocol !== 'https:' || url.username || url.password) throw Error('Enter a valid HTTPS website.');
+      const records = {...vault.records,[entry.id]:{
+        name:values.Name.trim(),url:url.href,username:values.Username.trim(),password:values.Password,notes:values.Notes
+      }};
+      const version = await writeAccountVault(vault.key,vault.salt,records,vault.version,signal);
+      signal.throwIfAborted();
+      if (unlockedAccountVault === vault) unlockedAccountVault = {...vault,records,version};
+      selected = url.hostname;
+      input.value = '';
+    });
+  }
+
   function draw() {
+    vaultButton.textContent = unlockedAccountVault ? 'Lock vault' : 'Unlock saved accounts';
     list.setAttribute('aria-pressed',accountViewMode === 'list');
     grid.setAttribute('aria-pressed',accountViewMode === 'grid');
     results.classList.toggle('accounts-list',accountViewMode === 'list' || Boolean(selected));
@@ -250,7 +410,11 @@ function renderAccounts(view, signal) {
     results.classList.toggle('account-site-logins',Boolean(selected));
     if (!ready) return;
     const query = input.value.trim().toLowerCase();
-    const matches = entries.filter(entry => (!selected || entry.url.hostname === selected) &&
+    const accounts = entries.map(entry => {
+      const saved = unlockedAccountVault?.records[entry.id];
+      return saved ? {...entry,...saved,url:new URL(saved.url)} : entry;
+    });
+    const matches = accounts.filter(entry => (!selected || entry.url.hostname === selected) &&
       [entry.name,entry.url.hostname,entry.username].some(value => value.toLowerCase().includes(query)));
     status.textContent = matches.length === 1 ? '1 account' : matches.length + ' accounts';
     results.replaceChildren();
@@ -264,9 +428,10 @@ function renderAccounts(view, signal) {
         detail.append(node('h3',entry.name));
         const fields = node('dl','','account-login-fields');
         const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.username);
-        function accountField(label,value) {
+        function accountField(label,value,masked = false) {
           const field = node('dd','','account-field');
-          field.append(node('span',value || '—'));
+          const display = node('span',value ? (masked ? '••••••••' : value) : '—');
+          field.append(display);
           if (value) {
             const copy = node('button','','account-copy');
             copy.type = 'button';
@@ -281,19 +446,33 @@ function renderAccounts(view, signal) {
               }
             };
             field.append(copy);
+            if (masked) {
+              const reveal = node('button','Show');
+              reveal.type = 'button';
+              reveal.setAttribute('aria-label','Show password');
+              reveal.onclick = () => {
+                const showing = reveal.textContent === 'Show';
+                display.textContent = showing ? value : '••••••••';
+                reveal.textContent = showing ? 'Hide' : 'Show';
+                reveal.setAttribute('aria-label',showing ? 'Hide password' : 'Show password');
+              };
+              field.append(reveal);
+            }
           }
           fields.append(node('dt',label),field);
         }
         accountField('Username',isEmail ? '' : entry.username);
         accountField('Email',isEmail ? entry.username : '');
-        fields.append(node('dt','Password'),node('dd','Unavailable','account-password-source'));
+        accountField('Password',entry.password,true);
         detail.append(fields);
         const actions = node('div','','account-login-actions');
         const link = node('a','Website','primary');
         link.href = entry.url.href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        actions.append(link);
+        const edit = node('button','Edit');
+        edit.onclick = () => editAccount(entry);
+        actions.append(link,edit);
         detail.append(actions);
         if (entry.notes) detail.append(node('p',entry.notes,'account-notes'));
         results.append(detail);
@@ -352,7 +531,8 @@ function renderAccounts(view, signal) {
           const url = new URL(record.url);
           if (url.protocol !== 'https:' || url.username || url.password) return [];
           const name = record.name.trim();
-          return [{name:name.toLowerCase() === 'project44 container track & trace' ? 'Oceans Insight' : name,username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
+          const id = JSON.stringify([url.href,record.username]);
+          return [{id,name:name.toLowerCase() === 'project44 container track & trace' ? 'Oceans Insight' : name,username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
         } catch { return []; }
       });
       entries.sort((first,second) => first.name.localeCompare(second.name));
@@ -396,6 +576,7 @@ const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const oneDriveReady = guid.test(oneDriveConfig.tenantId) && guid.test(oneDriveConfig.clientId);
 
 function clearResources() {
+  unlockedAccountVault = undefined;
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
