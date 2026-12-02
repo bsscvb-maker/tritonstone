@@ -273,12 +273,25 @@ function renderShippingEta(view) {
           }
         }
         if (exportFile) {
-          status.textContent = 'Export received. Check run history for the Excel result.';
-          return;
+          try {
+            const receipt = await downloadDriveFile(['Ocean Insights Status',exportFile.name + '.result.json'],auth.accessToken,signal);
+            const raw = new TextDecoder().decode(receipt.bytes);
+            const result = JSON.parse(raw.replace(/("dryRun"\s*:\s*)(True|False)\b/g,(_,key,value) => key + value.toLowerCase()));
+            if (result.dryRun !== false || !Number.isSafeInteger(result.written) || result.written < 0 ||
+                !Number.isSafeInteger(result.eligibleRows) || result.eligibleRows < result.written) {
+              throw new Error('Unexpected completion receipt.');
+            }
+            setStage(3);
+            status.textContent = result.written === 0 ? 'Complete. No blank ETAs needed updating.' : 'Complete. Updated ' + result.written + ' NEW ETA cells.';
+            detail.textContent = (result.eligibleRows - result.written) + ' eligible rows remained blank in this run.';
+            return;
+          } catch (error) {
+            if (!(error instanceof OneDriveFileError) || !error.message.includes('missing')) throw error;
+          }
         }
         await new Promise(resolve => window.setTimeout(resolve,5000));
       }
-      if (!signal.aborted) status.textContent = 'No new export was detected. Check Ocean Insights sign-in and any Windows prompt.';
+      if (!signal.aborted) status.textContent = exportFile ? 'Export received. Excel confirmation is still pending. Check run history for the latest result.' : 'No new export was detected. Check Ocean Insights sign-in and any Windows prompt.';
     } catch {
       if (!signal.aborted) status.textContent = 'The portal could not verify this run. Check Power Automate run history for the result.';
     } finally {
