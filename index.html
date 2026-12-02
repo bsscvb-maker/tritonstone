@@ -169,14 +169,14 @@ function render() {
 }
 
 const accountIcons = new Map([
-  ['online.adp.com','https://online.adp.com/favicon.ico'],
-  ['chatgpt.com','https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128'],
-  ['www.microsoft365.com','https://www.google.com/s2/favicons?domain=microsoft365.com&sz=128'],
-  ['entra.microsoft.com','https://learn.microsoft.com/en-us/entra/fundamentals/media/new-name/microsoft-entra-id-icon.png'],
-  ['ctt.ocean-insights.com','https://www.google.com/s2/favicons?domain=project44.com&sz=128'],
-  ['tritonno.stoneprofits.com','https://www.stoneprofits.com/favicon.ico'],
-  ['cn927.awmdm.com','https://static.omnissa.com/sites/default/files/styles/image_to_webp/public/2026-08/Workspace_ONE_Logo_png.webp'],
-  ['www.speedship.com','https://www.google.com/s2/favicons?domain=wwex.com&sz=128']
+  ['adp','https://online.adp.com/favicon.ico'],
+  ['chatgpt','https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128'],
+  ['microsoft 365','https://www.google.com/s2/favicons?domain=microsoft365.com&sz=128'],
+  ['microsoft entra admin','https://learn.microsoft.com/en-us/entra/fundamentals/media/new-name/microsoft-entra-id-icon.png'],
+  ['project44 container track & trace','https://www.google.com/s2/favicons?domain=project44.com&sz=128'],
+  ['stoneprofits','https://www.stoneprofits.com/favicon.ico'],
+  ['workspace one uem','https://static.omnissa.com/sites/default/files/styles/image_to_webp/public/2026-08/Workspace_ONE_Logo_png.webp'],
+  ['worldwide express speedship','https://www.google.com/s2/favicons?domain=wwex.com&sz=128']
 ]);
 let accountViewMode = 'grid';
 
@@ -269,7 +269,7 @@ function renderAccounts(view, signal) {
       const card = node('button','','accounts-card account-card-header');
       const badge = node('span',entry.name[0].toUpperCase(),'account-mark account-icon');
       badge.setAttribute('aria-hidden','true');
-      const icon = accountIcons.get(host);
+      const icon = accountIcons.get(entry.name.toLowerCase());
       if (icon) {
         const image = document.createElement('img');
         image.alt = '';
