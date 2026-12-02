@@ -273,22 +273,12 @@ function renderShippingEta(view) {
           }
         }
         if (exportFile) {
-          try {
-            const report = await downloadDriveFile(['Ocean Insights Status',exportFile.name + '.result.json'],auth.accessToken,signal);
-            const result = JSON.parse(new TextDecoder().decode(report.bytes));
-            if (result.dryRun === false && Number.isSafeInteger(result.written) && result.written >= 0) {
-              setStage(3);
-              status.textContent = result.written === 0 ? 'Complete. No blank ETAs needed updating.' : 'Complete. Updated ' + result.written + ' NEW ETA cells.';
-              detail.textContent = Number.isSafeInteger(result.eligibleRows) ? 'Eligible blank rows at the start of the Excel step: ' + result.eligibleRows + '.' : exportFile.name;
-              return;
-            }
-          } catch (error) {
-            if (!(error instanceof OneDriveFileError) || !error.message.includes('missing')) throw error;
-          }
+          status.textContent = 'Export received. Check run history for the Excel result.';
+          return;
         }
         await new Promise(resolve => window.setTimeout(resolve,5000));
       }
-      if (!signal.aborted) status.textContent = exportFile ? 'Export received. Check run history for the Excel result.' : 'No new export was detected. Check Ocean Insights sign-in and any Windows prompt.';
+      if (!signal.aborted) status.textContent = 'No new export was detected. Check Ocean Insights sign-in and any Windows prompt.';
     } catch {
       if (!signal.aborted) status.textContent = 'The portal could not verify this run. Check Power Automate run history for the result.';
     } finally {
