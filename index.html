@@ -196,7 +196,10 @@ function render() {
   const accountsButton = node('button','Accounts',current === 'Accounts' ? 'active' : '');
   if (current === 'Accounts') accountsButton.setAttribute('aria-current','page');
   accountsButton.onclick = () => go('Accounts');
-  nav.replaceChildren(brand,node('div','MODULES','nav-label'),accountsButton,resourcesButton);
+  const shippingButton = node('button','Shipping ETA',current === 'Shipping ETA' ? 'active' : '');
+  if (current === 'Shipping ETA') shippingButton.setAttribute('aria-current','page');
+  shippingButton.onclick = () => go('Shipping ETA');
+  nav.replaceChildren(brand,node('div','MODULES','nav-label'),accountsButton,resourcesButton,shippingButton);
   el('back').disabled = position === 0;
   el('forward').disabled = position === historyStack.length - 1;
   const view = el('view');
@@ -205,10 +208,24 @@ function render() {
   resourceRequest = new AbortController();
   if (current === 'Dashboard') renderDashboard(view);
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
+  else if (current === 'Shipping ETA') renderShippingEta(view);
   else {
     view.append(node('h1','Employee Resources'));
     renderResources(view);
   }
+}
+
+function renderShippingEta(view) {
+  view.append(node('h1','Shipping ETA'));
+  view.append(node('p','Downloads the Ocean Insights export and fills blank NEW ETA cells for Booked and In Transit rows. Each carrier ETA gets three calendar days added.'));
+  const start = node('button','Run Shipping ETA','dashboard-shortcut');
+  const parameters = new URLSearchParams({
+    environmentId: 'Default-55bb229b-0a24-496b-bc7d-cf904d95086a',
+    workflowName: 'Ocean Insights Download Test'
+  });
+  const runUrl = 'ms-powerautomate:/console/flow/run?' + parameters.toString().replace(/\+/g,'%20');
+  start.onclick = () => { window.location.href = runUrl; };
+  view.append(start,node('p','Run this on the Triton PC where Power Automate is signed in. Keep Ocean Insights open in Chrome on the Containers page. Windows or Power Automate may ask you to confirm.'));
 }
 
 function renderDashboard(view) {
@@ -216,7 +233,8 @@ function renderDashboard(view) {
   const shortcuts = node('div','','dashboard-shortcuts');
   for (const [name,description] of [
     ['Accounts','Find saved accounts and open their sign-in sites.'],
-    ['Employee Resources','Browse the employee handbook and onboarding documents.']
+    ['Employee Resources','Browse the employee handbook and onboarding documents.'],
+    ['Shipping ETA','Run the Ocean Insights update for the PO report.']
   ]) {
     const shortcut = node('button','','dashboard-shortcut');
     shortcut.append(node('strong',name),node('span',description));
