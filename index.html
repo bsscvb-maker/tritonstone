@@ -52,14 +52,17 @@ td,th{text-align:left;padding:12px;border-bottom:1px solid var(--line)}
 .hr-page mark{background:#ffe68a;color:#262626}
 .hr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .hr-tabs button.active{background:var(--blue);color:white}
-.login{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:radial-gradient(ellipse at top,#214a79,#101f35 70%)}
+.login{position:fixed;inset:0;z-index:10;display:grid;place-items:safe center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 15%,#23486d 0%,#12263e 52%,#0e1c30 100%)}
 body:has(.login:not([hidden])){overflow:hidden}
-.login-card{width:min(100%,420px);padding:clamp(20px,6vw,40px);display:grid;gap:18px;background:#162e4c;border:1px solid #54749b;border-radius:20px;box-shadow:0 20px 55px #070f2280}
-.login-mark{width:100%;mix-blend-mode:screen}
-.login-logo{display:block;width:100%;max-height:150px;object-fit:contain}
-.microsoft-login{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;background:#fff;color:#182338}
-#authMessage{display:block;color:#ffd3d0;font-size:.95rem}
-#authStatus{color:#e1edff;font-size:.95rem}
+.login-card{width:min(100%,440px);padding:clamp(24px,7vw,40px);display:grid;gap:22px;background:linear-gradient(155deg,#1c3755,#142a44);border:1px solid #7798ba55;border-radius:24px;box-shadow:0 24px 64px #070f2266}
+.login-mark{position:relative;width:100%;aspect-ratio:3 / 1;overflow:hidden;mix-blend-mode:screen}
+.login-logo{position:absolute;top:50%;left:0;display:block;width:100%;height:auto;transform:translateY(-50%)}
+#signin{display:grid;justify-items:center}
+.microsoft-login{display:flex;align-items:center;justify-content:center;gap:10px;width:min(100%,260px);min-height:48px;padding:9px 12px;border-radius:10px;background:#fff;color:#182338;font-size:.9375rem}
+.microsoft-login:not(:disabled):hover{background:#eef5fd}
+.login-card .microsoft-login:focus-visible{outline-color:#a6ccff}
+#authMessage{display:block;padding:12px 14px;border:1px solid #e5a8a440;border-radius:10px;background:#100e1c33;color:#ffd9d6;font-size:.9rem;overflow-wrap:anywhere}
+#authStatus{color:#e1edff;font-size:.9rem;text-align:center}
 #authStatus:empty,#authMessage:empty{display:none}
 .hr-reader{border:1px solid #c5d4e3;border-radius:12px;background:#f6f9fc;overflow:hidden}
 .hr-reader-header{padding:18px 20px;background:white;border-bottom:1px solid #c5d4e3}
