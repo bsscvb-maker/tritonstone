@@ -1017,6 +1017,19 @@ function readingSections(pages, headings) {
   return sections.filter(section => section.pages.length);
 }
 
+function handbookSections(sections) {
+  const [opening, ...policies] = sections;
+  const titlePage = opening?.heading === 'Front matter'
+    ? opening.pages.find(page => page.number === 2 && handbookCoverParts(page))
+    : null;
+  if (!titlePage) return sections;
+  return [{heading:'Title Page',pages:[titlePage]}, ...policies];
+}
+
+function handbookCoverParts(page) {
+  return page.text.match(/^(Triton Stone)\s+(Triton Stone Handbook)\s+(.+)$/i)?.slice(1);
+}
+
 async function extractResource(file, signal) {
   const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
   signal.throwIfAborted();
@@ -1128,6 +1141,9 @@ function renderResources(view) {
     layout.append(sidebar,content);
     result.replaceChildren(layout);
 
+    const documentSections = resource.route === 'Handbook'
+      ? handbookSections(documentData.sections)
+      : documentData.sections;
     let selected = 0;
     let readingAll = false;
     let collapsed = false;
@@ -1149,14 +1165,14 @@ function renderResources(view) {
         details.open = !collapsed;
         for (const page of entry.pages) {
           const body = node('div','','hr-page-body');
-          if (entry.section.heading !== 'Page ' + page.number) {
+          if (entry.section.heading !== 'Title Page' && entry.section.heading !== 'Page ' + page.number) {
             body.append(node('small','Page ' + page.number,'hr-document-page'));
           }
           if (resource.route === 'Handbook' && page.number === 2) {
             const cover = node('div','','hr-cover');
-            const parts = page.text.match(/^(Triton Stone)\s+(Triton Stone Handbook)\s+(.+)$/i);
+            const parts = handbookCoverParts(page);
             if (parts) {
-              for (const [index,part] of parts.slice(1).entries()) {
+              for (const [index,part] of parts.entries()) {
                 const line = node(index === 1 ? 'h4' : 'p','');
                 appendHighlights(line,part,matcher);
                 cover.append(line);
@@ -1190,7 +1206,7 @@ function renderResources(view) {
       toc.replaceChildren();
       entries = [];
       const matches = new Set();
-      documentData.sections.forEach((section,index) => {
+      documentSections.forEach((section,index) => {
         const pages = section.pages.filter(page => terms.every(term => (section.heading + ' ' + page.text).toLowerCase().includes(term)));
         if (!pages.length) return;
         pages.forEach(page => matches.add(page.number));
