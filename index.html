@@ -330,7 +330,7 @@ function renderShippingEta(view) {
   stages.append(...milestones);
   const status = node('p','Ready to launch from this work PC.','eta-status');
   status.setAttribute('role','status');
-  const detail = node('p','If needed, use Open Ocean Insights first. Leave Containers open, then return here to run the update.','eta-detail');
+  const detail = node('p','Power Automate opens Ocean Insights. You can watch the run here.','eta-detail');
   card.append(actions,progressHeading,progress,stages,status,detail);
   view.append(card);
 
