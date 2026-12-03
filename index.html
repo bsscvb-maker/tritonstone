@@ -82,7 +82,12 @@ body:has(.login:not([hidden])){overflow:hidden}
 .hr-reader .hr-page{margin:0 0 10px;border-color:#c5d4e3;color:#24344a}
 .hr-reader .hr-page summary{color:#254967}
 .hr-reader .hr-page h4{margin:6px 18px 0;color:#506780;font-size:.8rem}
-.hr-reader .hr-page p{margin:7px 0 18px;max-width:88ch}
+.hr-reader .hr-page p{margin:0 0 1em;max-width:72ch}
+.hr-page-body{padding:10px clamp(16px,4vw,36px) 18px;font-size:1rem}
+.hr-cover{padding:clamp(24px,6vw,68px) 16px;text-align:center}
+.hr-cover h4{font-size:clamp(1.4rem,4vw,2.35rem)!important;margin:8px 0 12px!important;color:var(--ink)!important}
+.hr-reader .hr-cover p{margin:0 auto 8px;color:var(--muted)}
+.hr-reader .hr-document-page{display:block;margin-bottom:12px;font-size:.8rem}
 @media(max-width:900px){
   .hr-reader .hr-layout{grid-template-columns:1fr}
   .hr-reader .hr-layout aside{border-right:0;border-bottom:1px solid #c5d4e3}
@@ -247,19 +252,51 @@ function node(tag,text,cls) {
   return element;
 }
 
-const historyStack = ['Dashboard'];
-let position = 0;
-let current = historyStack[0];
+const portalRoot = new URL('/tritonstone/',location.origin);
+const routes = new Map([
+  ['Dashboard',''],
+  ['Accounts','accounts/'],
+  ['Employee Resources','employee-resources/'],
+  ['Shipping ETA','shipping/'],
+  ['Handbook','employee-resources/handbook/'],
+  ['Onboarding','employee-resources/onboarding/']
+]);
+const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
+const initialUrl = new URL(location.href);
+const entryRoute = initialUrl.searchParams.get('portal-section');
+if (entryRoute !== null && routes.has(entryRoute)) {
+  initialUrl.pathname = new URL(routes.get(entryRoute),portalRoot).pathname;
+  initialUrl.searchParams.delete('portal-section');
+  history.replaceState(history.state,'',initialUrl);
+}
+let position = history.state?.portalPosition ?? 0;
+let furthestPosition = position;
+let current;
+let resourceIndex;
+
+function selectRoute() {
+  const route = routeNames.get(location.pathname) ?? 'Dashboard';
+  current = route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
+  resourceIndex = route === 'Onboarding' ? 1 : 0;
+}
 
 function go(name) {
-  if (name !== current) {
-    historyStack.splice(position + 1,historyStack.length - position - 1,name);
-    position++;
-    current = name;
+  const url = new URL(routes.get(name),portalRoot);
+  if (location.pathname !== url.pathname) {
+    history.pushState({portalPosition:++position},'',url);
+    furthestPosition = position;
   }
+  selectRoute();
   render();
   window.scrollTo(0,0);
 }
+
+selectRoute();
+window.addEventListener('popstate',() => {
+  position = history.state?.portalPosition ?? 0;
+  selectRoute();
+  render();
+});
 
 function render() {
   resourceRequest?.abort();
@@ -287,7 +324,7 @@ function render() {
   if (current === 'Dashboard') home.setAttribute('aria-current','page');
   nav.replaceChildren(brand,home,accountsButton,resourcesButton,shippingButton);
   el('back').disabled = position === 0;
-  el('forward').disabled = position === historyStack.length - 1;
+  el('forward').disabled = position === furthestPosition;
   const view = el('view');
   view.replaceChildren();
   if (!el('login').hidden) return;
@@ -841,10 +878,9 @@ const oneDriveConfig = Object.freeze({
 });
 const graphScope = ['Files.Read'];
 const resources = [
-  {title:'Triton Stone Handbook – 2026', folder:'Employee Handbook', filename:'Triton Stone Handbook - 2026.pdf'},
-  {title:'Employee Onboarding – November 30, 2026', folder:'Employee Onboarding', filename:'Employee Onboarding - November 30, 2026.pdf'}
+  {route:'Handbook', title:'Triton Stone Handbook – 2026', folder:'Employee Handbook', filename:'Triton Stone Handbook - 2026.pdf'},
+  {route:'Onboarding', title:'Employee Onboarding – November 30, 2026', folder:'Employee Onboarding', filename:'Employee Onboarding - November 30, 2026.pdf'}
 ];
-let resourceIndex = 0;
 let resourceRequest;
 let microsoft;
 let microsoftAccount;
@@ -1047,7 +1083,7 @@ function renderResources(view) {
   resources.forEach((resource,index) => {
     const tab = node('button',resource.title,index === resourceIndex ? 'active' : '');
     tab.setAttribute('aria-pressed',index === resourceIndex);
-    tab.onclick = () => { resourceIndex = index; render(); };
+    tab.onclick = () => go(resource.route);
     tabs.append(tab);
   });
   const resource = resources[resourceIndex];
@@ -1112,12 +1148,30 @@ function renderResources(view) {
         details.append(summary);
         details.open = !collapsed;
         for (const page of entry.pages) {
-          if (entry.section.heading !== 'Page ' + page.number) details.append(node('h4','Page ' + page.number));
-          for (const paragraph of (page.text || 'No searchable text on this page.').split('\n\n')) {
-            const body = node('p','');
-            appendHighlights(body,paragraph,matcher);
-            details.append(body);
+          const body = node('div','','hr-page-body');
+          if (entry.section.heading !== 'Page ' + page.number) {
+            body.append(node('small','Page ' + page.number,'hr-document-page'));
           }
+          if (resource.route === 'Handbook' && page.number === 2) {
+            const cover = node('div','','hr-cover');
+            const parts = page.text.match(/^(Triton Stone)\s+(Triton Stone Handbook)\s+(.+)$/i);
+            if (parts) {
+              for (const [index,part] of parts.slice(1).entries()) {
+                const line = node(index === 1 ? 'h4' : 'p','');
+                appendHighlights(line,part,matcher);
+                cover.append(line);
+              }
+              body.append(cover);
+              details.append(body);
+              continue;
+            }
+          }
+          for (const paragraph of (page.text || 'No searchable text on this page.').split('\n\n')) {
+            const line = node('p','');
+            appendHighlights(line,paragraph,matcher);
+            body.append(line);
+          }
+          details.append(body);
         }
         sections.append(details);
       }
@@ -1191,8 +1245,8 @@ function renderResources(view) {
   else void openResource();
 }
 
-el('back').onclick=()=>{if(position>0){current=historyStack[--position];render()}};
-el('forward').onclick=()=>{if(position<historyStack.length-1){current=historyStack[++position];editing=-1;render()}};
+el('back').onclick=()=>history.back();
+el('forward').onclick=()=>history.forward();
 el('refresh').onclick=()=>location.reload();
 
 const sessionKey = 'triton.microsoft.session.v1';
@@ -1285,7 +1339,7 @@ async function initializeMicrosoft() {
       auth:{
         clientId:oneDriveConfig.clientId,
         authority:'https://login.microsoftonline.com/' + oneDriveConfig.tenantId,
-        redirectUri:new URL('microsoft-auth.html',location.href).href
+        redirectUri:new URL('microsoft-auth.html',portalRoot).href
       },
       cache:{cacheLocation:'sessionStorage'}
     });
