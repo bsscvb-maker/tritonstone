@@ -194,7 +194,7 @@ header .account{margin-left:auto}
 .dashboard-shortcut:hover{background:#c3d4e4;border-color:#7898b7}
 .dashboard-shortcut strong{font-size:1.05rem}
 .dashboard-shortcut span{color:#425b75}
-.eta-console{max-width:850px;margin:0 auto;padding:clamp(20px,4vw,38px);border:1px solid #334d68;border-radius:16px;background:#101d2f;color:#edf5ff;box-shadow:0 16px 38px #07142322}.eta-console h1{margin:0;font-size:clamp(28px,4vw,38px);letter-spacing:-.045em}.eta-subtitle,.eta-detail{color:#aebfd4}.eta-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:24px 0}.eta-actions a{color:#b5d9ff}.eta-run{background:#8bc4ff;color:#10213a;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}.eta-run:disabled{opacity:.65;cursor:wait}.eta-console progress{display:block;width:100%;height:10px;accent-color:#54a7ff}.eta-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:12px;list-style:none;padding:0;margin:16px 0}.eta-stages li{border:1px solid #354b64;border-radius:8px;padding:12px;color:#b2c4d8}.eta-stages li[data-state=done]{border-color:#56b99d;color:#c1ffe9}.eta-stages li[data-state=pending]{border-color:#69b3ff;color:#fff}.eta-status{font-weight:650;margin:20px 0 5px}.eta-detail{overflow-wrap:anywhere;margin:0}
+.eta-console{max-width:850px;margin:0 auto;padding:clamp(20px,4vw,38px);border:1px solid #334d68;border-radius:16px;background:#101d2f;color:#edf5ff;box-shadow:0 16px 38px #07142322}.eta-console h1{margin:0;font-size:clamp(28px,4vw,38px);letter-spacing:-.045em}.eta-subtitle,.eta-detail{color:#aebfd4}.eta-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:24px 0}.eta-actions a{color:#b5d9ff}.eta-run{background:#8bc4ff;color:#10213a;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}.eta-run:disabled{opacity:.65;cursor:wait}.eta-progress-heading{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;font-weight:650}.eta-progress-value{font-variant-numeric:tabular-nums}.eta-console progress{display:block;width:100%;height:14px;accent-color:#54a7ff}.eta-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:12px;list-style:none;padding:0;margin:16px 0}.eta-stages li{border:1px solid #354b64;border-radius:8px;padding:12px;color:#b2c4d8}.eta-stages li[data-state=done]{border-color:#56b99d;color:#c1ffe9}.eta-stages li[data-state=pending]{border-color:#69b3ff;color:#fff}.eta-status{font-weight:650;margin:20px 0 5px}.eta-detail{overflow-wrap:anywhere;margin:0}
 
 .dashboard-overview{padding:clamp(18px,4vw,36px);background:linear-gradient(155deg,#fff,#f3f8ff)}
 .dashboard-shortcuts{max-width:none}
@@ -318,8 +318,12 @@ function renderShippingEta(view) {
   const actions = node('div','','eta-actions');
   actions.append(start,ocean,history);
   const progress = document.createElement('progress');
-  progress.setAttribute('aria-label','Shipping ETA milestones');
-  progress.max = 3;
+  progress.setAttribute('aria-label','Shipping ETA progress');
+  progress.max = 100;
+  const progressValue = node('span','0%','eta-progress-value');
+  progressValue.setAttribute('aria-hidden','true');
+  const progressHeading = node('div','','eta-progress-heading');
+  progressHeading.append(node('span','Run progress'),progressValue);
   progress.value = 0;
   const stages = node('ol','','eta-stages');
   const milestones = ['Launch requested','Export received','Excel update confirmed'].map(label => node('li',label));
@@ -327,11 +331,14 @@ function renderShippingEta(view) {
   const status = node('p','Ready to launch from this work PC.','eta-status');
   status.setAttribute('role','status');
   const detail = node('p','If needed, use Open Ocean Insights first. Leave Containers open, then return here to run the update.','eta-detail');
-  card.append(actions,progress,stages,status,detail);
+  card.append(actions,progressHeading,progress,stages,status,detail);
   view.append(card);
 
   function setStage(value) {
-    progress.value = value;
+    const percent = [0,10,65,100][value];
+    progress.value = percent;
+    progressValue.textContent = percent + '%';
+    progress.setAttribute('aria-valuetext', value ? percent + '% · ' + milestones[value - 1].textContent : 'Ready');
     milestones.forEach((item,index) => {
       item.dataset.state = index < value ? 'done' : index === value ? 'pending' : 'waiting';
       if (index === value) item.setAttribute('aria-current','step');
