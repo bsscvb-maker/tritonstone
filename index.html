@@ -151,6 +151,8 @@ header .account{margin-left:auto}
 .account-icon{width:46px;height:46px;min-width:46px;overflow:hidden}
 .account-icon-loaded{background:#e2eaf2;border:1px solid #b2c3d2}
 .account-icon img{display:block;width:100%;height:100%;padding:4px;object-fit:contain;min-width:0;min-height:0}
+.account-icon-att{position:relative;background:#fff}
+.account-icon-att img{position:absolute;top:-18%;left:-73%;width:440%;height:auto;max-width:none;padding:0}
 .account-login{padding:20px}
 .account-login h2{margin:0}
 .account-login dt{font-weight:650}
@@ -771,6 +773,7 @@ function renderAccounts(view, signal) {
         image.referrerPolicy = 'no-referrer';
         image.addEventListener('load',() => {
           badge.classList.add('account-icon-loaded');
+          if (entry.name.toLowerCase() === 'at&t premier') badge.classList.add('account-icon-att');
           badge.replaceChildren(image);
         },{once:true});
         image.src = icon;
