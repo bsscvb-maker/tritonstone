@@ -1,22 +1,66 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TRITON Management Portal</title><style>*{box-sizing:border-box}body{margin:0;font:15px system-ui;color:#20313c;background:#f2f5f6}header{background:#142331;color:white;padding:24px 5%;display:flex;align-items:center;justify-content:space-between}header strong{font-size:28px;letter-spacing:5px}nav{display:flex;flex-wrap:wrap;background:#203849;padding:8px 4%;gap:6px}button{cursor:pointer;border:0;border-radius:6px;padding:10px 14px;font:inherit}nav button{background:transparent;color:white}nav button.active{background:#426276}main{max-width:1200px;margin:auto;padding:28px 20px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.card,section{background:white;border:1px solid #dce3e7;border-radius:10px;padding:20px}.card{cursor:pointer}.card strong{display:block;font-size:28px;margin-top:12px}small{color:#62727e}input,select{padding:10px;border:1px solid #c8d2d8;border-radius:5px;font:inherit;max-width:100%}form{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.primary{background:#203849;color:white}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #e3e8eb}.scroll{overflow:auto}section>input,section>select{margin:16px 8px 12px 0}.cards .card{text-align:left}.cards .card strong{color:#203849}td{white-space:nowrap}nav{position:sticky;top:0;z-index:1}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6494af;outline-offset:2px}footer{padding:20px;text-align:center;color:#62727e}.notice{background:#fff7e3;padding:12px;border-radius:6px;margin-bottom:20px}body{background:#eef2f8;color:#303a35}header{background:#17233b;color:#fff;padding:22px 28px;border-bottom:4px solid #2563eb}header strong{letter-spacing:4px}nav{position:fixed;top:0;bottom:0;left:0;width:244px;background:#17233b;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:112px 12px 20px;gap:5px;overflow:auto;z-index:2}nav:before{content:'TRITON';position:absolute;top:32px;left:24px;color:#ffffff;font-size:25px;font-weight:800;letter-spacing:4px}nav button{text-align:left;color:#e2e8f0;padding:13px 12px;border-radius:7px}nav button.active{background:#2563eb;color:#ffffff;font-weight:700}nav button:hover:not(.active){background:#263b60}header,main,footer{margin-left:244px}main{max-width:none;padding:28px 32px}.primary{background:#2563eb}.cards .card strong{color:#2563eb}.card,section{border-color:#dbe3ef;box-shadow:0 2px 5px #17233b08}.card:hover{border-color:#93b4f5}.notice{background:#e0eaff;color:#24477e}h1{font-size:27px;letter-spacing:-.5px}button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#2563eb}@media(max-width:760px){nav{position:static;width:auto;padding:8px;flex-direction:row;overflow:auto}nav:before{display:none}nav button{white-space:nowrap}header,main,footer{margin-left:0}main{padding:18px 12px}header{padding:18px}header strong{font-size:22px}}nav:before{display:none}.brand{position:absolute;top:20px;left:14px;right:14px;padding:12px;border-radius:8px;background:white;color:#17233b;font-weight:800;cursor:pointer}.brand small{display:block;font-weight:400}header{background:white;color:#17233b;padding:14px 22px;gap:14px;flex-wrap:wrap;border-bottom:3px solid #2563eb;position:sticky;top:0;z-index:1}header strong{font-size:17px;letter-spacing:0}.toolbar{display:flex;gap:6px;align-items:center}.toolbar button{background:#eef2f8;color:#17233b}.global-search{flex:1;min-width:150px}.account{display:flex;align-items:center;gap:10px}.login{position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at center,#263b60,#17233b);display:grid;place-items:center}.login[hidden]{display:none}.login-card{background:white;padding:36px;border-radius:14px;text-align:center;width:min(420px,92vw);box-shadow:0 12px 45px #0004}.login-card h1{color:#17233b}.login-card button{width:100%;margin-top:12px}.nav-label{color:#aebdd4;font-size:11px;letter-spacing:2px;padding:10px 12px}@media(max-width:760px){.brand,.nav-label{display:none}header{position:static}.global-search{width:100%}}.brand img,.login-logo{display:block;width:100%;height:auto;object-fit:contain}.brand img{max-height:55px}.login-logo{max-height:110px;margin:0 auto 20px}.brand{text-align:center;padding:8px}.brand small{margin-top:5px}nav{padding-top:125px}@media(max-width:760px){nav{padding:8px}}.login-card{width:min(460px,92vw);padding:42px 32px;display:flex;flex-direction:column;align-items:center;gap:28px}.login-logo{width:100%;max-height:140px;margin:0;animation:logoFloat 4s ease-in-out infinite;will-change:transform}#signin{display:flex;justify-content:center}#authMessage:empty{display:none}#authMessage{font-size:13px;color:#a12626}@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}@media(prefers-reduced-motion:reduce){.login-logo{animation:none}}.brand{background:transparent;color:#fff}.brand small{color:#e2e8f0}.login-card{background:transparent;box-shadow:none}.brand img,.login-logo{background:transparent;filter:drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 2px #ffffff66)}#authMessage{color:#fca5a5}.doc-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:18px 0;border-top:1px solid #dbe3ef}.doc-row strong{flex:1;min-width:220px}.doc-row button:disabled{opacity:.45;cursor:not-allowed}.hr-layout{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:18px}.hr-layout aside{position:sticky;top:100px;align-self:start;background:white;border:1px solid #dbe3ef;border-radius:10px;padding:16px}.hr-layout aside input{width:100%}.hr-toc{max-height:55vh;overflow:auto}.hr-toc button{display:block;width:100%;text-align:left;background:#eef2f8;margin:4px 0}.hr-page{background:white;border:1px solid #dbe3ef;border-radius:8px;margin:10px 0}.hr-page summary{cursor:pointer;padding:16px;font-weight:700;color:#24477e}.hr-page p{white-space:pre-wrap;padding:0 18px;line-height:1.65;overflow-wrap:anywhere}.hr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.hr-tabs button.active{background:#2563eb;color:white}@media(max-width:900px){.hr-layout{grid-template-columns:1fr}.hr-layout aside{position:static}.hr-toc{max-height:180px}}body{background:#eaf0f6;color:#24344a;color-scheme:light}
-nav{background:#253c58}
-nav button{color:#e9f1fa}
-nav button.active,.primary,.hr-tabs button.active{background:#355f8c;color:#fff}
-nav button:hover:not(.active){background:#314e6e}
-header{background:#fbfdff;color:#263d58;border-bottom-color:#7798bd}
-header small,small,footer{color:#506780}
-.card,section{background:#fff;border-color:#c5d4e3;color:#24344a}
-.cards .card strong{color:#355f8c}
-.card:hover{border-color:#7798bd}
-button,.toolbar button{background:#dce7f2;color:#294661}
-input,select{background:#fff;color:#24344a;border-color:#a6bbd0}
-input::placeholder{color:#526980}
-td,th,.doc-row{border-color:#d4e0ec}
-.notice{background:#dce9f6;color:#304c69}
-button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#4f78a6}
-.brand small,.nav-label{color:#d6e5f4}
-.login-card{border-radius:12px;box-shadow:0 12px 40px #0003}
-.login-logo{animation:none}.microsoft-login{background:#e1e7e3;color:#202124;min-width:250px;font-weight:600}.brand img,.login-logo{background:transparent;filter:drop-shadow(0 0 1px #b9c9c0);object-fit:contain}.login-logo{width:282px;max-width:100%;height:auto}.login{background:radial-gradient(ellipse at 50% 40%,#344f70 0%,#1d2e46 70%)}.login-card{box-sizing:border-box;width:310px;max-width:90vw;padding:28px 24px 34px;gap:14px;background:#202e28;border:1px solid #35463d;border-radius:12px;box-shadow:0 16px 44px #0005}.login-mark{width:100%;height:86px;overflow:hidden;display:flex;align-items:center;justify-content:center;mix-blend-mode:screen}.login-mark .login-logo{width:100%;max-width:none;max-height:none;height:auto;filter:grayscale(1) invert(1);animation:none}.login-title{font-size:15px;font-weight:700;color:#dce6df}.brand img{filter:grayscale(1) invert(1);mix-blend-mode:screen;width:100%;height:44px;object-fit:cover;object-position:center}.microsoft-login{width:100%;min-width:0;border-radius:5px;background:#f2f4f3;color:#202124;font-size:13px;margin:0;padding:10px 18px}#signin{width:100%}.login-card{width:360px;max-width:92vw;min-height:385px;padding:36px 31px 65px;gap:22px;justify-content:center;box-sizing:border-box;border-radius:14px}.login-mark{height:160px;width:100%}.login-mark .login-logo{max-height:160px;object-fit:contain}.login-title{font-size:26px;font-weight:800;line-height:1.2}.microsoft-login{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:42px;padding:0 12px;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:6px;font-size:14px;font-weight:600;box-shadow:none}.microsoft-login svg{width:18px;height:18px;flex:none}#signin{width:100%}.login-card .microsoft-login{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:40px;padding:10px 16px;border:1px solid #dadce0;border-radius:6px;background:#fff;color:#202124;font-family:Arial,sans-serif;font-size:13px;font-weight:700;line-height:18px;letter-spacing:0}.login-card .microsoft-login svg{width:16px;height:16px}.login-card .microsoft-login:hover{background:#f5f6f7}.login-card{min-height:0;padding:36px 31px 48px;gap:24px}.login-card{width:420px;max-width:92vw;min-height:0;padding:30px 30px 36px;gap:24px}.login-title{display:none!important}.login-mark{width:100%;height:120px;overflow:hidden;position:relative}.login-mark .login-logo{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;transform:scale(2);transform-origin:center;animation:none}#signin{width:100%;margin:0}.login-card .microsoft-login{width:100%;margin:0}.login-card .login-mark{height:150px;width:100%;overflow:hidden}.login-card .login-mark .login-logo{display:block;width:100%;height:auto;max-height:none;max-width:none;flex-shrink:0;object-fit:contain;transform:scale(2.15);transform-origin:center}.login-card{width:440px;max-width:92vw;gap:12px;padding:24px 30px 32px}.login-card #signin{margin-top:0}.login-card .login-mark{height:auto!important;min-height:110px;overflow:visible!important;display:flex;align-items:center;justify-content:center}.login-card .login-mark .login-logo{width:100%!important;height:auto!important;max-width:100%!important;max-height:180px!important;object-fit:contain!important;transform:none!important;animation:none!important}.login-card{width:480px;max-width:92vw;gap:24px;padding:32px}.login-card #signin{width:100%}.login-card .login-mark{width:100%;height:172px!important;min-height:172px;overflow:hidden!important;position:relative;display:flex;align-items:center;justify-content:center}.login-card .login-mark .login-logo{width:100%!important;height:auto!important;max-height:none!important;max-width:none!important;flex:none!important;margin:0!important;transform:scale(1.12)!important;object-fit:contain!important}.login-card{gap:24px}.login-card .login-mark .login-logo{transform:none!important;width:94%!important;max-width:94%!important}.login-card .login-mark{overflow:visible!important}.login-card #signin{width:100%;display:flex;justify-content:center}.login-card #signin .microsoft-login{width:240px!important;max-width:100%;min-width:0!important;margin:0 auto!important}.login-card{gap:0!important;padding-bottom:32px}.login-card #signin{margin-top:-12px!important;position:relative;z-index:1}.login-card #signin .microsoft-login{background:#454b49!important;color:#f0f2f1!important;border-color:#626966!important}.login-card #signin .microsoft-login:hover{background:#555d59!important}.login-card{background:linear-gradient(155deg,#203953,#172a41)!important;border-color:#587593!important}.login-card .login-mark .login-logo{filter:grayscale(1) invert(1) brightness(2.2)!important}.login-card #signin .microsoft-login{background:#fff!important;color:#202124!important;border-color:#dadce0!important}.login-card #signin .microsoft-login:hover{background:#f1f3f4!important}#login .login-card #signin button{background:#fff!important;color:#202124!important;border-color:#dadce0!important}#login .login-card{background:linear-gradient(155deg,#203953,#172a41)!important}.brand,.brand small,.brand span{color:#fff!important}.brand img{filter:grayscale(1) invert(1) brightness(2.2)!important;mix-blend-mode:screen!important}nav#nav .brand small{color:#fff!important}nav#nav .brand img{mix-blend-mode:screen!important}.hr-page p{white-space:pre-wrap}.hr-page mark{background:#ffe68a;color:#262626}
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><style>
+:root{color-scheme:light;--ink:#14243b;--muted:#526780;--line:#d2dfed;--surface:#fff;--canvas:#edf3fa;--navy:#101f35;--blue:#1456b8;--rail:232px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
+[hidden]{display:none!important}
+h1,h2,h3{line-height:1.2;overflow-wrap:anywhere}
+h1{margin:0 0 20px;font-size:clamp(1.75rem,4vw,2.5rem);letter-spacing:-.035em}
+small{font-size:.875rem;color:var(--muted)}
+button,input,select,textarea{font:inherit}
+button{min-height:44px;padding:9px 14px;cursor:pointer;border:1px solid transparent;border-radius:9px;background:#e1ebf7;color:#183c68;font-weight:650}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #367de0;outline-offset:2px}
+input,select,textarea{min-width:0;max-width:100%;min-height:44px;padding:9px 12px;border:1px solid #9eb3cc;border-radius:8px;background:#fff;color:var(--ink)}
+form{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.primary{background:var(--blue);color:#fff}
+.app-header{margin-left:var(--rail);display:flex;align-items:center;gap:14px;padding:12px clamp(16px,3vw,34px);background:#fff;border-bottom:1px solid var(--line)}
+.header-title{min-width:0;margin-right:auto}
+.header-title strong{display:block;font-size:1.04rem}
+.toolbar,.account{display:flex;align-items:center;gap:6px;min-width:0}
+.toolbar button{min-width:44px;padding-inline:10px;font-size:1.2rem}
+#accountName{max-width:32ch;overflow-wrap:anywhere}
+#signout{white-space:nowrap}
+#nav{position:fixed;inset:0 auto 0 0;width:var(--rail);display:flex;flex-direction:column;gap:6px;padding:22px 16px;background:var(--navy);overflow:auto;z-index:2}
+#nav button{background:transparent;color:#e5efff;text-align:left}
+#nav button[aria-current=page]{background:#164f9d;color:white}
+#nav button:hover:not([aria-current=page]){background:#203a5a}
+#nav .brand{text-align:center;margin-bottom:14px;padding:12px}
+.brand img{display:block;width:100%;height:48px;object-fit:contain;mix-blend-mode:screen}
+.brand small{display:block;color:#d3e3f9;margin-top:6px}
+#nav .nav-home{display:none}
+main,footer{margin-left:var(--rail)}
+main{padding:clamp(18px,3vw,36px);min-width:0}
+#view{max-width:1200px;margin:auto;min-width:0}
+footer{text-align:center;padding:20px;color:var(--muted);font-size:.875rem}
+.card,section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,24px);min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.cards .card{text-align:left}
+.cards .card strong{display:block;color:var(--blue);font-size:1.65rem}
+.notice{padding:14px;border-radius:10px;background:#dceaff;color:#173b69;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:12px;border-bottom:1px solid var(--line)}
+.scroll{max-width:100%;overflow:auto}
+.scroll td{white-space:nowrap}
+.doc-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.doc-row strong{flex:1;min-width:min(100%,210px);overflow-wrap:anywhere}
+.hr-layout{display:grid;grid-template-columns:minmax(180px,250px) minmax(0,1fr);gap:16px}
+.hr-layout aside input{width:100%}
+.hr-toc button{display:block;width:100%;text-align:left}
+.hr-page{background:white;border:1px solid var(--line);border-radius:8px}
+.hr-page summary{cursor:pointer;padding:14px;font-weight:700}
+.hr-page p{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}
+.hr-page mark{background:#ffe68a;color:#262626}
+.hr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.hr-tabs button.active{background:var(--blue);color:white}
+.login{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:auto;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));background:radial-gradient(ellipse at top,#214a79,#101f35 70%)}
+body:has(.login:not([hidden])){overflow:hidden}
+.login-card{width:min(100%,420px);padding:clamp(20px,6vw,40px);display:grid;gap:18px;background:#162e4c;border:1px solid #54749b;border-radius:20px;box-shadow:0 20px 55px #070f2280}
+.login-mark{width:100%;mix-blend-mode:screen}
+.login-logo{display:block;width:100%;max-height:150px;object-fit:contain}
+.microsoft-login{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;background:#fff;color:#182338}
+#authMessage{display:block;color:#ffd3d0;font-size:.95rem}
+#authStatus{color:#e1edff;font-size:.95rem}
+#authStatus:empty,#authMessage:empty{display:none}
 .hr-reader{border:1px solid #c5d4e3;border-radius:12px;background:#f6f9fc;overflow:hidden}
 .hr-reader-header{padding:18px 20px;background:white;border-bottom:1px solid #c5d4e3}
 .hr-reader-header h2{margin:0;font-size:1.24rem}
@@ -58,15 +102,8 @@ nav button.brand:hover:not(.active){background:#314e6e}
 .accounts-search-field input{width:100%}
 .accounts-empty{display:grid;place-items:center;min-height:180px;border-style:dashed;background:#f6f9fc;color:#506780}
 .accounts-empty p{margin:0}
-@media(max-width:760px){
-  nav#nav{align-items:center}
-  nav button.brand{display:flex;position:static;flex:0 0 84px;padding:4px;margin-right:2px}
-  nav button.brand img{width:100%;height:28px;max-height:none;object-fit:contain}
-  nav button.brand small{display:none}
-  .accounts-heading{padding:20px}
-}
 
-#login .login-card{border:1px solid #587593;box-shadow:0 22px 64px #09142399}
+
 .microsoft-mark{display:grid;grid-template-columns:repeat(2,7px);gap:1px;flex:none}
 .microsoft-mark span{width:7px;height:7px}
 .microsoft-mark span:nth-child(1){background:#f25022}
@@ -158,7 +195,49 @@ header .account{margin-left:auto}
 .dashboard-shortcut strong{font-size:1.05rem}
 .dashboard-shortcut span{color:#425b75}
 .eta-console{max-width:850px;margin:0 auto;padding:clamp(20px,4vw,38px);border:1px solid #334d68;border-radius:16px;background:#101d2f;color:#edf5ff;box-shadow:0 16px 38px #07142322}.eta-console h1{margin:0;font-size:clamp(28px,4vw,38px);letter-spacing:-.045em}.eta-subtitle,.eta-detail{color:#aebfd4}.eta-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:24px 0}.eta-actions a{color:#b5d9ff}.eta-run{background:#8bc4ff;color:#10213a;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}.eta-run:disabled{opacity:.65;cursor:wait}.eta-console progress{display:block;width:100%;height:10px;accent-color:#54a7ff}.eta-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:12px;list-style:none;padding:0;margin:16px 0}.eta-stages li{border:1px solid #354b64;border-radius:8px;padding:12px;color:#b2c4d8}.eta-stages li[data-state=done]{border-color:#56b99d;color:#c1ffe9}.eta-stages li[data-state=pending]{border-color:#69b3ff;color:#fff}.eta-status{font-weight:650;margin:20px 0 5px}.eta-detail{overflow-wrap:anywhere;margin:0}
-</style><header><div><strong>TRITON Management Portal</strong><div><small>Purchasing & Information Technology</small></div></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
+
+.dashboard-overview{padding:clamp(18px,4vw,36px);background:linear-gradient(155deg,#fff,#f3f8ff)}
+.dashboard-shortcuts{max-width:none}
+.dashboard-shortcut{min-height:112px;background:white;border-color:var(--line);padding:18px 20px;align-content:center}
+.dashboard-shortcut strong{font-size:1.12rem;color:#17447e}
+.dashboard-shortcut span{font-weight:400;line-height:1.45}
+.eta-stages{grid-template-columns:repeat(auto-fit,minmax(min(100%,146px),1fr))}
+.account-edit-dialog{max-height:calc(100dvh - 32px);overflow:auto}
+@media(max-width:900px){
+  .app-header{margin:0;flex-wrap:wrap;padding-top:max(10px,env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));gap:8px}
+  .header-title{flex:1 1 145px}
+  .toolbar{order:3;width:100%}
+  .toolbar button{min-height:44px}
+  header .account{gap:8px}
+  #accountName{display:none}
+  #nav{inset:auto 0 0;width:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-top:1px solid #365574;box-shadow:0 -4px 16px #14243b25;overflow:visible}
+  #nav button,#nav .nav-home{display:grid;place-items:center;text-align:center;min-height:52px;font-size:.875rem;line-height:1.12;padding:6px 2px;overflow-wrap:anywhere}
+  #nav .brand{display:none}
+  main,footer{margin-left:0}
+  main{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
+  footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .accounts-controls{flex-wrap:wrap}
+  .accounts-card.account-card-header{height:auto;min-height:120px;grid-template-rows:auto auto auto}
+  .accounts-list .account-card-header{min-height:72px;grid-template-rows:auto}
+  .account-title{min-width:0}
+  .account-login-fields{grid-template-columns:1fr;gap:5px}
+  .account-login-fields dd{margin-bottom:8px}
+  .account-copy{flex-basis:44px;width:44px;height:44px}
+  .account-copy::before{left:15px;top:15px}
+  .account-copy::after{left:18px;top:18px}
+  .account-login-actions a,.account-detail a{min-height:44px;display:inline-flex;align-items:center}
+  .hr-reader .hr-toc button,.hr-toolbar button{min-height:44px}
+  .hr-reader .hr-toc{max-height:220px}
+  .eta-actions{gap:12px}
+}
+@media(max-width:480px){
+  .dashboard-shortcuts,.accounts-results{grid-template-columns:1fr}
+  .dashboard-shortcut{min-height:90px}
+  .eta-actions button{width:100%}
+  .doc-row button{width:100%}
+}
+
+</style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -177,6 +256,7 @@ function go(name) {
     current = name;
   }
   render();
+  window.scrollTo(0,0);
 }
 
 function render() {
@@ -200,7 +280,10 @@ function render() {
   const shippingButton = node('button','Shipping ETA',current === 'Shipping ETA' ? 'active' : '');
   if (current === 'Shipping ETA') shippingButton.setAttribute('aria-current','page');
   shippingButton.onclick = () => go('Shipping ETA');
-  nav.replaceChildren(brand,node('div','MODULES','nav-label'),accountsButton,resourcesButton,shippingButton);
+  const home = node('button','Home','nav-home');
+  home.onclick = () => go('Dashboard');
+  if (current === 'Dashboard') home.setAttribute('aria-current','page');
+  nav.replaceChildren(brand,home,accountsButton,resourcesButton,shippingButton);
   el('back').disabled = position === 0;
   el('forward').disabled = position === historyStack.length - 1;
   const view = el('view');
@@ -311,7 +394,8 @@ function renderShippingEta(view) {
 }
 
 function renderDashboard(view) {
-  view.append(node('h1','Dashboard'));
+  const overview = node('section','','dashboard-overview');
+  overview.append(node('h1','Dashboard'));
   const shortcuts = node('div','','dashboard-shortcuts');
   for (const [name,description] of [
     ['Accounts','Find saved accounts and open their sign-in sites.'],
@@ -323,7 +407,8 @@ function renderDashboard(view) {
     shortcut.onclick = () => go(name);
     shortcuts.append(shortcut);
   }
-  view.append(shortcuts);
+  overview.append(shortcuts);
+  view.append(overview);
 }
 
 const accountIcons = new Map([
@@ -1158,6 +1243,7 @@ function checkExpiry() {
 signIn.onclick = async () => {
   signIn.disabled = true;
   el('authMessage').textContent = '';
+  el('authStatus').textContent = 'Complete verification in Microsoft, then return to this tab.';
   try {
     const result = await microsoft.acquireTokenPopup({
       scopes:graphScope, prompt:'select_account'
@@ -1170,8 +1256,9 @@ signIn.onclick = async () => {
     sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
     startSession(result.account,expires);
   } catch {
-    endSession('Microsoft sign-in did not complete. Allow pop-ups for this portal and try your Triton work account again.');
+    endSession('Microsoft sign-in did not complete. On iPhone, open the portal directly in Safari and try again.');
   } finally {
+    el('authStatus').textContent = '';
     if (sessionExpires) signIn.disabled = false;
   }
 };
