@@ -71,6 +71,7 @@ body:has(.login:not([hidden])){overflow:hidden}
 .hr-reader h3{margin:0 0 10px;font-size:1rem}
 .hr-reader .hr-toc{max-height:clamp(320px,67vh,820px);margin-top:10px}
 .hr-reader .hr-toc button{background:transparent;border-left:3px solid transparent;border-radius:0;line-height:1.35;font-size:.9rem;overflow-wrap:anywhere;padding:8px 10px}
+.hr-toc-page{display:block;margin-top:2px;font-size:.75rem}
 .hr-reader .hr-toc button:hover,.hr-reader .hr-toc button[aria-current="true"]{background:#dae8f6;color:#234a77}
 .hr-reader .hr-toc button[aria-current="true"]{border-left-color:#4d79a8;font-weight:700}
 .hr-content{min-width:0;padding:16px 20px 20px}
@@ -1030,7 +1031,29 @@ function handbookCoverParts(page) {
   return page.text.match(/^(Triton Stone)\s+(Triton Stone Handbook)\s+(.+)$/i)?.slice(1);
 }
 
-async function extractResource(file, signal) {
+function onboardingSections(pages) {
+  let currentHeading;
+  return pages.map(page => {
+    // A heading in the opening lines is a better page label than a sentence from the body.
+    const textHeights = page.lines.map(line => line.height).filter(height => height > 0).sort((a,b) => a-b);
+    const bodyHeight = textHeights[Math.floor(textHeights.length / 2)] || 0;
+    const heading = page.lines.slice(0,10).find(line => {
+      const title = line.text.trim();
+      const letters = title.match(/\p{L}/gu) || [];
+      if (letters.length < 5 || title.length > 110 || /[.!?;:]$/.test(title)) return false;
+      const isUppercase = title === title.toUpperCase() && title !== title.toLowerCase();
+      return isUppercase || (bodyHeight > 0 && line.height >= bodyHeight * 1.18);
+    });
+    if (heading) currentHeading = heading.text;
+    return {
+      heading:currentHeading || 'Page ' + page.number,
+      showPageNumber:Boolean(currentHeading),
+      pages:[{number:page.number,text:readParagraphs(page.lines)}]
+    };
+  });
+}
+
+async function extractResource(file, signal, resource) {
   const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
   signal.throwIfAborted();
   pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
@@ -1068,7 +1091,9 @@ async function extractResource(file, signal) {
     }
     await readOutline(await pdf.getOutline() || []);
     if (!headings.size) headings = printedContents(pages);
-    const sections = readingSections(pages,headings);
+    const sections = resource.route === 'Onboarding' && !headings.size
+      ? onboardingSections(pages)
+      : readingSections(pages,headings);
     const metadata = await pdf.getMetadata().catch(() => null);
     const revisionDate = pdfjs.PDFDateString.toDateObject(metadata?.info?.ModDate);
     return {sections,revisionDate,modified:file.modified};
@@ -1211,6 +1236,9 @@ function renderResources(view) {
         if (!pages.length) return;
         pages.forEach(page => matches.add(page.number));
         const button = node('button',section.heading);
+        if (section.showPageNumber) {
+          button.append(node('small','Page ' + section.pages[0].number,'hr-toc-page'));
+        }
         button.onclick = () => {
           selected = index;
           readingAll = false;
@@ -1232,7 +1260,7 @@ function renderResources(view) {
   async function load(token) {
     signal.throwIfAborted();
     status.textContent = 'Reading private PDF…';
-    const data = await extractResource(await downloadResource(resource,token,signal),signal);
+    const data = await extractResource(await downloadResource(resource,token,signal),signal,resource);
     signal.throwIfAborted();
     resourceCache.set(resource,data);
     show(data);
