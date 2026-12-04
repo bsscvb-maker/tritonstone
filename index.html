@@ -571,6 +571,20 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .private-pdf-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:-20px;background:#bfc4c9;padding:10px 0;z-index:1}
 .private-pdf-controls button{min-height:44px}.private-pdf-canvas{text-align:center;min-width:0}.private-pdf-canvas canvas{max-width:100%;height:auto;background:white}
 @media(max-width:600px){.module-documents{padding:18px}.module-document-row{align-items:flex-start;flex-direction:column;gap:12px}.private-pdf-dialog{padding:12px;width:98vw}.private-pdf-controls{top:-12px;gap:6px}.private-pdf-controls button{font-size:13px;padding:8px}}
+
+/* Private PDF thumbnail cards. */
+.module-documents-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:18px;margin-top:20px}
+.module-document-row{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;border:1px solid #7e8992;border-radius:9px;overflow:hidden;background:#30363d;color:#f2f4f6;box-shadow:0 3px 10px #1112}
+.module-document-row>div:last-child{padding:15px 16px 18px}.module-document-row h3{font-size:14px;line-height:1.5;color:#f2f4f6;margin:0 0 8px}
+.module-document-row small{font-size:12px;color:#c4cbd2}
+.document-thumbnail-button{display:block;width:100%;border:0;border-radius:0;background:#aeb4ba;padding:0;cursor:pointer;color:#fff;text-align:center}
+.document-thumbnail{position:relative;display:grid;place-items:center;height:240px;padding:12px;background:#9ba2a9;overflow:hidden}
+.document-thumbnail img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;box-shadow:0 2px 7px #0003}
+.document-thumbnail-status{position:absolute;inset:0;display:grid;place-items:center;padding:16px;color:#27313b;background:#adb4bb;font-size:14px;font-weight:400}
+.document-thumbnail-action{display:block;padding:10px;background:#343a41;font-size:13px;border-bottom:2px solid #bc5a23}
+.document-thumbnail-button:hover .document-thumbnail-action{background:#ad4c17}.module-document-row:focus-within{outline:2px solid #ef9a61;outline-offset:2px}
+@media(max-width:600px){.module-documents-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.document-thumbnail{height:180px;padding:8px}.module-document-row>div:last-child{padding:12px}.module-document-row h3{font-size:13px}.module-document-row small{font-size:11px}}
+@media(max-width:350px){.module-documents-list{grid-template-columns:1fr}}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -611,6 +625,36 @@ async function listPrivateFolderDocuments(segments,token,signal,depth=0) {
   }
   return files;
 }
+
+async function privateDocumentThumbnail(file,signal){
+  const token=await operationsToken();
+  const base='https://graph.microsoft.com/v1.0/me/drive/items/'+encodeURIComponent(file.id);
+  const response=await fetch(base+'/thumbnails',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+  if(response.ok){
+    const data=await response.json();const set=data.value?.[0];const url=set?.large?.url||set?.medium?.url;
+    if(url && new URL(url).protocol==='https:')return url;
+  }
+  // OneDrive sometimes needs time to generate a thumbnail. Render page one privately instead.
+  const metadataResponse=await fetch(base,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+  if(!metadataResponse.ok)throw Error('Preview unavailable');
+  const metadata=await metadataResponse.json();const downloadUrl=metadata['@microsoft.graph.downloadUrl'];
+  if(!downloadUrl||new URL(downloadUrl).protocol!=='https:')throw Error('Preview unavailable');
+  const download=await fetch(downloadUrl,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+  if(!download.ok)throw Error('Preview unavailable');
+  const bytes=await download.arrayBuffer();signal.throwIfAborted();
+  const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false}).promise;
+  try{
+    signal.throwIfAborted();const page=await pdf.getPage(1);const original=page.getViewport({scale:1});
+    const viewport=page.getViewport({scale:Math.min(1,640/original.width)});
+    const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;
+    const task=page.render({canvasContext:canvas.getContext('2d'),viewport});
+    const abort=()=>task.cancel();signal.addEventListener('abort',abort,{once:true});
+    try{await task.promise;signal.throwIfAborted();return canvas.toDataURL('image/jpeg',.85);}
+    finally{signal.removeEventListener('abort',abort);}
+  }finally{await pdf.destroy();}
+}
 async function appendModuleDocuments(view,name,signal) {
   const roots=moduleDocumentFolders[name];if(!roots)return;
   const panel=node('section','','module-documents');
@@ -620,14 +664,41 @@ async function appendModuleDocuments(view,name,signal) {
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
   const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
   let files=[];
+  const thumbnailCache=new Map();
+  const thumbnailQueue=[];let thumbnailWorkers=0;
+  function startThumbnails(){
+    while(thumbnailWorkers<3 && thumbnailQueue.length && !signal.aborted){
+      const job=thumbnailQueue.shift();thumbnailWorkers++;
+      void privateDocumentThumbnail(job.file,signal).then(job.resolve,job.reject).finally(()=>{thumbnailWorkers--;startThumbnails();});
+    }
+  }
+  function thumbnailFor(file){
+    if(!thumbnailCache.has(file.id)){
+      const promise=new Promise((resolve,reject)=>thumbnailQueue.push({file,resolve,reject}));
+      thumbnailCache.set(file.id,promise);startThumbnails();
+    }
+    return thumbnailCache.get(file.id);
+  }
   function draw(){
     list.replaceChildren();const query=search.value.trim().toLowerCase();
     const filtered=files.filter(file=>(file.name+' '+file.category).toLowerCase().includes(query));
     for(const file of filtered){
       const row=node('article','','module-document-row');const label=node('div');
       label.append(node('h3',file.name.replace(/\.pdf$/i,'')),node('small',file.category));
-      const preview=node('button','View PDF');preview.onclick=()=>void previewPrivateDocument(file,signal);
-      row.append(label,preview);list.append(row);
+      const preview=node('button','','document-thumbnail-button');
+      preview.setAttribute('aria-label','View PDF: '+file.name.replace(/\.pdf$/i,''));
+      const thumbnail=node('div','','document-thumbnail');
+      const thumbnailStatus=node('span','Loading preview…','document-thumbnail-status');thumbnailStatus.setAttribute('role','status');
+      thumbnail.append(thumbnailStatus);preview.append(thumbnail,node('span','View PDF','document-thumbnail-action'));
+      preview.onclick=()=>void previewPrivateDocument(file,signal);
+      row.append(preview,label);list.append(row);
+      void thumbnailFor(file).then(url=>{
+        if(signal.aborted||!row.isConnected)return;
+        const image=document.createElement('img');image.alt='First page of '+file.name.replace(/\.pdf$/i,'');image.referrerPolicy='no-referrer';image.decoding='async';
+        image.onload=()=>thumbnailStatus.remove();
+        image.onerror=()=>{image.remove();thumbnailStatus.textContent='Open PDF to preview';};
+        image.src=url;thumbnail.prepend(image);
+      }).catch(()=>{if(!signal.aborted)thumbnailStatus.textContent='Open PDF to preview';});
     }
     if(!filtered.length)list.append(node('p',files.length?'No matching documents.':'No PDFs filed in this module yet.'));
   }
