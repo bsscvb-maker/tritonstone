@@ -2095,11 +2095,11 @@ const mobileWordmark=document.createElement('img');mobileWordmark.src='https://t
 const mobileGlobe=mobileWordmark.cloneNode();mobileGlobe.alt='';mobileGlobe.setAttribute('aria-hidden','true');mobileGlobe.className='brand-globe';
 mobileBrand.append(mobileWordmark,mobileGlobe);document.querySelector('.header-title').append(mobileBrand);
 function updateTritonActivity(){
-  const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small')).some(element=>/^(Loading|Opening|Reading|Complete verification)/i.test(element.textContent.trim()));
-  const loginBusy=!!document.querySelector('.microsoft-login:disabled');
-  document.body.classList.toggle('triton-working',loading||loginBusy);
+  const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small,.eta-status')).some(element=>/^(Loading|Opening|Reading|Saving|Processing|Complete verification|Launch requested|Export received\. Waiting)/i.test(element.textContent.trim()));
+  const pendingAction=!!document.querySelector('.microsoft-login:disabled,.eta-run:disabled,.operation-form button[type="submit"]:disabled,.operation-actions button:disabled,.account-edit-form button[type="submit"]:disabled,.account-edit-actions button:disabled');
+  document.body.classList.toggle('triton-working',loading||pendingAction);
 }
-new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true});
+new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
 updateTritonActivity();
 
 </script></html>
