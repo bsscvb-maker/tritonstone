@@ -1067,7 +1067,7 @@ const oneDriveConfig = Object.freeze({
 const graphScope = ['Files.Read'];
 const resources = [
   {route:'Handbook', title:'Triton Stone Handbook – 2026', folder:'Employee Handbook', filename:'Triton Stone Handbook - 2026.pdf'},
-  {route:'Onboarding', title:'Employee Onboarding – November 30, 2026', folder:'Employee Onboarding', filename:'Employee Onboarding - November 30, 2026.pdf'}
+  {route:'Onboarding', title:'Employee Onboarding', folder:'Employee Onboarding', filename:'Employee Onboarding - November 30, 2026.pdf'}
 ];
 let resourceRequest;
 let microsoft;
@@ -1528,10 +1528,7 @@ function renderResources(view) {
 
   function show(documentData) {
     connect.hidden = true;
-    const date = documentData.revisionDate || (documentData.modified ? new Date(documentData.modified) : null);
-    const label = documentData.revisionDate ? 'PDF modified' : 'OneDrive modified';
-    status.textContent = date && Number.isFinite(date.getTime())
-      ? label + ' ' + date.toLocaleDateString(undefined,{timeZone:'UTC',dateStyle:'medium'}) : '';
+    status.textContent = '';
     const layout = node('div','','hr-layout');
     const sidebar = node('aside','');
     const search = document.createElement('input');
