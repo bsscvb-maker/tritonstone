@@ -7,6 +7,7 @@
 <script>
   const destination = new URL("../", location.href);
   destination.search = location.search;
+  destination.searchParams.set('release','resources-clean-titles');
   destination.searchParams.set('portal-section', "Employee Resources");
   destination.hash = location.hash;
   location.replace(destination);
