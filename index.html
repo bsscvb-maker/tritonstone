@@ -1676,7 +1676,7 @@ function renderResources(view) {
 
 el('back').onclick=()=>history.back();
 el('forward').onclick=()=>history.forward();
-el('refresh').onclick=()=>location.reload();
+el('refresh').onclick=()=>{const url=new URL(location.href);url.searchParams.set('refresh',Date.now().toString());location.replace(url.href);};
 
 const sessionKey = 'triton.microsoft.session.v1';
 const sessionDuration = 15 * 60 * 1000;
