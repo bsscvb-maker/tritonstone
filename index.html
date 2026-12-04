@@ -538,7 +538,19 @@ main{padding:20px 14px}footer{padding-bottom:max(24px,env(safe-area-inset-bottom
 .operation-dialog,.account-edit-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:20px}
 .operation-actions{position:sticky;bottom:-20px;background:#edf0f2;padding:14px 0}.operation-actions button{flex:1}
 }
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
+
+/* Animate the globe within the existing logo, with no secondary loading mark. */
+.header-title{padding-right:0}
+.brand-logo-frame,.login-mark{overflow:visible!important}
+#nav .brand-logo-frame{height:56px}
+#nav .brand img.brand-wordmark{clip-path:polygon(12% 0,100% 0,100% 100%,0 100%,0 37%,12% 37%);position:static;transform:none}
+#nav .brand img.brand-globe{position:absolute;inset:0 auto auto 0;width:100%;height:auto;clip-path:inset(0 88% 63% 0);transform:none}
+.login .login-mark{aspect-ratio:1875/507;position:relative}
+.login .login-logo{position:static;width:100%;height:auto;transform:none;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%,0 37%,12% 37%)}
+.login .login-mark .brand-globe{position:absolute;inset:0 auto auto 0;width:100%;height:auto;filter:brightness(0) invert(1);clip-path:inset(0 88% 63% 0)}
+body.triton-working #nav .brand-globe,body.triton-working .login-mark .brand-globe{animation:original-globe-toss 1.3s ease-in-out infinite}
+@keyframes original-globe-toss{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -736,7 +748,9 @@ function render() {
   logo.alt = 'Triton Stone Group';
   logo.style.setProperty('filter','brightness(0) invert(1)','important');
   const logoFrame = node('span','','brand-logo-frame');
-  logoFrame.append(logo);
+  const globe = logo.cloneNode(); globe.alt=''; globe.setAttribute('aria-hidden','true'); globe.className='brand-globe';
+  logo.className='brand-wordmark';
+  logoFrame.append(logo,globe);
   brand.append(logoFrame,node('small','Management Portal'));
   brand.onclick = () => go('Dashboard');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
@@ -2066,19 +2080,10 @@ navBackdrop.onclick=()=>setMobileMenu(false);
 document.getElementById('mobileMenu').onclick=()=>setMobileMenu(!document.body.classList.contains('mobile-nav-open'));
 document.getElementById('nav').addEventListener('click',event=>{if(event.target.closest('button'))setMobileMenu(false);});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')setMobileMenu(false);});
-function createTritonActivity() {
-  const icon=document.createElement('span');icon.className='triton-activity';icon.setAttribute('aria-hidden','true');
-  icon.append(node('span','','triton-catcher'),node('span','','triton-globe'));return icon;
-}
-const headerActivity=createTritonActivity();headerActivity.hidden=true;
-document.querySelector('.header-title').append(headerActivity);
-const loginActivity=createTritonActivity();loginActivity.hidden=true;
-document.getElementById('signin').before(loginActivity);
 function updateTritonActivity(){
   const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small')).some(element=>/^(Loading|Opening|Reading|Complete verification)/i.test(element.textContent.trim()));
   const loginBusy=!!document.querySelector('.microsoft-login:disabled');
-  const active=loading||loginBusy;
-  headerActivity.hidden=!active;loginActivity.hidden=!(active&&!document.getElementById('login').hidden);
+  document.body.classList.toggle('triton-working',loading||loginBusy);
 }
 new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true});
 updateTritonActivity();
