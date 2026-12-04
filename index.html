@@ -411,7 +411,13 @@ footer{padding-bottom:96px}
 #nav .brand{height:auto!important;min-height:102px;flex-shrink:0}
 #nav>.nav-label,#nav>button:not(.brand),#nav>.rail-footer{flex-shrink:0}
 @media(max-width:900px){#nav .brand{min-height:0}}
-</style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
+
+/* Use the official high-resolution transparent artwork without edge clipping filters. */
+#nav .brand-logo-frame{height:51px;isolation:isolate}
+#nav .brand img{width:150%;height:auto;left:-25%;top:-73%;transform:none;mix-blend-mode:normal;filter:brightness(0) invert(1)!important}
+.login-mark{mix-blend-mode:normal}
+.login .login-logo{filter:brightness(0) invert(1)!important}
+</style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/11/Triton-Logo-Home.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -471,9 +477,9 @@ function render() {
   const brand = node('button','','brand');
   brand.setAttribute('aria-label','Triton Home');
   const logo = document.createElement('img');
-  logo.src = 'https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png';
+  logo.src = 'https://tritonstone.com/wp-content/uploads/2023/11/Triton-Logo-Home.png';
   logo.alt = 'Triton Stone Group';
-  logo.style.setProperty('filter','grayscale(1) invert(1) contrast(4) brightness(2)','important');
+  logo.style.setProperty('filter','brightness(0) invert(1)','important');
   const logoFrame = node('span','','brand-logo-frame');
   logoFrame.append(logo);
   brand.append(logoFrame,node('small','Management Portal'));
