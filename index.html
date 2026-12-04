@@ -421,6 +421,10 @@ footer{padding-bottom:96px}
 /* High-resolution source at native aspect ratio; keep the tagline outside the sidebar frame. */
 #nav .brand-logo-frame{height:47px}
 #nav .brand img{position:static;display:block;width:100%;height:auto;transform:none;mix-blend-mode:normal;filter:brightness(0) invert(1)!important}
+
+.hr-cover-logo{display:block;width:min(100%,340px);height:auto;margin:0 auto 30px;filter:none}
+.hr-reader .hr-cover{padding:50px 24px}
+.hr-reader .hr-cover h4{max-width:650px;margin:0 auto 20px;font-size:clamp(1.5rem,3vw,2.25rem);line-height:1.25;color:#30363d}
 </style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -1553,7 +1557,7 @@ function renderResources(view) {
 
     const documentSections = resource.route === 'Handbook'
       ? handbookSections(documentData.sections)
-      : documentData.sections;
+      : [{heading:'Title Page',pages:[{number:0,cover:true,text:'Triton Stone Code of Conduct and Ethics\n\nNovember 30, 2026'}]}, ...documentData.sections];
     let selected = 0;
     let readingAll = false;
     let collapsed = false;
@@ -1578,11 +1582,17 @@ function renderResources(view) {
           if (entry.section.heading !== 'Title Page' && entry.section.heading !== 'Page ' + page.number) {
             body.append(node('small','Page ' + page.number,'hr-document-page'));
           }
-          if (resource.route === 'Handbook' && page.number === 2) {
+          if ((resource.route === 'Handbook' && page.number === 2) || page.cover) {
             const cover = node('div','','hr-cover');
-            const parts = handbookCoverParts(page);
+            const parts = page.cover ? ['Triton Stone','Triton Stone Code of Conduct and Ethics','November 30, 2026'] : handbookCoverParts(page);
             if (parts) {
+              const coverLogo = document.createElement('img');
+              coverLogo.src = 'https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png';
+              coverLogo.alt = 'Triton Stone Group';
+              coverLogo.className = 'hr-cover-logo';
+              cover.append(coverLogo);
               for (const [index,part] of parts.entries()) {
+                if (index === 0) continue;
                 const line = node(index === 1 ? 'h4' : 'p','');
                 appendHighlights(line,part,matcher);
                 cover.append(line);
