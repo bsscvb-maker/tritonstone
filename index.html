@@ -469,7 +469,76 @@ body{background:var(--canvas)}
 .hr-reader .hr-page{background:#d0d3d6}
 input,select,textarea{background:#d2d5d8;border-color:#7a838b}
 footer{color:#30373d}
-</style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
+
+/* Phone, tablet, and accessible activity feedback. */
+.mobile-menu,.nav-backdrop{display:none}
+.header-title{position:relative;padding-right:44px}
+.triton-activity{position:relative;display:inline-block;width:40px;height:66px;flex:0 0 40px;overflow:visible}
+.header-title>.triton-activity{position:absolute;right:0;top:50%;transform:translateY(-50%) scale(.7)}
+.login-card>.triton-activity{justify-self:center;margin:-10px auto -14px}
+.triton-catcher,.triton-globe{position:absolute;left:0;width:40px;background-image:url('https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png');background-size:350px auto;background-repeat:no-repeat;filter:brightness(0) invert(1)}
+.triton-catcher{height:45px;top:32px;background-position:0 -33px;transform-origin:50% 100%;animation:triton-catch 1.6s ease-in-out infinite}
+.triton-globe{height:34px;top:0;background-position:0 0;animation:triton-toss 1.6s ease-in-out infinite}
+@keyframes triton-toss{0%,12%,90%,100%{transform:translateY(0) rotate(0)}45%,55%{transform:translateY(-24px) rotate(22deg)}}
+@keyframes triton-catch{0%,90%,100%{transform:scaleY(1)}12%,82%{transform:scaleY(.94)}45%{transform:scaleY(1.03)}}
+@media(prefers-reduced-motion:reduce){.triton-catcher,.triton-globe{animation:none}.triton-activity{opacity:.8}}
+body{font-size:16px}
+button,input,select,textarea{touch-action:manipulation}
+.operations-controls input{font-size:16px}
+.operation-dialog,.account-edit-dialog{overscroll-behavior:contain}
+.operations-records>*{min-width:0}
+@media(min-width:901px) and (max-width:1180px){
+:root{--rail:226px} main{padding:24px}.app-header{padding:12px 18px;gap:10px}
+.header-title strong{font-size:14px}.app-header #accountName{max-width:22ch}
+.accounts-results{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hr-reader .hr-layout{grid-template-columns:210px minmax(0,1fr)}
+}
+@media(max-width:900px){
+.mobile-menu{display:block!important;min-width:44px;min-height:44px;font-size:23px;padding:4px}
+.app-header{position:sticky;top:0;z-index:21;display:flex;flex-wrap:wrap;gap:8px;min-height:72px;padding:10px 12px;background:#202429}
+.header-title{flex:1 1 130px;padding-right:28px;margin:0}.header-title strong{font-size:14px}.header-title::after{font-size:10px}
+.app-header .toolbar{order:0;width:auto}.toolbar button{min-height:44px;min-width:44px}
+.app-header .account{margin-left:auto}.app-header #signout{min-height:44px;padding:8px 10px}
+#nav{position:fixed;inset:0 auto 0 0;width:min(330px,86vw);height:100dvh;max-height:none;z-index:30;display:flex;flex-direction:column;gap:5px;padding:24px 16px max(24px,env(safe-area-inset-bottom));overflow-y:auto;overflow-x:hidden;transform:translateX(-101%);transition:transform .18s ease;background:#181b1f;border-right:1px solid #555}
+body.mobile-nav-open #nav{transform:translateX(0)}
+#nav .brand,#nav .nav-label,#nav .rail-footer{display:block!important}
+#nav .brand{min-height:102px}
+#nav>button:not(.brand),#nav .nav-home{display:flex!important;flex-direction:row;justify-content:flex-start;gap:12px;min-width:0;min-height:48px;font-size:14px;padding:10px 12px;text-align:left}
+#nav .nav-icon{flex-basis:23px;width:23px;height:23px}
+.nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:29;border:0;border-radius:0;background:#0009}
+body.mobile-nav-open{overflow:hidden}
+main{padding:20px 14px}footer{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.accounts-heading{padding:22px;gap:16px}.accounts-heading h1{font-size:29px}
+.accounts-heading button{min-height:44px}
+.accounts-search-field{width:100%}.accounts-search input{width:100%;font-size:16px}
+.accounts-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.accounts-card.account-card-header{min-height:156px;grid-template-rows:46px minmax(38px,auto) 18px;padding:16px 10px}
+.accounts-card .account-title{font-size:14px;overflow-wrap:anywhere}
+.accounts-list .account-card-header{min-height:80px;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto}
+.accounts-list .account-card-header small{grid-column:2}
+.account-login-fields{grid-template-columns:1fr}.account-field{justify-content:space-between}
+.account-login-actions>*{min-height:44px}
+.hr-reader .hr-layout{display:block}.hr-reader .hr-layout aside{border:0;border-bottom:1px solid #9098a0;padding:14px}
+.hr-reader .hr-toc{max-height:180px;overflow-y:auto}
+.hr-reader .hr-toc button{font-size:14px;min-height:44px}
+.hr-reader input{font-size:16px}
+.hr-sections{max-height:none;overflow:visible}.hr-content{padding:14px}
+.hr-reader .hr-page p{font-size:16px;line-height:1.65}
+.hr-tabs button{min-height:44px;font-size:14px}.hr-toolbar button{min-height:44px}
+.hr-reader .hr-cover{padding:32px 16px}
+.eta-console{padding:22px 18px}.eta-actions{flex-direction:column;align-items:stretch}.eta-actions a{min-height:44px;padding-block:10px}
+.operation-form input,.operation-form textarea,.operation-form select,.account-edit-form input,.account-edit-form textarea{font-size:16px}
+}
+@media(max-width:480px){
+.app-header .toolbar{order:3;width:100%;justify-content:center;border-top:1px solid #3d444c;padding-top:7px}
+.app-header .header-title::after{display:none}
+.app-header #signout{font-size:12px}
+.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-metric{padding:15px 12px}.dashboard-metric span{font-size:13px;min-height:38px}
+.operation-dialog,.account-edit-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:20px}
+.operation-actions{position:sticky;bottom:-20px;background:#edf0f2;padding:14px 0}.operation-actions button{flex:1}
+}
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -1982,4 +2051,36 @@ document.addEventListener('visibilitychange',() => { if (!document.hidden) check
 window.addEventListener('pageshow',checkExpiry);
 setLocked(true);
 void initializeMicrosoft();
-render();</script></html>
+render();
+function setMobileMenu(open) {
+  document.body.classList.toggle('mobile-nav-open',open);
+  const button=document.getElementById('mobileMenu');
+  button.setAttribute('aria-expanded',String(open));
+  button.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+  document.getElementById('navBackdrop').hidden=!open;
+}
+const navBackdrop=document.createElement('button');
+navBackdrop.id='navBackdrop';navBackdrop.className='nav-backdrop';navBackdrop.hidden=true;navBackdrop.setAttribute('aria-label','Close navigation');
+document.body.append(navBackdrop);
+navBackdrop.onclick=()=>setMobileMenu(false);
+document.getElementById('mobileMenu').onclick=()=>setMobileMenu(!document.body.classList.contains('mobile-nav-open'));
+document.getElementById('nav').addEventListener('click',event=>{if(event.target.closest('button'))setMobileMenu(false);});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')setMobileMenu(false);});
+function createTritonActivity() {
+  const icon=document.createElement('span');icon.className='triton-activity';icon.setAttribute('aria-hidden','true');
+  icon.append(node('span','','triton-catcher'),node('span','','triton-globe'));return icon;
+}
+const headerActivity=createTritonActivity();headerActivity.hidden=true;
+document.querySelector('.header-title').append(headerActivity);
+const loginActivity=createTritonActivity();loginActivity.hidden=true;
+document.getElementById('signin').before(loginActivity);
+function updateTritonActivity(){
+  const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small')).some(element=>/^(Loading|Opening|Reading|Complete verification)/i.test(element.textContent.trim()));
+  const loginBusy=!!document.querySelector('.microsoft-login:disabled');
+  const active=loading||loginBusy;
+  headerActivity.hidden=!active;loginActivity.hidden=!(active&&!document.getElementById('login').hidden);
+}
+new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true});
+updateTritonActivity();
+
+</script></html>
