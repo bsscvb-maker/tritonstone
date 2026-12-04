@@ -347,6 +347,66 @@ body{color:#242424}
 .login .microsoft-login:hover{background:#d7d7d7}
 .accounts-controls,.account-site-heading{color:#303030}
 .eta-run{color:#171717}
+
+/* Portal shell — aligned with the companion portals. */
+:root{--rail:246px;--canvas:#d9dcdf;--surface:#f1f2f3;--ink:#25292d;--muted:#60676e;--line:#bdc3c8;--accent:#c85d20;--charcoal:#181b1f}
+body{background:var(--canvas);color:var(--ink);font-size:14px}
+#nav{padding:24px 16px 18px;background:#181b1f;border-right:1px solid #41454a;gap:5px}
+#nav .brand,#nav .brand[aria-current=page],#nav .brand:hover{display:block;width:100%;padding:0 4px 22px;margin:0 0 20px;background:transparent!important;border:0;border-bottom:1px solid #363b40;border-radius:0;box-shadow:none;text-align:left}
+.brand-logo-frame{display:block;position:relative;height:51px;width:100%;overflow:hidden}
+#nav .brand img{position:absolute;width:100%;height:auto;max-width:none;left:0;top:50%;transform:translateY(-50%);mix-blend-mode:screen}
+#nav .brand small{font-size:11px;color:#b9bec4;margin:10px 0 0 1px;font-weight:400;letter-spacing:.04em}
+.nav-label{padding:0 12px 9px;color:#9ba2ab;font-size:10px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
+#nav>button:not(.brand){display:flex;align-items:center;gap:11px;border:1px solid transparent;border-radius:6px;padding:10px 12px;min-height:43px;font-size:13px;font-weight:500;line-height:1.3;color:#dce0e4;background:transparent;box-shadow:none}
+#nav>button:not(.brand):hover{background:#292e34;border-color:transparent}
+#nav>button:not(.brand)[aria-current=page]{background:#513021;border-color:#79503a;box-shadow:inset 3px 0 #f18342;color:#fff}
+.nav-icon{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border:1px solid #6f6259;border-radius:5px;background:#3c342e;color:#f1c3a5;font-size:16px;line-height:1}
+#nav .nav-home{display:none!important}
+.rail-footer{margin-top:auto;padding:20px 10px 0;border-top:1px solid #363b40;color:#939ba4;font-size:10px;line-height:1.7}
+.rail-footer strong,.rail-footer small{display:block;font-size:10px;color:inherit;font-weight:400}
+.app-header{min-height:70px;padding:12px 26px;background:#202429;border-bottom:2px solid #d86a2b;gap:20px}
+.header-title{margin-right:16px}
+.header-title strong{font-size:14px;color:#f4f5f6;letter-spacing:.01em}
+.header-title::after{content:'Purchasing & Information Technology';display:block;color:#aab1b8;font-size:11px;margin-top:3px}
+.toolbar button,.app-header #signout{min-height:34px;height:34px;border-radius:5px;background:#2e343b;border:1px solid #4b535b;color:#e9edf1;font-size:13px}
+.toolbar button{min-width:34px;font-size:17px;padding:3px 8px}
+.app-header #accountName{font-size:11px;color:#b9c0c7}
+main{padding:34px 38px;min-height:calc(100vh - 136px)}
+#view{max-width:1188px}
+footer{color:#697079;font-size:11px;padding:12px 24px 20px}
+.dashboard-overview{padding:32px 36px;background:linear-gradient(120deg,#30363d,#24292f);border:1px solid #50565d;border-radius:12px;box-shadow:0 4px 14px #24292f12}
+.dashboard-overview h1{font-size:34px;margin-bottom:26px;letter-spacing:-.035em}
+.dashboard-shortcuts{gap:16px}
+.dashboard-shortcut{min-height:142px;border:1px solid #626970;border-radius:8px;background:#414850;color:#f2f3f4;padding:22px;align-content:start;gap:12px;text-align:left}
+.dashboard-overview .dashboard-shortcut strong{font-size:16px;color:#ffac79}
+.dashboard-shortcut span{color:#d4d9df;font-size:13px;line-height:1.65}
+.dashboard-shortcut:hover{background:#49515a;border-color:#dc8655}
+.accounts-heading{background:linear-gradient(120deg,#30363d,#24292f);border:1px solid #50565d;border-left:3px solid #df793d;padding:28px 32px;border-radius:10px}
+.accounts-card.account-card-header{background:#e9ebed;border-color:#b5bcc3;color:#25292d;border-radius:8px}
+.accounts-card.account-card-header:hover{background:#f0f1f2;border-color:#c85d20}
+.accounts-card.account-card-header small{color:#60676e}
+.accounts-controls,.account-site-heading,.accounts-search-field label{color:#343b42}
+button{border-radius:6px}
+.primary,.hr-tabs button.active,.accounts-layout-controls [aria-pressed=true]{background:#b8511b;color:white}
+.login{background:radial-gradient(ellipse at 50% 15%,#424950,#1b1e22)}
+.login .login-card{border-top:3px solid #df793d;background:#252a30;border-color:#555c64;border-top-color:#df793d}
+@media(max-width:900px){
+:root{--rail:0px}
+.app-header{padding:12px 14px;gap:10px}
+.header-title{margin-right:auto}
+.header-title::after{font-size:10px}
+.toolbar{order:3}
+#nav{padding:5px 6px calc(5px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid #484e55}
+#nav .brand,#nav .nav-label,#nav .rail-footer{display:none!important}
+#nav>button:not(.brand),#nav .nav-home{display:flex!important;flex-direction:column;justify-content:center;gap:4px;font-size:10px;padding:6px 2px;min-height:56px}
+.nav-icon{width:21px;height:21px;flex-basis:21px;font-size:14px}
+main{padding:22px 14px;min-height:calc(100dvh - 210px)}
+.dashboard-overview{padding:22px}
+.dashboard-overview h1{font-size:28px}
+.dashboard-shortcut{min-height:120px}
+footer{padding-bottom:96px}
+}
+
 </style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -410,7 +470,9 @@ function render() {
   logo.src = 'https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png';
   logo.alt = 'Triton Stone Group';
   logo.style.setProperty('filter','grayscale(1) invert(1) contrast(4) brightness(2)','important');
-  brand.append(logo,node('small','Management Portal'));
+  const logoFrame = node('span','','brand-logo-frame');
+  logoFrame.append(logo);
+  brand.append(logoFrame,node('small','Management Portal'));
   brand.onclick = () => go('Dashboard');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
   const resourcesButton = node('button','Employee Resources',current === 'Employee Resources' ? 'active' : '');
@@ -425,7 +487,16 @@ function render() {
   const home = node('button','Home','nav-home');
   home.onclick = () => go('Dashboard');
   if (current === 'Dashboard') home.setAttribute('aria-current','page');
-  nav.replaceChildren(brand,home,accountsButton,resourcesButton,shippingButton);
+  const navLabel = node('div','Modules','nav-label');
+  for (const [button,icon] of [[home,'⌂'],[accountsButton,'⚿'],[resourcesButton,'▤'],[shippingButton,'↗']]) {
+    const label = button.textContent;
+    const mark = node('span',icon,'nav-icon');
+    mark.setAttribute('aria-hidden','true');
+    button.replaceChildren(mark,node('span',label));
+  }
+  const railFooter = node('div','','rail-footer');
+  railFooter.append(node('strong','Triton Stone Group'),node('small','Management Portal'));
+  nav.replaceChildren(brand,navLabel,home,accountsButton,resourcesButton,shippingButton,railFooter);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
