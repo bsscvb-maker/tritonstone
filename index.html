@@ -606,10 +606,10 @@ const moduleDocumentFolders = {
   'Shipment Tracker':[['Shipment Tracker']],
   'Task Tracker':[['Task Tracker']]
 };
-async function listPrivateFolderDocuments(segments,token,signal,depth=0) {
+async function listPrivateFolderDocuments(segments,token,signal,depth=0,extensions=/\.pdf$/i) {
   if(depth>5)return [];
   const path=['Triton Management Portal',...segments].map(encodeURIComponent).join('/');
-  let url='https://graph.microsoft.com/v1.0/me/drive/root:/'+path+':/children?$select=id,name,file,folder,size,webUrl';
+  let url='https://graph.microsoft.com/v1.0/me/drive/root:/'+path+':/children?$select=id,name,file,folder,size,webUrl,createdDateTime';
   const files=[];
   while(url){
     const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
@@ -617,8 +617,8 @@ async function listPrivateFolderDocuments(segments,token,signal,depth=0) {
     if(!response.ok)throw Error('OneDrive documents could not load ('+response.status+').');
     const data=await response.json();
     for(const item of data.value||[]){
-      if(item.folder && !/^[_\.]/.test(item.name))files.push(...await listPrivateFolderDocuments([...segments,item.name],token,signal,depth+1));
-      else if(item.file && /\.pdf$/i.test(item.name))files.push({...item,category:segments.join(' / ')});
+      if(item.folder && !/^[_\.]/.test(item.name))files.push(...await listPrivateFolderDocuments([...segments,item.name],token,signal,depth+1,extensions));
+      else if(item.file && extensions.test(item.name))files.push({...item,category:segments.join(' / ')});
     }
     url=data['@odata.nextLink']||null;
     if(url && !url.startsWith('https://graph.microsoft.com/v1.0/'))throw Error('Unexpected document pagination address.');
@@ -925,7 +925,8 @@ const routes = new Map([
   ['Employee Resources','employee-resources/'],
   ['Shipping ETA','shipping/'],
   ['Handbook','employee-resources/handbook/'],
-  ['Onboarding','employee-resources/onboarding/']
+  ['Onboarding','employee-resources/onboarding/'],
+  ['Triton 360','employee-resources/triton-360/']
 ]);
 const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
@@ -939,10 +940,12 @@ let position = history.state?.portalPosition ?? 0;
 let furthestPosition = position;
 let current;
 let resourceIndex;
+let newsletterActive;
 
 function selectRoute() {
   const route = routeNames.get(location.pathname) ?? 'Dashboard';
-  current = route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
+  newsletterActive = route === 'Triton 360';
+  current = newsletterActive || route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
   resourceIndex = route === 'Onboarding' ? 1 : 0;
 }
 
@@ -1023,7 +1026,7 @@ function render() {
   else {
     view.append(node('h1','Employee Resources'));
     renderResources(view);
-    void appendModuleDocuments(view,'Employee Resources',resourceRequest.signal);
+    if (!newsletterActive) void appendModuleDocuments(view,'Employee Resources',resourceRequest.signal);
   }
 }
 
@@ -1995,14 +1998,95 @@ function appendHighlights(target, text, matcher) {
   target.append(text.slice(offset));
 }
 
+async function renderNewsletterArchive(view, signal) {
+  const panel = node('section', '', 'module-documents');
+  const heading = node('div', '', 'module-documents-heading');
+  const refresh = node('button', 'Refresh issues');
+  heading.append(node('h2', 'Triton 360 archive'), refresh);
+  const search = node('input', '');
+  search.type = 'search';
+  search.placeholder = 'Search issues by title or date';
+  search.setAttribute('aria-label', search.placeholder);
+  const status = node('p', '');
+  status.setAttribute('role', 'status');
+  const list = node('div', '', 'module-documents-list');
+  panel.append(heading, search, status, list);
+  view.append(panel);
+
+  const dateFormat = new Intl.DateTimeFormat('en-US', {dateStyle:'medium', timeZone:'UTC'});
+  let issues = [];
+  function draw() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/);
+    const matches = issues.filter(issue => terms.every(term => issue.searchText.includes(term)));
+    status.textContent = matches.length ? matches.length + (matches.length === 1 ? ' issue' : ' issues')
+      : issues.length ? 'No issues match your search.'
+      : 'No issues yet. Save a PDF or Outlook .msg file in OneDrive → Triton Management Portal → Employee Resources → Triton 360, then refresh.';
+    list.replaceChildren();
+    for (const issue of matches) {
+      const card = node('article', '', 'module-document-row');
+      const detail = node('div', '');
+      if (issue === issues[0]) detail.append(node('small', 'Latest issue'));
+      detail.append(node('h3', issue.title), node('p', issue.dateLabel));
+      if (/\.pdf$/i.test(issue.name)) {
+        const read = node('button', 'Read issue');
+        read.onclick = () => void previewPrivateDocument(issue, signal);
+        detail.append(read);
+      } else if (issue.webUrl && /^https:\/\//i.test(issue.webUrl)) {
+        const open = node('a', 'Open in OneDrive');
+        open.href = issue.webUrl;
+        open.target = '_blank';
+        open.rel = 'noopener noreferrer';
+        detail.append(open);
+      }
+      card.append(detail);
+      list.append(card);
+    }
+  }
+
+  async function load() {
+    refresh.disabled = search.disabled = true;
+    status.textContent = 'Loading issues from OneDrive…';
+    try {
+      const token = await operationsToken();
+      const files = await listPrivateFolderDocuments(['Employee Resources', 'Triton 360'], token, signal, 0, /\.(pdf|msg)$/i);
+      signal.throwIfAborted();
+      issues = files.map(file => {
+        const published = file.name.match(/^(\d{4}-\d{2}-\d{2})(?=\s|_|\.)/)?.[1];
+        const date = Date.parse(published || file.createdDateTime);
+        const dateLabel = Number.isFinite(date) ? (published ? '' : 'Added ') + dateFormat.format(date) : '';
+        const title = file.name.replace(/\.(pdf|msg)$/i, '');
+        return {...file, title, date, dateLabel, searchText:(title + ' ' + dateLabel).toLowerCase()};
+      }).sort((a,b) => ((b.date || 0) - (a.date || 0)) || a.title.localeCompare(b.title));
+      draw();
+    } catch (error) {
+      if (!signal.aborted) status.textContent = 'Issues could not load from OneDrive. Select Refresh issues to try again.';
+    } finally {
+      refresh.disabled = search.disabled = false;
+    }
+  }
+
+  search.oninput = draw;
+  refresh.onclick = load;
+  await load();
+}
+
 function renderResources(view) {
   const tabs = node('div','','hr-tabs');
   resources.forEach((resource,index) => {
-    const tab = node('button',resource.title,index === resourceIndex ? 'active' : '');
-    tab.setAttribute('aria-pressed',index === resourceIndex);
+    const tab = node('button',resource.title,!newsletterActive && index === resourceIndex ? 'active' : '');
+    tab.setAttribute('aria-pressed',!newsletterActive && index === resourceIndex);
     tab.onclick = () => go(resource.route);
     tabs.append(tab);
   });
+  const newsletterTab = node('button','Triton 360',newsletterActive ? 'active' : '');
+  newsletterTab.setAttribute('aria-pressed',newsletterActive);
+  newsletterTab.onclick = () => go('Triton 360');
+  tabs.append(newsletterTab);
+  if (newsletterActive) {
+    view.append(tabs);
+    void renderNewsletterArchive(view, resourceRequest.signal);
+    return;
+  }
   const resource = resources[resourceIndex];
   const connect = node('button','Retry PDF','primary');
   const status = node('p','Opening the private PDF…');
