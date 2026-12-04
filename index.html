@@ -259,76 +259,94 @@ header .account{margin-left:auto}
 .dashboard-shortcut{background:#d6d6d6;border-color:#b5b5b5}
 .dashboard-shortcut:hover{background:#c7c7c7}
 
-/* Triton black, forest green, and neutral gray surfaces. */
-:root{--ink:#242b27;--muted:#626b65;--line:#c5ccc7;--surface:#e4e7e5;--canvas:#252d28;--charcoal:#1b241e;--accent:#2b684c}
-body{background:var(--canvas);color:#eef2ef}
-.app-header{background:#2d3931;border-bottom:1px solid #53665a;color:#f0f4f1}
-.app-header small{color:#b8c6bd}
-.app-header button{background:#28372e;color:#f0f4f1;border-color:#496252}
-#nav{background:var(--charcoal);border-right:1px solid #43584a}
-#nav button{color:#d5dfd8}
-#nav button[aria-current=page]{background:#235b42;color:#fff;box-shadow:inset 3px 0 #85b69a}
-#nav button:hover:not([aria-current=page]),nav button.brand:hover:not(.active){background:#354b3c}
-.brand small,.nav-label{color:#a6b9ad}
-footer{color:#a8b6ad}
-a{color:#235b42}
-button{background:#d5ddd7;color:#293c30;border-color:#aebeb3}
-button:hover:not(:disabled){border-color:#739782}
-.primary,.hr-tabs button.active,.accounts-layout-controls [aria-pressed=true]{background:#235b42;color:#fff}
-input,select,textarea{background:#eef1ef;color:#242b27;border-color:#b0beb5}
-input::placeholder,textarea::placeholder{color:#66756c}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#80ac92}
-.dashboard-overview{background:#334238;border-color:#53665a}
-.dashboard-overview p,.dashboard-overview small{color:#b8c6bd}
-.dashboard-shortcut,.accounts-card.account-card-header{background:#dce4de;color:#26332b;border-color:#afc0b5;box-shadow:0 3px 12px #0000001a}
-.dashboard-shortcut:hover,.accounts-card.account-card-header:hover{background:#cbdcd0;border-color:#86a592}
-.dashboard-shortcut strong,.accounts-search-field label{color:#e6eee8}
-.dashboard-shortcut strong{color:#214b34}
-.dashboard-shortcut span,.accounts-card.account-card-header small{color:#51675a}
-.accounts-heading{background:#334238;border-color:#53665a;color:#f0f4f1}
-.accounts-controls,.account-site-heading{color:#bdcfc2}
-.accounts-heading button{background:#2e4134;color:#edf4ef;border-color:#5b7764}
-.account-icon-loaded{background:#f0f3f1;border-color:#b3c5b9}
-.accounts-card.account-login{background:#dce4de;border-color:#afc0b5;color:#26332b}
-.account-login-fields dt,.account-login .account-notes{color:#526a5b}
-.account-login .account-login-actions{border-top-color:#a9bfb1}
-.account-login .account-login-actions button,.account-login .account-login-actions a,.account-copy{background:#235b42;color:white;border-color:#678b75}
-.account-login .account-login-actions :is(button,a):hover,.account-copy:hover{background:#19462f}
-.account-edit-dialog{background:#e4e7e5;color:#242b27;border-color:#98afa0}
-.account-edit-form textarea{border-color:#b0beb5}
-.account-edit-dialog::backdrop{background:#060b08b3}
-.login{background:radial-gradient(ellipse at 50% 25%,#223e2c 0%,#101b14 55%,#090c0a 100%)}
-.login .login-card{background:#334238;border-color:#496453;box-shadow:0 24px 64px #00000055}
-.login .microsoft-login{background:#f0f3f1;color:#242b27;border-color:#c4d1c8}
-.login .microsoft-login:hover{background:#dce8e0}
-.login-card .microsoft-login:focus-visible{outline-color:#85b69a}
-#authStatus{color:#d4dfd7}
-.hr-reader{background:#e4e7e5;border-color:#a6b9ad;color:#242b27}
-.hr-reader-header{background:#d4dfd7;border-bottom-color:#a6b9ad}
-.hr-reader-header p,.hr-toolbar p,.hr-reader .hr-page h4,.hr-reader .hr-cover p{color:#596e61}
-.hr-reader .hr-layout aside{background:#d4dfd7;border-color:#a6b9ad}
-.hr-reader .hr-toc button{color:#35513f}
-.hr-reader .hr-toc button:hover,.hr-reader .hr-toc button[aria-current=true]{background:#bbd0c2;color:#20482f;border-left-color:#235b42}
-.hr-reader .hr-page{background:#edf1ee;border-color:#b8c8be;color:#293b2f}
-.hr-reader .hr-page summary,.hr-reader .hr-cover h4{color:#28553a}
-.accounts-empty{background:#334238;color:#c3d2c8;border-color:#53665a}
-.eta-console{background:#334238;color:#eff5f1;border-color:#53665a}
-.eta-subtitle,.eta-detail,.eta-stages li{color:#c2d1c7}
-.eta-actions a{color:#badcc7}
-.eta-run{background:#9cc9ae;color:#193724}
-.eta-console progress{accent-color:#77ad8b}
-.eta-stages li{border-color:#506f5b}
-.eta-stages li[data-state=pending]{border-color:#9bc9ad;color:#edf6f0}
-@media(max-width:900px){#nav{border-top-color:#37483e}.hr-reader .hr-layout aside{border-bottom-color:#a6b9ad}}
+/* Black and orange with neutral gray work surfaces. */
+:root{--ink:#252525;--muted:#626262;--line:#c4c4c4;--surface:#e5e5e5;--canvas:#9d9d9d;--charcoal:#151515;--accent:#b94b0a}
+body{background:var(--canvas);color:#252525}
+.app-header{background:#202020;border-bottom:1px solid #565656;color:#f4f4f4}
+.app-header small{color:#c4c4c4}
+.app-header button{background:#343434;color:#f4f4f4;border-color:#686868}
+#nav{background:var(--charcoal);border-right:1px solid #454545}
+#nav button{color:#e4e4e4}
+#nav button[aria-current=page]{background:#b94b0a;color:#fff;box-shadow:inset 3px 0 #ff9b51}
+#nav button:hover:not([aria-current=page]),nav button.brand:hover:not(.active){background:#3c2b20}
+.brand small,.nav-label{color:#bbbbbb}
+footer{color:#343434}
+a{color:#b94b0a}
+button{background:#d1d1d1;color:#333333;border-color:#ababab}
+button:hover:not(:disabled){border-color:#b96a36}
+.primary,.hr-tabs button.active,.accounts-layout-controls [aria-pressed=true]{background:#b94b0a;color:#fff}
+input,select,textarea{background:#ededed;color:#252525;border-color:#a9a9a9}
+input::placeholder,textarea::placeholder{color:#6c6c6c}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#d96b20}
+.dashboard-overview{background:#303030;border-color:#565656}
+.dashboard-overview p,.dashboard-overview small{color:#c4c4c4}
+.dashboard-shortcut,.accounts-card.account-card-header{background:#dedede;color:#252525;border-color:#b2b2b2;box-shadow:0 3px 12px #0000001a}
+.dashboard-shortcut:hover,.accounts-card.account-card-header:hover{background:#d0d0d0;border-color:#bf713c}
+.dashboard-shortcut strong,.accounts-search-field label{color:#303030}
+.dashboard-shortcut strong{color:#7c350c}
+.dashboard-shortcut span,.accounts-card.account-card-header small{color:#535353}
+.accounts-heading{background:#303030;border-color:#565656;color:#f4f4f4}
+.accounts-controls,.account-site-heading{color:#303030}
+.accounts-heading button{background:#454545;color:#f4f4f4;border-color:#707070}
+.account-icon-loaded{background:#ededed;border-color:#bcbcbc}
+.accounts-card.account-login{background:#dedede;border-color:#b2b2b2;color:#252525}
+.account-login-fields dt,.account-login .account-notes{color:#535353}
+.account-login .account-login-actions{border-top-color:#b7b7b7}
+.account-login .account-login-actions button,.account-login .account-login-actions a,.account-copy{background:#b94b0a;color:white;border-color:#d9864e}
+.account-login .account-login-actions :is(button,a):hover,.account-copy:hover{background:#963a06}
+.account-edit-dialog{background:#e5e5e5;color:#252525;border-color:#ababab}
+.account-edit-form textarea{border-color:#a9a9a9}
+.account-edit-dialog::backdrop{background:#090909b3}
+.login{background:radial-gradient(ellipse at 50% 25%,#3c3027 0%,#242424 55%,#090c0a 100%)}
+.login .login-card{background:#303030;border-color:#666666;box-shadow:0 24px 64px #00000055}
+.login .microsoft-login{background:#ededed;color:#252525;border-color:#c6c6c6}
+.login .microsoft-login:hover{background:#dedede}
+.login-card .microsoft-login:focus-visible{outline-color:#ff9b51}
+#authStatus{color:#d5d5d5}
+.hr-reader{background:#e5e5e5;border-color:#bbbbbb;color:#252525}
+.hr-reader-header{background:#d5d5d5;border-bottom-color:#bbbbbb}
+.hr-reader-header p,.hr-toolbar p,.hr-reader .hr-page h4,.hr-reader .hr-cover p{color:#5c5c5c}
+.hr-reader .hr-layout aside{background:#d5d5d5;border-color:#bbbbbb}
+.hr-reader .hr-toc button{color:#414141}
+.hr-reader .hr-toc button:hover,.hr-reader .hr-toc button[aria-current=true]{background:#d4c3b6;color:#76330c;border-left-color:#b94b0a}
+.hr-reader .hr-page{background:#ececec;border-color:#bbbbbb;color:#303030}
+.hr-reader .hr-page summary,.hr-reader .hr-cover h4{color:#78350f}
+.accounts-empty{background:#303030;color:#c8c8c8;border-color:#565656}
+.eta-console{background:#303030;color:#f1f1f1;border-color:#565656}
+.eta-subtitle,.eta-detail,.eta-stages li{color:#cecece}
+.eta-actions a{color:#ffc39b}
+.eta-run{background:#f5812c;color:#1c1c1c}
+.eta-console progress{accent-color:#ec7627}
+.eta-stages li{border-color:#727272}
+.eta-stages li[data-state=pending]{border-color:#ef9a61;color:#f5f5f5}
+@media(max-width:900px){#nav{border-top-color:#37483e}.hr-reader .hr-layout aside{border-bottom-color:#bbbbbb}}
 
-.app-header{border-bottom:2px solid #235b42}
-.accounts-heading,.dashboard-overview,.eta-console{background:#334238;border-radius:10px}
-.accounts-heading{border-left:4px solid #53876a}
+.app-header{border-bottom:2px solid #b94b0a}
+.accounts-heading,.dashboard-overview,.eta-console{background:#303030;border-radius:10px}
+.accounts-heading{border-left:4px solid #e6782e}
 .accounts-card.account-card-header,.dashboard-shortcut{border-radius:9px;box-shadow:none}
-.accounts-card.account-card-header:hover,.dashboard-shortcut:hover{border-color:#53876a}
-.login{background:#2b382f}
-.login .login-card{background:#34463a;border:1px solid #6a8773;border-radius:14px}
+.accounts-card.account-card-header:hover,.dashboard-shortcut:hover{border-color:#e6782e}
+.login{background:#292929}
+.login .login-card{background:#303030;border:1px solid #777777;border-radius:14px}
 .login .login-mark{aspect-ratio:2.6/1}
+
+body{color:#242424}
+.app-header{border-bottom:3px solid #e6782e}
+#nav{border-right:1px solid #454545}
+#nav button[aria-current=page]{background:#a94308;box-shadow:inset 3px 0 #ff9b51;color:#fff}
+.accounts-heading,.dashboard-overview,.eta-console{background:#2b2b2b;color:#f4f4f4;border-color:#656565}
+.accounts-heading{border-left:4px solid #e6782e}
+.dashboard-shortcut strong{color:#78350f}
+.dashboard-shortcut span{color:#535353}
+.accounts-search-field label{color:#242424}
+.dashboard-overview h1,.dashboard-overview h2,.dashboard-overview strong{color:#f4f4f4}
+.dashboard-overview .dashboard-shortcut strong{color:#78350f}
+.login{background:#282828}
+.login .login-card{background:#1b1b1b;border-color:#666;border-top:4px solid #e6782e}
+.login .microsoft-login{background:#ededed;color:#242424}
+.login .microsoft-login:hover{background:#d7d7d7}
+.accounts-controls,.account-site-heading{color:#303030}
+.eta-run{color:#171717}
 </style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:grayscale(1) invert(1) brightness(2.2)!important" class="login-logo" src="https://seeklogo.com/images/T/triton-logo-80C57F77C8-seeklogo.com.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
