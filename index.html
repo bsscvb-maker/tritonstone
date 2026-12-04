@@ -425,6 +425,28 @@ footer{padding-bottom:96px}
 .hr-cover-logo{display:block;width:min(100%,340px);height:auto;margin:0 auto 30px;filter:none}
 .hr-reader .hr-cover{padding:50px 24px}
 .hr-reader .hr-cover h4{max-width:650px;margin:0 auto 20px;font-size:clamp(1.5rem,3vw,2.25rem);line-height:1.25;color:#30363d}
+
+.operations-hero{padding:28px 32px;background:linear-gradient(120deg,#30363d,#24292f);color:#f4f5f6;border:1px solid #50565d;border-left:3px solid #df793d;border-radius:10px;margin-bottom:24px}
+.operations-hero small{color:#f2ae83;font-size:12px;letter-spacing:.12em}
+.operations-hero h1{margin:8px 0 12px}.operations-hero p{margin:0;color:#d2d7dc;font-size:16px}
+.operations-controls{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.operations-controls input{flex:1;min-width:180px}
+.operations-status{color:#565e66;font-size:14px}
+.operations-records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.operation-record,.operations-empty{background:#edf0f2;border:1px solid #bbc2c9;border-radius:9px;padding:22px}
+.operation-record h2{font-size:19px;margin:0}.operation-record-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.operation-badge{font-size:12px;padding:4px 9px;background:#e3d1c5;border-radius:20px;white-space:nowrap}
+.operation-record dl{display:grid;grid-template-columns:110px 1fr;gap:8px 14px;font-size:14px}.operation-record dt{color:#5b646c}.operation-record dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.operation-dialog{width:min(600px,94vw);max-height:90dvh;border:1px solid #868f98;border-radius:12px;padding:26px;background:#edf0f2;color:#25292d}
+.operation-dialog::backdrop{background:#101820a6}.operation-form{display:grid;gap:16px;margin:0}.operation-form h2{margin:0}.operation-form label{display:grid;gap:5px;font-size:14px;font-weight:600}.operation-form textarea{width:100%}.operation-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.operation-form .operation-check{display:flex;align-items:center;gap:12px}.operation-check input{min-height:20px;width:20px;height:20px}
+.dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.dashboard-metric{text-align:left;padding:22px;background:#edf0f2;border:1px solid #b8c0c7;color:#30363d;border-radius:9px;display:grid;gap:12px}.dashboard-metric>span{font-size:14px}.dashboard-metric strong{font-size:36px;font-weight:700;line-height:1}.dashboard-metric small{font-size:12px;font-weight:400;color:#656d75}
+.operations-attention{background:#edf0f2;margin-bottom:28px;padding:24px}.operations-attention h2{margin:0 0 18px;font-size:22px}
+.attention-row{display:flex;gap:18px;align-items:center;width:100%;text-align:left;border-radius:0;border:0;border-top:1px solid #c3cad0;background:transparent;padding:14px 0;font-weight:400}.attention-row strong{flex:1}.attention-row span,.attention-row small{font-size:13px;color:#606972}
+.dashboard-modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dashboard-modules button{text-align:left;padding:18px;background:#414850;border:1px solid #616b75;color:#f1f3f5;font-size:14px}.dashboard-modules button:hover{border-color:#dc8655;background:#49515a}
+#nav{overflow-y:auto}#nav .rail-footer{padding-top:16px;margin-top:24px}
+@media(max-width:1100px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){#nav{grid-template-columns:repeat(9,minmax(100px,1fr));overflow-x:auto;overflow-y:hidden;gap:5px}#nav>button:not(.brand){min-width:100px;font-size:11px} .operations-hero{padding:24px}.dashboard-modules{grid-template-columns:repeat(2,minmax(0,1fr))}.attention-row{flex-wrap:wrap}}
+@media(max-width:480px){.dashboard-metrics{gap:10px}.dashboard-metric{padding:16px}.dashboard-modules{grid-template-columns:1fr}.operation-record dl{grid-template-columns:1fr;gap:4px}.operation-record dd{margin-bottom:9px}}
 </style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -434,8 +456,142 @@ function node(tag,text,cls) {
 }
 
 const portalRoot = new URL('/tritonstone/',location.origin);
+
+const operationModules = {
+  'Purchasing': {path:'purchasing/',icon:'▣',description:'Purchase orders, supplier follow-ups, and approvals.',fields:['PO number','Supplier','Status','Due date','Owner','Notes'],statuses:['Open','Awaiting approval','Ordered','Received','Closed']},
+  'Shipment Tracker': {path:'shipments/',icon:'▱',description:'Containers, arrival dates, and shipment follow-ups.',fields:['Container','Carrier','Status','Due date','Owner','Notes'],statuses:['Booked','In transit','Arrived','Delivered']},
+  'Task Tracker': {path:'tasks/',icon:'✓',description:'Priorities, deadlines, and assigned work.',fields:['Task','Assigned to','Status','Due date','Priority','Notes'],statuses:['Open','In progress','Waiting','Completed']},
+  'Computer & Device Inventory': {path:'devices/',icon:'▧',description:'Equipment assignments, available devices, and setup work.',fields:['Asset tag','Device / model','Status','Assigned to','Branch','Notes'],statuses:['Available','Awaiting setup','Assigned','Repair','Retired']},
+  'Employee Onboarding & Offboarding': {path:'employee-lifecycle/',icon:'☷',description:'Track equipment, access, and employee transitions.',fields:['Employee','Transition','Status','Due date','Owner','Notes'],statuses:['Not started','In progress','Completed'],checklist:['Accounts and access','Equipment issued or returned','Required documents','Manager confirmation']},
+  'Branch Directory': {path:'branches/',icon:'⌂',description:'Locations, branch contacts, and delivery details.',fields:['Branch','Contact','Email','Phone','Address','Notes'],statuses:[]},
+  'Standard Operating Procedures': {path:'procedures/',icon:'▤',description:'Searchable instructions for recurring work.',fields:['Procedure','Category','Owner','Review date','Instructions'],statuses:[]}
+};
+const operationsEndpoint = name => 'https://graph.microsoft.com/v1.0/me/drive/root:/' + ['Triton Management Portal','_System Administration','operations-'+operationModules[name].path.replace('/','')+'.json'].map(encodeURIComponent).join('/');
+async function operationsToken(write=false) {
+  const request={scopes:write?['Files.ReadWrite']:graphScope,account:microsoftAccount};
+  try {return (await microsoft.acquireTokenSilent(request)).accessToken;}
+  catch(error) {if(write && error.name==='InteractionRequiredAuthError') return (await microsoft.acquireTokenPopup(request)).accessToken;throw error;}
+}
+async function readOperations(name,token,signal) {
+  const response=await fetch(operationsEndpoint(name),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+  if(response.status===404) return {records:[],etag:null};
+  if(!response.ok) throw Error('Could not read private OneDrive records ('+response.status+').');
+  const metadata=await response.json();
+  const file=await fetch(metadata['@microsoft.graph.downloadUrl'],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+  if(!file.ok) throw Error('Could not download private records.');
+  const data=await file.json();
+  if(!Array.isArray(data.records)) throw Error('The private records file is not valid.');
+  return {records:data.records,etag:metadata.eTag};
+}
+function operationHero(view,title,description) {
+  const hero=node('div','','operations-hero');
+  hero.append(node('small','TRITON / OPERATIONS'),node('h1',title),node('p',description));
+  view.append(hero);return hero;
+}
+async function renderOperations(view,name,signal) {
+  const config=operationModules[name];
+  operationHero(view,name,config.description);
+  const controls=node('div','','operations-controls');
+  const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);
+  const add=node('button','Add record','primary'),refresh=node('button','Refresh');
+  controls.append(search,refresh,add);
+  if(name==='Shipment Tracker'){const eta=node('button','Shipping ETA');eta.onclick=()=>go('Shipping ETA');controls.append(eta);}
+  const status=node('p','Loading private OneDrive records…','operations-status');status.setAttribute('role','status');
+  const list=node('div','','operations-records');view.append(controls,status,list);
+  let records=[],etag=null,ready=false;
+  function draw() {
+    list.replaceChildren();
+    const filtered=records.filter(record=>JSON.stringify(record.values).toLowerCase().includes(search.value.toLowerCase()));
+    for(const record of filtered){
+      const card=node('article','','operation-record');
+      const heading=node('div','','operation-record-heading');
+      heading.append(node('h2',record.values[config.fields[0]]||'Untitled'));
+      if(record.values.Status) heading.append(node('span',record.values.Status,'operation-badge'));
+      const dl=node('dl');
+      for(const field of config.fields.slice(1)){if(record.values[field]){dl.append(node('dt',field),node('dd',record.values[field]));}}
+      if(config.checklist){const done=(record.checks||[]).length;dl.append(node('dt','Checklist'),node('dd',done+' of '+config.checklist.length+' complete'));}
+      const edit=node('button','Edit');edit.onclick=()=>editor(record);
+      card.append(heading,dl,edit);list.append(card);
+    }
+    if(!filtered.length)list.append(node('div',records.length?'No matching records.':'No records yet. Add your first record to save it privately in OneDrive.','operations-empty'));
+  }
+  async function load(){
+    ready=false;add.disabled=true;refresh.disabled=true;
+    try{const token=await operationsToken();const data=await readOperations(name,token,signal);signal.throwIfAborted();records=data.records;etag=data.etag;ready=true;status.textContent=records.length+' records · Private OneDrive storage';draw();}
+    catch(error){if(!signal.aborted){status.textContent=error.message+' Refresh to retry.';}}
+    finally{add.disabled=!ready;refresh.disabled=false;}
+  }
+  async function save(next,button,feedback){
+    button.disabled=true;
+    try{
+      const token=await operationsToken(true);
+      const latest=await readOperations(name,token,signal);
+      if(latest.etag!==etag)throw Error('Records changed on another device. Close this form, refresh, and try again.');
+      const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+      if(etag)headers['If-Match']=etag;
+      const response=await fetch(operationsEndpoint(name)+':/content',{method:'PUT',headers,body:JSON.stringify({records:next}),signal});
+      if(!response.ok)throw Error(response.status===412?'Records changed on another device. Refresh before saving.':'OneDrive did not save the record ('+response.status+'). Microsoft write access may need approval.');
+      return true;
+    }catch(error){feedback.textContent=error.message;return false;}
+    finally{button.disabled=false;}
+  }
+  function editor(record){
+    const dialog=document.createElement('dialog');dialog.className='operation-dialog';
+    const form=document.createElement('form');form.className='operation-form';
+    form.append(node('h2',record?'Edit record':'Add record'));
+    const inputs={};
+    for(const field of config.fields){
+      const label=node('label',field);let input;
+      if(field==='Status' && config.statuses.length){input=document.createElement('select');for(const value of config.statuses){const option=node('option',value);option.value=value;input.append(option);}}
+      else if(field==='Notes'||field==='Instructions'){input=document.createElement('textarea');input.rows=5;}
+      else {input=document.createElement('input');input.type=field.includes('date')?'date':field==='Email'?'email':'text';}
+      input.value=record?.values[field]|| (field==='Status'?config.statuses[0]:'');input.required=field===config.fields[0];input.maxLength=field==='Instructions'?30000:5000;
+      inputs[field]=input;label.append(input);form.append(label);
+    }
+    const checks=[];
+    for(const item of config.checklist||[]){const label=node('label',item,'operation-check');const input=document.createElement('input');input.type='checkbox';input.checked=record?.checks?.includes(item)||false;checks.push([item,input]);label.prepend(input);form.append(label);}
+    const feedback=node('p','');feedback.setAttribute('role','status');
+    const actions=node('div','','operation-actions');const cancel=node('button','Cancel'),submit=node('button','Save to OneDrive','primary');cancel.type='button';cancel.onclick=()=>dialog.close();submit.type='submit';actions.append(cancel,submit);
+    if(record){const remove=node('button','Delete record');remove.type='button';remove.onclick=async()=>{if(!confirm('Delete this record?'))return;if(await save(records.filter(x=>x.id!==record.id),remove,feedback)){dialog.close();await load();}};actions.prepend(remove);}
+    form.append(feedback,actions);form.onsubmit=async event=>{event.preventDefault();const item={id:record?.id||crypto.randomUUID(),values:Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()])),checks:checks.filter(([,input])=>input.checked).map(([name])=>name),updatedAt:new Date().toISOString()};const next=record?records.map(x=>x.id===record.id?item:x):[item,...records];if(await save(next,submit,feedback)){dialog.close();await load();}};
+    dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+  }
+  search.oninput=draw;refresh.onclick=load;add.onclick=()=>{if(ready)editor();};await load();
+}
+async function renderDashboard(view) {
+  const signal=resourceRequest.signal;
+  operationHero(view,'Dashboard','Purchasing and IT at a glance');
+  const metrics=node('div','','dashboard-metrics');
+  const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Overdue purchase orders','Purchasing'],['Devices awaiting setup','Computer & Device Inventory']];
+  const values=[];
+  for(const [label,module] of metricDefinitions){const button=node('button','','dashboard-metric');const value=node('strong','—');button.append(node('span',label),value,node('small','Loading private records'));button.onclick=()=>go(module);metrics.append(button);values.push([value,button.querySelector('small')]);}
+  const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
+  const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
+  const modules=node('div','','dashboard-modules');
+  for(const name of ['Accounts',...Object.keys(operationModules),'Employee Resources'].sort()){const button=node('button',name);button.onclick=()=>go(name);modules.append(button);}
+  view.append(metrics,attention,node('h2','Workspace'),modules);
+  try{
+    const token=await operationsToken();const result=await Promise.allSettled(metricDefinitions.map(([,name])=>readOperations(name,token,signal)));
+    if(signal.aborted)return;attentionList.replaceChildren();
+    const today=new Date();today.setHours(0,0,0,0);const end=new Date(today);end.setDate(end.getDate()+7);
+    const closed=r=>['Completed','Closed','Received','Delivered','Retired'].includes(r.values.Status);
+    let total=0,failures=0;
+    result.forEach((entry,index)=>{
+      const [value,detail]=values[index];if(entry.status!=='fulfilled'){detail.textContent='Could not load';failures++;return;}
+      const actionable=entry.value.records.filter(r=>{
+        if(closed(r))return false;const due=r.values['Due date']?new Date(r.values['Due date']+'T00:00:00'):null;
+        return index===3?r.values.Status==='Awaiting setup':due && (index===1?due>=today&&due<end:index===2?due<today:due<=today);
+      });
+      value.textContent=String(actionable.length);detail.textContent=entry.value.etag?'From private OneDrive':'No records added';
+      for(const record of actionable.slice(0,5)){total++;const button=node('button','','attention-row');button.append(node('strong',Object.values(record.values)[0]),node('span',metricDefinitions[index][1]),node('small',record.values['Due date']||record.values.Status));button.onclick=()=>go(metricDefinitions[index][1]);attentionList.append(button);}
+    });
+    if(!total)attentionList.append(node('p',failures?'Some modules could not load. Open the module to retry.':'No items need attention in your saved records.'));
+  }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
+}
+
 const routes = new Map([
   ['Dashboard',''],
+  ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
   ['Accounts','accounts/'],
   ['Employee Resources','employee-resources/'],
   ['Shipping ETA','shipping/'],
@@ -514,7 +670,14 @@ function render() {
   }
   const railFooter = node('div','','rail-footer');
   railFooter.append(node('strong','Triton Stone Group'),node('small','Management Portal'));
-  nav.replaceChildren(brand,navLabel,home,accountsButton,resourcesButton,shippingButton,railFooter);
+  const moduleButtons = Object.entries(operationModules).map(([name,config])=>{
+    const button=node('button','',current===name?'active':'');
+    const icon=node('span',config.icon,'nav-icon');icon.setAttribute('aria-hidden','true');
+    button.append(icon,node('span',name));button.onclick=()=>go(name);
+    if(current===name)button.setAttribute('aria-current','page');return button;
+  });
+  const navigation=[accountsButton,resourcesButton,...moduleButtons].sort((a,b)=>a.textContent.replace(/^[^A-Za-z]+/,'').localeCompare(b.textContent.replace(/^[^A-Za-z]+/,'')));
+  nav.replaceChildren(brand,navLabel,home,...navigation,railFooter);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
@@ -524,6 +687,7 @@ function render() {
   if (current === 'Dashboard') renderDashboard(view);
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') renderShippingEta(view);
+  else if(operationModules[current]) void renderOperations(view,current,resourceRequest.signal);
   else {
     view.append(node('h1','Employee Resources'));
     renderResources(view);
@@ -629,24 +793,6 @@ function renderShippingEta(view) {
     window.location.href = runUrl;
     void monitor(started);
   };
-}
-
-function renderDashboard(view) {
-  const overview = node('section','','dashboard-overview');
-  overview.append(node('h1','Dashboard'));
-  const shortcuts = node('div','','dashboard-shortcuts');
-  for (const [name,description] of [
-    ['Accounts','Find saved accounts and open their sign-in sites.'],
-    ['Employee Resources','Browse the employee handbook and onboarding documents.'],
-    ['Shipping ETA','Run the Ocean Insights update for the PO report.']
-  ]) {
-    const shortcut = node('button','','dashboard-shortcut');
-    shortcut.append(node('strong',name),node('span',description));
-    shortcut.onclick = () => go(name);
-    shortcuts.append(shortcut);
-  }
-  overview.append(shortcuts);
-  view.append(overview);
 }
 
 const accountIcons = new Map([
