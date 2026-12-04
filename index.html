@@ -2014,7 +2014,14 @@ async function renderNewsletterArchive(view, signal) {
   view.append(panel);
 
   const dateFormat = new Intl.DateTimeFormat('en-US', {dateStyle:'medium', timeZone:'UTC'});
-  let issues = [];
+  const webIssue = {
+    title:'Triton 360 – Issue 03',
+    date:Date.UTC(2026,11,2),
+    dateLabel:'Dec 2, 2026',
+    searchText:'triton 360 issue 03 dec december 2 2026',
+    webEdition:'https://mailchi.mp/cfd48c0c8587/triton-360-is-here-see-whats-new-across-triton-19005172'
+  };
+  let issues = [webIssue];
   function draw() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
     const matches = issues.filter(issue => terms.every(term => issue.searchText.includes(term)));
@@ -2027,7 +2034,13 @@ async function renderNewsletterArchive(view, signal) {
       const detail = node('div', '');
       if (issue === issues[0]) detail.append(node('small', 'Latest issue'));
       detail.append(node('h3', issue.title), node('p', issue.dateLabel));
-      if (/\.pdf$/i.test(issue.name)) {
+      if (issue.webEdition) {
+        const read = node('a', 'Read web edition');
+        read.href = issue.webEdition;
+        read.target = '_blank';
+        read.rel = 'noopener noreferrer';
+        detail.append(read);
+      } else if (/\.pdf$/i.test(issue.name)) {
         const read = node('button', 'Read issue');
         read.onclick = () => void previewPrivateDocument(issue, signal);
         detail.append(read);
@@ -2056,10 +2069,15 @@ async function renderNewsletterArchive(view, signal) {
         const dateLabel = Number.isFinite(date) ? (published ? '' : 'Added ') + dateFormat.format(date) : '';
         const title = file.name.replace(/\.(pdf|msg)$/i, '');
         return {...file, title, date, dateLabel, searchText:(title + ' ' + dateLabel).toLowerCase()};
-      }).sort((a,b) => ((b.date || 0) - (a.date || 0)) || a.title.localeCompare(b.title));
+      });
+      if (!issues.some(issue => issue.date === webIssue.date)) issues.push(webIssue);
+      issues.sort((a,b) => ((b.date || 0) - (a.date || 0)) || a.title.localeCompare(b.title));
       draw();
     } catch (error) {
-      if (!signal.aborted) status.textContent = 'Issues could not load from OneDrive. Select Refresh issues to try again.';
+      if (!signal.aborted) {
+        draw();
+        status.textContent = 'OneDrive issues could not load. The web edition is available below.';
+      }
     } finally {
       refresh.disabled = search.disabled = false;
     }
@@ -2067,6 +2085,7 @@ async function renderNewsletterArchive(view, signal) {
 
   search.oninput = draw;
   refresh.onclick = load;
+  draw();
   await load();
 }
 
