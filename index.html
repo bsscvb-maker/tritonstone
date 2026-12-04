@@ -447,6 +447,28 @@ footer{padding-bottom:96px}
 @media(max-width:1100px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){#nav{grid-template-columns:repeat(9,minmax(100px,1fr));overflow-x:auto;overflow-y:hidden;gap:5px}#nav>button:not(.brand){min-width:100px;font-size:11px} .operations-hero{padding:24px}.dashboard-modules{grid-template-columns:repeat(2,minmax(0,1fr))}.attention-row{flex-wrap:wrap}}
 @media(max-width:480px){.dashboard-metrics{gap:10px}.dashboard-metric{padding:16px}.dashboard-modules{grid-template-columns:1fr}.operation-record dl{grid-template-columns:1fr;gap:4px}.operation-record dd{margin-bottom:9px}}
+
+/* Lower-glare workspace and orange-to-black account tiles. */
+:root{--canvas:#85898d;--surface:#b8bdc2}
+body{background:var(--canvas)}
+.accounts-card.account-card-header{
+ background:linear-gradient(180deg,#b24d15 0%,#793712 29%,#302723 60%,#1d2024 100%);
+ color:#fff;border:1px solid #7b4c32;box-shadow:0 3px 9px #15191c26;
+}
+.accounts-card.account-card-header:hover{
+ background:linear-gradient(180deg,#c55b1d 0%,#8b4019 29%,#39302a 60%,#25282c 100%);
+ border-color:#f29a60;
+}
+.accounts-card.account-card-header .account-title{color:#fff}
+.accounts-card.account-card-header small{color:#e1d8d2}
+.accounts-controls,.account-site-heading,.accounts-search-field label{color:#202427}
+.accounts-card.account-login{background:#c4c7ca;color:#25292d;border-color:#747d85}
+.operations-empty,.operation-record,.operations-attention,.dashboard-metric{background:#bdc2c7;border-color:#929ba3}
+.hr-reader{background:#bec2c6}
+.hr-reader-header,.hr-reader .hr-layout aside{background:#aeb4ba}
+.hr-reader .hr-page{background:#d0d3d6}
+input,select,textarea{background:#d2d5d8;border-color:#7a838b}
+footer{color:#30373d}
 </style><header class="app-header"><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
