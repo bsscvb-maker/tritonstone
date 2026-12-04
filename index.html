@@ -2094,10 +2094,33 @@ const mobileBrand=document.createElement('span');mobileBrand.className='mobile-p
 const mobileWordmark=document.createElement('img');mobileWordmark.src='https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png';mobileWordmark.alt='Triton Stone Group';mobileWordmark.className='primary-wordmark';
 const mobileGlobe=mobileWordmark.cloneNode();mobileGlobe.alt='';mobileGlobe.setAttribute('aria-hidden','true');mobileGlobe.className='brand-globe';
 mobileBrand.append(mobileWordmark,mobileGlobe);document.querySelector('.header-title').append(mobileBrand);
+const tritonBounceDuration = 1300;
+let tritonBounceStarted = 0;
+let tritonBounceMinimumUntil = 0;
+let tritonPreviouslyBusy = false;
+let tritonBounceStopTimer;
 function updateTritonActivity(){
   const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small,.eta-status')).some(element=>/^(Loading|Opening|Reading|Saving|Processing|Complete verification|Launch requested|Export received\. Waiting)/i.test(element.textContent.trim()));
   const pendingAction=!!document.querySelector('.microsoft-login:disabled,.eta-run:disabled,.operation-form button[type="submit"]:disabled,.operation-actions button:disabled,.account-edit-form button[type="submit"]:disabled,.account-edit-actions button:disabled');
-  document.body.classList.toggle('triton-working',loading||pendingAction);
+  const busy = loading || pendingAction;
+  const now = performance.now();
+  clearTimeout(tritonBounceStopTimer);
+  if (busy) {
+    if (!document.body.classList.contains('triton-working')) {
+      tritonBounceStarted = now;
+      document.body.classList.add('triton-working');
+    }
+    if (!tritonPreviouslyBusy) tritonBounceMinimumUntil = now + 3 * tritonBounceDuration;
+  } else if (document.body.classList.contains('triton-working')) {
+    // Finish at the catch position, after at least three complete bounces.
+    const earliest = Math.max(now,tritonBounceMinimumUntil);
+    const cycles = Math.max(3,Math.ceil((earliest-tritonBounceStarted)/tritonBounceDuration));
+    const stopAt = tritonBounceStarted + cycles * tritonBounceDuration;
+    tritonBounceStopTimer = setTimeout(() => {
+      document.body.classList.remove('triton-working');
+    },Math.max(0,stopAt-now));
+  }
+  tritonPreviouslyBusy = busy;
 }
 new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
 updateTritonActivity();
