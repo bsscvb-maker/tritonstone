@@ -836,6 +836,14 @@ async function writeAccountVault(key,salt,records,expected,signal) {
   return encoded;
 }
 
+// Explicit portal-wide removal requested by the owner. Apply before and after vault overrides.
+function isRemovedChatGptAccount(entry) {
+  const name = String(entry.name || '').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+  let hostname = '';
+  try { hostname = new URL(entry.url).hostname.toLowerCase().replace(/^www\./,''); } catch {}
+  return name === 'chatgpt' || hostname === 'chatgpt.com' || hostname.endsWith('.chatgpt.com') || hostname === 'chat.openai.com';
+}
+
 function renderAccounts(view, signal) {
   const page = node('div','','accounts-page');
   const heading = node('section','','accounts-heading');
@@ -1047,7 +1055,7 @@ function renderAccounts(view, signal) {
       const saved = unlockedAccountVault?.records[entry.id];
       return saved ? {...entry,...saved,url:saved.url ? new URL(saved.url) : entry.url} : entry;
     });
-    const matches = accounts.filter(entry => Boolean(entry.removed) === showingRemoved && (!selected || entry.url.hostname === selected) &&
+    const matches = accounts.filter(entry => !isRemovedChatGptAccount(entry) && Boolean(entry.removed) === showingRemoved && (!selected || entry.url.hostname === selected) &&
       [entry.name,entry.url.hostname,entry.username].some(value => value.toLowerCase().includes(query)));
     status.textContent = matches.length === 1 ? '1 account' : matches.length + ' accounts';
     results.replaceChildren();
@@ -1181,7 +1189,7 @@ function renderAccounts(view, signal) {
         if (!record || typeof record.name !== 'string' || !record.name.trim() || typeof record.username !== 'string') return [];
         try {
           const url = new URL(record.url);
-          if (url.protocol !== 'https:' || url.username || url.password) return [];
+          if (url.protocol !== 'https:' || url.username || url.password || isRemovedChatGptAccount({name:record.name,url})) return [];
           const name = record.name.trim();
           const id = JSON.stringify([url.href,record.username]);
           return [{id,name:name.toLowerCase() === 'project44 container track & trace' ? 'Oceans Insight' : name,username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
