@@ -1912,12 +1912,12 @@ function startSession(account, expires) {
   el('authMessage').textContent = '';
   setLocked(false);
   clearTimeout(sessionTimer);
-  sessionTimer = setTimeout(() => endSession('Your portal session expired. Sign in again.'), expires - Date.now());
+  sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
 }
 
 function checkExpiry() {
-  if (sessionExpires && Date.now() >= sessionExpires) endSession('Your portal session expired. Sign in again.');
+  if (sessionExpires && Date.now() >= sessionExpires) endSession();
 }
 
 signIn.onclick = async () => {
