@@ -516,7 +516,12 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
     };
     historyButton.onclick = () => select(true);
     manualButton.onclick = () => select(false);
-    switcher.append(historyButton, manualButton);
+    const logo = text('img', undefined, 'kb-toolbar-logo');
+    logo.src = new URL('./knowbe4-logo.webp', import.meta.url).href;
+    logo.alt = 'KnowBe4';
+    logo.width = 107;
+    logo.height = 35;
+    switcher.append(logo, historyButton, manualButton);
     manualPanel.append(form, output);
     root.append(switcher, historyPanel, manualPanel);
     view.append(root);

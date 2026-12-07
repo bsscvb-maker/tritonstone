@@ -591,6 +591,7 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .mail-thumbnail img{display:block;width:100%;height:190px;object-fit:cover;object-position:top}
 .mail-preview img{display:block;width:100%;height:auto;margin-top:12px}
 .mail-tracking{font-family:monospace;font-size:1rem;overflow-wrap:anywhere}
+.dashboard-modules button.knowbe4-shortcut{display:flex;align-items:center;padding-block:9px}.knowbe4-shortcut img,.kb-toolbar-logo{display:block;max-width:100%;height:auto;border-radius:5px}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -913,7 +914,20 @@ async function renderDashboard(view) {
   const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
   const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
   const modules=node('div','','dashboard-modules');
-  for(const name of ['Accounts',...Object.keys(operationModules),'Employee Resources'].sort()){const button=node('button',name);button.onclick=()=>go(name);modules.append(button);}
+  for (const name of ['Accounts', ...Object.keys(operationModules), 'Employee Resources'].sort()) {
+    const button = node('button', name);
+    if (name === 'KnowBe4') {
+      const logo = document.createElement('img');
+      logo.src = new URL('knowbe4/knowbe4-logo.webp', portalRoot).href;
+      logo.alt = 'KnowBe4';
+      logo.width = 107;
+      logo.height = 35;
+      button.classList.add('knowbe4-shortcut');
+      button.replaceChildren(logo);
+    }
+    button.onclick = () => go(name);
+    modules.append(button);
+  }
   view.append(metrics,attention,node('h2','Workspace'),modules);
   try{
     const token=await operationsToken();const result=await Promise.allSettled(metricDefinitions.map(([,name])=>readOperations(name,token,signal)));
@@ -1052,7 +1066,7 @@ function render() {
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=7', portalRoot))
+    import(new URL('knowbe4/dashboard.mjs?v=8', portalRoot))
       .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken, microsoftAccount.homeAccountId); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }
