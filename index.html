@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=1"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -1052,7 +1052,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=sharepoint-2', portalRoot))
+    import(new URL('devices/roster.mjs?v=redesign-1', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         const getToken = async interactive => {
@@ -1065,7 +1065,7 @@ function render() {
           return result.accessToken;
         };
         const loading = mountRoster(view, signal, {node, getToken});
-        const queue = node('details');
+        const queue = node('details', '', 'mdl-queue');
         const queueView = node('section');
         queue.append(node('summary', 'Device setup queue'), queueView);
         queue.addEventListener('toggle', () => {

@@ -82,7 +82,7 @@ export async function mountRoster(view, signal, {node, getToken}) {
   const ui = node('section', '', 'mdl-roster');
   const header = node('header', '', 'mdl-header');
   const title = node('div');
-  title.append(node('h1', 'Device Inventory'), node('p', 'Find a device, see who has it, and review its assignment.'));
+  title.append(node('h1', 'Device Inventory'), node('p', 'Equipment, assignments, and locations across Triton.'));
   const actions = node('div', '', 'mdl-actions');
   const source = node('a', 'Open in Excel');
   source.target = '_blank';
@@ -96,6 +96,18 @@ export async function mountRoster(view, signal, {node, getToken}) {
   actions.append(source, folderLink, refresh);
   header.append(title, actions);
   const stats = node('div', '', 'mdl-stats');
+  const mix = node('section', '', 'mdl-mix');
+  mix.hidden = true;
+  const summary = node('div', '', 'mdl-summary');
+  summary.append(stats, mix);
+  const workspace = node('section', '', 'mdl-workspace');
+  const toolbar = node('div', '', 'mdl-toolbar');
+  const overview = node('div', '', 'mdl-overview');
+  const updatedLabel = node('p', '', 'mdl-updated');
+  overview.append(node('h2', 'Asset roster'), updatedLabel);
+  const clear = node('button', 'Clear filters', 'mdl-clear');
+  clear.hidden = true;
+  toolbar.append(overview, clear);
   const controls = node('div', '', 'mdl-controls');
   controls.hidden = true;
   const search = node('input');
@@ -105,10 +117,11 @@ export async function mountRoster(view, signal, {node, getToken}) {
   const sheet = node('select');
   const location = node('select');
   const type = node('select');
-  for (const [input, label] of [[sheet, 'Workbook sheet'], [location, 'Location'], [type, 'Device type']]) {
-    input.setAttribute('aria-label', label);
+  for (const [input, label] of [[search, 'Find an asset'], [sheet, 'Workbook sheet'], [location, 'Location'], [type, 'Device type']]) {
+    const field = node('label', '', 'mdl-field');
+    field.append(node('span', label), input);
+    controls.append(field);
   }
-  controls.append(search, sheet, location, type);
   const status = node('p', '', 'mdl-status');
   status.setAttribute('role', 'status');
   const setup = node('div', '', 'mdl-setup');
@@ -119,7 +132,14 @@ export async function mountRoster(view, signal, {node, getToken}) {
   const list = node('div', '', 'mdl-results');
   const more = node('button', 'Show more');
   more.hidden = true;
-  ui.append(header, stats, controls, status, setup, list, more);
+  const columns = node('div', '', 'mdl-columns');
+  columns.hidden = true;
+  columns.setAttribute('aria-hidden', 'true');
+  for (const label of ['Asset', 'Assigned to', 'Location', '']) columns.append(node('span', label));
+  const footer = node('div', '', 'mdl-footer');
+  footer.append(more);
+  workspace.append(toolbar, controls, status, setup, columns, list, footer);
+  ui.append(header, summary, workspace);
   view.append(ui);
 
   let tabs = [];
@@ -138,11 +158,15 @@ export async function mountRoster(view, signal, {node, getToken}) {
     const heading = node('div', '', 'mdl-detail-heading');
     const close = node('button', 'Close');
     close.onclick = () => dialog.close();
+    const titleBlock = node('div');
     const label = node('h2', record.title);
     label.id = 'mdl-detail-title';
     dialog.setAttribute('aria-labelledby', label.id);
-    heading.append(label, close);
-    dialog.append(heading, node('p', record.sheet + ' · Excel row ' + record.row, 'mdl-row-meta'));
+    titleBlock.append(node('p', 'Asset details', 'mdl-detail-caption'), label,
+      node('p', [record.tag && 'Tag ' + record.tag, record.type, record.sheet + ' · Excel row ' + record.row].filter(Boolean).join(' / '), 'mdl-row-meta'));
+    heading.append(titleBlock, close);
+    const body = node('div', '', 'mdl-detail-body');
+    dialog.append(heading, body);
     const groups = [
       ['Assignment', record.fields.filter(field => personFields.includes(field.key))],
       ['Device', record.fields.filter(field => deviceFields.includes(field.key))],
@@ -158,7 +182,7 @@ export async function mountRoster(view, signal, {node, getToken}) {
         item.append(node('dt', field.label), value);
         details.append(item);
       }
-      dialog.append(node('h3', name), details);
+      body.append(node('h3', name), details);
     }
     ui.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {once: true});
@@ -168,19 +192,25 @@ export async function mountRoster(view, signal, {node, getToken}) {
   function draw() {
     const records = current();
     const visible = findRecords(records, search.value, location.value, type.value);
-    status.textContent = [visible.length.toLocaleString() + ' of ' + records.length.toLocaleString() + ' records',
-      loadError || (updated && 'Workbook updated ' + updated)].filter(Boolean).join(' · ');
+    status.textContent = [visible.length.toLocaleString() + ' of ' + records.length.toLocaleString() + ' records', loadError].filter(Boolean).join(' · ');
+    updatedLabel.textContent = updated && 'SharePoint updated ' + updated;
+    clear.hidden = !search.value && !location.value && !type.value;
+    columns.hidden = !visible.length;
     const fragment = document.createDocumentFragment();
     for (const record of visible.slice(0, limit)) {
       const row = node('button', '', 'mdl-result');
-      const identity = node('span');
-      identity.append(node('strong', record.title), node('small',
+      const identity = node('span', '', 'mdl-identity');
+      const icon = node('span', '', 'mdl-device-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      const asset = node('span');
+      asset.append(node('strong', record.title), node('small',
         [record.tag && 'Tag ' + record.tag, record.serial && 'Serial ' + record.serial, record.type].filter(Boolean).join(' · ') || 'Workbook row ' + record.row));
+      identity.append(icon, asset);
       const assignment = node('span');
       assignment.append(node('strong', record.person || '—'), node('small', get(record, 'job title description', 'status') || ''));
       row.append(identity, assignment, node('span', record.location || '—', 'mdl-location'),
-        node('span', 'View details ›', 'mdl-open'));
-      if (!sheet.value) identity.append(node('small', record.sheet));
+        node('span', 'Details ›', 'mdl-open'));
+      if (!sheet.value) asset.append(node('small', record.sheet));
       row.onclick = () => showDetails(record);
       fragment.append(row);
     }
@@ -196,6 +226,24 @@ export async function mountRoster(view, signal, {node, getToken}) {
     options(location, 'All locations', locations);
     options(type, 'All device types', choices(records, 'type'));
     const roster = tabs.find(tab => tab.name === rosterSheet).records;
+    const byType = new Map();
+    for (const record of roster) {
+      if (!record.type) continue;
+      byType.set(record.type, (byType.get(record.type) || 0) + 1);
+    }
+    const types = [...byType].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    mix.hidden = !types.length;
+    mix.replaceChildren(node('h2', 'Top device types in MDL'));
+    for (const [label, count] of types) {
+      const line = node('div', '', 'mdl-mix-row');
+      const track = node('span', '', 'mdl-track');
+      const fill = node('span');
+      fill.style.width = (100 * count / types[0][1]) + '%';
+      track.setAttribute('aria-hidden', 'true');
+      track.append(fill);
+      line.append(node('span', label), track, node('strong', count.toLocaleString()));
+      mix.append(line);
+    }
     const people = new Set(roster.filter(record => record.person).map(record => fold(get(record, 'work email') || record.person)));
     const metrics = [
       [roster.filter(record => record.tag || record.device || record.serial).length, 'Device records in MDL'],
@@ -273,7 +321,7 @@ export async function mountRoster(view, signal, {node, getToken}) {
       tabs = nextTabs;
       options(sheet, 'Search all sheets', tabs.map(tab => tab.name));
       sheet.value = tabs.some(tab => tab.name === previous) ? previous : '';
-      updated = metadata.lastModifiedDateTime ? new Date(metadata.lastModifiedDateTime).toLocaleString() : '';
+      updated = metadata.lastModifiedDateTime ? new Intl.DateTimeFormat('en-US', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York'}).format(new Date(metadata.lastModifiedDateTime)) + ' ET' : '';
       if (metadata.webUrl && new URL(metadata.webUrl).protocol === 'https:') {
         source.href = metadata.webUrl;
         source.hidden = false;
@@ -301,6 +349,12 @@ export async function mountRoster(view, signal, {node, getToken}) {
   connect.onclick = () => load(true);
   refresh.onclick = () => load();
   sheet.onchange = selectSheet;
+  clear.onclick = () => {
+    search.value = location.value = type.value = '';
+    limit = 60;
+    draw();
+    search.focus();
+  };
   for (const [input, event] of [[search, 'input'], [location, 'change'], [type, 'change']]) {
     input.addEventListener(event, () => { limit = 60; draw(); });
   }
