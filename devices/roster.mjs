@@ -1,0 +1,312 @@
+const workbookName = 'MDL - Todd Working.xlsx';
+const folder = 'Triton Management Portal';
+const endpoint = 'https://graph.microsoft.com/v1.0/me/drive/root:/' +
+  [folder, workbookName].map(encodeURIComponent).join('/');
+const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
+const rosterSheet = 'MDL';
+const knownHeader = /^(location|inv\. location|name|work email|remote|tag\s*#|serial\s*#|device name|device type|type|manufacturer|model|status|notes|old user|os)$/i;
+const personFields = ['remote', 'location', 'name', 'work email', 'job title description', 'hire date'];
+const deviceFields = ['tag #', 'device type', 'type', 'device name', 'serial/ service tag', 'serial #', 'model', 'manufacturer', 'os', 'status', 'inv. location'];
+const fold = value => String(value ?? '').trim().toLowerCase();
+const compact = value => fold(value).replace(/[^\p{L}\p{N}]/gu, '');
+const get = (record, ...keys) => keys.map(key => record.values.get(key)).find(Boolean) || '';
+const columnLabel = index => {
+  let name = '';
+  for (let n = index + 1; n; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name;
+  return 'Column ' + name;
+};
+
+export function readRoster(workbook, utils) {
+  return workbook.SheetNames.map(name => {
+    const sheet = workbook.Sheets[name];
+    const range = utils.decode_range(sheet['!ref'] || 'A1');
+    const readRow = row => Array.from({length: range.e.c + 1}, (_, col) => {
+      const cell = sheet[utils.encode_cell({r: row, c: col})];
+      return cell ? String(cell.w ?? utils.format_cell(cell)).trim() : '';
+    });
+    const first = readRow(range.s.r);
+    const hasHeader = first.filter(value => knownHeader.test(value)).length >= 2;
+    const columns = first.map((value, i) => hasHeader && value ? value : columnLabel(i));
+    const records = [];
+    for (let row = range.s.r + Number(hasHeader); row <= range.e.r; row++) {
+      const cells = readRow(row);
+      const fields = columns.map((label, i) => ({label, value: cells[i], key: fold(label)}));
+      if (!fields.some(field => field.value !== '')) continue;
+      const record = {sheet: name, row: row + 1, fields, values: new Map()};
+      for (const {key, value} of fields) if (value || !record.values.has(key)) record.values.set(key, value);
+      record.tag = get(record, 'tag #');
+      record.serial = get(record, 'serial/ service tag', 'serial #');
+      record.device = get(record, 'device name');
+      record.person = get(record, 'name');
+      record.location = get(record, 'location', 'inv. location') || (name.startsWith('Houston') ? 'Houston' : '');
+      record.type = get(record, 'device type', 'type');
+      record.title = record.device || get(record, 'model') || record.type || record.tag || record.serial || cells.find(Boolean);
+      record.search = fold(cells.join(' '));
+      record.identifiers = [record.tag, record.device, record.serial].map(compact).filter(Boolean);
+      records.push(record);
+    }
+    return {name, records};
+  });
+}
+
+export function findRecords(records, query, location, type) {
+  const term = fold(query);
+  const id = compact(query);
+  const words = term.split(/\s+/).filter(Boolean);
+  const result = records.filter(record =>
+    (!location || record.location === location) && (!type || record.type === type) &&
+    (!words.length || words.every(word => record.search.includes(word)) ||
+      (id && record.identifiers.some(value => value.includes(id)))));
+  if (id) result.sort((a, b) => Number(b.identifiers.includes(id)) - Number(a.identifiers.includes(id)));
+  return result;
+}
+
+async function parse(bytes) {
+  const {read, utils} = await import(parserUrl);
+  const tabs = readRoster(read(bytes, {type: 'array', cellHTML: false}), utils);
+  const roster = tabs.find(tab => tab.name === rosterSheet);
+  if (!roster || !roster.records.length || !roster.records[0].values.has('tag #') ||
+      !roster.records[0].values.has('device name')) {
+    throw Error('Choose a workbook with a populated MDL sheet and Tag # and Device Name columns.');
+  }
+  return tabs;
+}
+
+export async function mountRoster(view, signal, {node, getToken}) {
+  const ui = node('section', '', 'mdl-roster');
+  const header = node('header', '', 'mdl-header');
+  const title = node('div');
+  title.append(node('h1', 'Device Inventory'), node('p', 'Find a device, see who has it, and review its assignment.'));
+  const actions = node('div', '', 'mdl-actions');
+  const source = node('a', 'Open in Excel');
+  source.target = '_blank';
+  source.rel = 'noopener noreferrer';
+  source.hidden = true;
+  const refresh = node('button', 'Refresh');
+  actions.append(source, refresh);
+  header.append(title, actions);
+  const stats = node('div', '', 'mdl-stats');
+  const controls = node('div', '', 'mdl-controls');
+  controls.hidden = true;
+  const search = node('input');
+  search.type = 'search';
+  search.placeholder = 'Search tag #, device, serial, or employee';
+  search.setAttribute('aria-label', search.placeholder);
+  const sheet = node('select');
+  const location = node('select');
+  const type = node('select');
+  for (const [input, label] of [[sheet, 'Workbook sheet'], [location, 'Location'], [type, 'Device type']]) {
+    input.setAttribute('aria-label', label);
+  }
+  controls.append(search, sheet, location, type);
+  const status = node('p', '', 'mdl-status');
+  status.setAttribute('role', 'status');
+  const setup = node('div', '', 'mdl-setup');
+  setup.hidden = true;
+  const file = node('input');
+  file.type = 'file';
+  file.accept = '.xlsx';
+  file.hidden = true;
+  const connect = node('button', 'Upload workbook to OneDrive', 'primary');
+  setup.append(node('p', 'Connect the original Excel file to your Triton work OneDrive. The workbook will be saved in Triton Management Portal so it can load on your other devices.'), connect, file);
+  const list = node('div', '', 'mdl-results');
+  const more = node('button', 'Show more');
+  more.hidden = true;
+  ui.append(header, stats, controls, status, setup, list, more);
+  view.append(ui);
+
+  let tabs = [];
+  let limit = 60;
+  let updated = '';
+  let loadError = '';
+  const current = () => tabs.find(tab => tab.name === sheet.value)?.records || tabs.flatMap(tab => tab.records);
+  const options = (input, label, values) => {
+    input.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
+  };
+  const choices = (records, key) => [...new Set(records.map(record => record[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+  function showDetails(record) {
+    const dialog = node('dialog', '', 'operation-dialog mdl-detail');
+    const heading = node('div', '', 'mdl-detail-heading');
+    const close = node('button', 'Close');
+    close.onclick = () => dialog.close();
+    const label = node('h2', record.title);
+    label.id = 'mdl-detail-title';
+    dialog.setAttribute('aria-labelledby', label.id);
+    heading.append(label, close);
+    dialog.append(heading, node('p', record.sheet + ' · Excel row ' + record.row, 'mdl-row-meta'));
+    const groups = [
+      ['Assignment', record.fields.filter(field => personFields.includes(field.key))],
+      ['Device', record.fields.filter(field => deviceFields.includes(field.key))],
+      ['Additional workbook fields', record.fields.filter(field =>
+        field.value && !personFields.includes(field.key) && !deviceFields.includes(field.key))]
+    ];
+    for (const [name, fields] of groups) {
+      if (!fields.length) continue;
+      const details = node('dl');
+      for (const field of fields) {
+        const value = node('dd', field.value || '—');
+        const item = node('div');
+        item.append(node('dt', field.label), value);
+        details.append(item);
+      }
+      dialog.append(node('h3', name), details);
+    }
+    ui.append(dialog);
+    dialog.addEventListener('close', () => dialog.remove(), {once: true});
+    dialog.showModal();
+  }
+
+  function draw() {
+    const records = current();
+    const visible = findRecords(records, search.value, location.value, type.value);
+    status.textContent = [visible.length.toLocaleString() + ' of ' + records.length.toLocaleString() + ' records',
+      loadError || (updated && 'Workbook updated ' + updated)].filter(Boolean).join(' · ');
+    const fragment = document.createDocumentFragment();
+    for (const record of visible.slice(0, limit)) {
+      const row = node('button', '', 'mdl-result');
+      const identity = node('span');
+      identity.append(node('strong', record.title), node('small',
+        [record.tag && 'Tag ' + record.tag, record.serial && 'Serial ' + record.serial, record.type].filter(Boolean).join(' · ') || 'Workbook row ' + record.row));
+      const assignment = node('span');
+      assignment.append(node('strong', record.person || '—'), node('small', get(record, 'job title description', 'status') || ''));
+      row.append(identity, assignment, node('span', record.location || '—', 'mdl-location'),
+        node('span', 'View details ›', 'mdl-open'));
+      if (!sheet.value) identity.append(node('small', record.sheet));
+      row.onclick = () => showDetails(record);
+      fragment.append(row);
+    }
+    if (!visible.length) fragment.append(node('p', 'No matches. Try a different search or clear a filter.', 'mdl-empty'));
+    list.replaceChildren(fragment);
+    more.hidden = visible.length <= limit;
+    if (!more.hidden) more.textContent = 'Show ' + Math.min(60, visible.length - limit) + ' more';
+  }
+
+  function selectSheet() {
+    const records = current();
+    const locations = choices(records, 'location');
+    options(location, 'All locations', locations);
+    options(type, 'All device types', choices(records, 'type'));
+    const roster = tabs.find(tab => tab.name === rosterSheet).records;
+    const people = new Set(roster.filter(record => record.person).map(record => fold(get(record, 'work email') || record.person)));
+    const metrics = [
+      [roster.filter(record => record.tag || record.device || record.serial).length, 'Device records in MDL'],
+      [people.size, 'People in MDL'],
+      [choices(roster, 'location').length, 'MDL locations']
+    ];
+    stats.replaceChildren(...metrics.map(([value, label]) => {
+      const card = node('div');
+      card.append(node('strong', value.toLocaleString()), node('span', label));
+      return card;
+    }));
+    limit = 60;
+    draw();
+  }
+
+  async function graph(url, options = {}, write = false) {
+    const token = await getToken(write);
+    return fetch(url, {...options, signal, cache: 'no-store',
+      headers: {Authorization: 'Bearer ' + token, ...options.headers}});
+  }
+
+  async function load() {
+    refresh.disabled = true;
+    connect.disabled = true;
+    status.textContent = 'Loading the private Excel workbook…';
+    try {
+      const metadataResponse = await graph(endpoint + '?$select=webUrl,lastModifiedDateTime,@microsoft.graph.downloadUrl');
+      if (metadataResponse.status === 404 && !tabs.length) {
+        setup.hidden = false;
+        status.textContent = 'Connect your Excel workbook to get started.';
+        return;
+      }
+      if (!metadataResponse.ok) throw Error('OneDrive returned ' + metadataResponse.status + '.');
+      const metadata = await metadataResponse.json();
+      const download = new URL(metadata['@microsoft.graph.downloadUrl']);
+      if (download.protocol !== 'https:') throw Error('The workbook download address is invalid.');
+      const response = await fetch(download, {signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'});
+      if (!response.ok) throw Error('The workbook download failed (' + response.status + ').');
+      const nextTabs = await parse(await response.arrayBuffer());
+      signal.throwIfAborted();
+      const previous = tabs.length ? sheet.value : rosterSheet;
+      tabs = nextTabs;
+      options(sheet, 'Search all sheets', tabs.map(tab => tab.name));
+      sheet.value = tabs.some(tab => tab.name === previous) ? previous : '';
+      updated = metadata.lastModifiedDateTime ? new Date(metadata.lastModifiedDateTime).toLocaleString() : '';
+      if (metadata.webUrl && new URL(metadata.webUrl).protocol === 'https:') {
+        source.href = metadata.webUrl;
+        source.hidden = false;
+      }
+      loadError = '';
+      setup.hidden = true;
+      controls.hidden = false;
+      selectSheet();
+    } catch (error) {
+      if (!signal.aborted) {
+        loadError = 'Refresh failed. ' + error.message;
+        if (tabs.length) draw();
+        else status.textContent = loadError;
+      }
+    } finally {
+      refresh.disabled = false;
+      connect.disabled = false;
+    }
+  }
+
+  connect.onclick = () => file.click();
+  file.onchange = async () => {
+    const picked = file.files[0];
+    file.value = '';
+    if (!picked) return;
+    connect.disabled = true;
+    refresh.disabled = true;
+    status.textContent = 'Checking workbook…';
+    try {
+      if (!/\.xlsx$/i.test(picked.name) || !picked.size || picked.size > 10 * 1024 * 1024) {
+        throw Error('Choose an .xlsx workbook under 10 MB.');
+      }
+      // Start consent from the file selection gesture if the tenant requires it.
+      const token = await getToken(true);
+      await parse(await picked.arrayBuffer());
+      signal.throwIfAborted();
+      status.textContent = 'Saving to private OneDrive…';
+      const response = await fetch(endpoint + ':/createUploadSession', {
+        method: 'POST', signal,
+        headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+        body: JSON.stringify({item: {'@microsoft.graph.conflictBehavior': 'fail'}})
+      });
+      if (response.status === 409) return await load();
+      if (response.status === 404) throw Error('Create the Triton Management Portal folder in your work OneDrive and retry.');
+      if (!response.ok) throw Error('OneDrive could not start the upload (' + response.status + ').');
+      const {uploadUrl} = await response.json();
+      if (new URL(uploadUrl).protocol !== 'https:') throw Error('The workbook upload address is invalid.');
+      const upload = await fetch(uploadUrl, {
+        method: 'PUT', signal, body: picked, credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: {'Content-Range': 'bytes 0-' + (picked.size - 1) + '/' + picked.size}
+      });
+      if (![200, 201, 409].includes(upload.status)) throw Error('OneDrive could not save the workbook (' + upload.status + ').');
+      await load();
+    } catch (error) {
+      if (!signal.aborted) status.textContent = error.message;
+    } finally {
+      connect.disabled = false;
+      refresh.disabled = false;
+    }
+  };
+
+  refresh.onclick = load;
+  sheet.onchange = selectSheet;
+  for (const [input, event] of [[search, 'input'], [location, 'change'], [type, 'change']]) {
+    input.addEventListener(event, () => { limit = 60; draw(); });
+  }
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter') list.querySelector('button')?.click();
+  });
+  more.onclick = () => {
+    const next = limit;
+    limit += 60;
+    draw();
+    list.children[next]?.focus({preventScroll: true});
+  };
+  await load();
+}

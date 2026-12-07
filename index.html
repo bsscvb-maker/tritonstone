@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -604,7 +604,7 @@ const portalRoot = new URL('/tritonstone/',location.origin);
 
 const moduleDocumentFolders = {
   'Branch Directory':[['Branch Directory']],
-  'Computer & Device Inventory':[['Computer Inventory']],
+  'Device Inventory':[['Computer Inventory']],
   'Employee Onboarding & Offboarding':[['Employee Onboarding & Offboarding']],
   'Employee Resources':[['Employee Resources','Training']],
   'Standard Operating Procedures':[['Standard Operating Procedures'],['AT&T Device Management']],
@@ -764,7 +764,7 @@ const operationModules = {
   'Purchasing': {path:'purchasing/',icon:'▣',description:'Purchase orders, supplier follow-ups, and approvals.',fields:['PO number','Supplier','Status','Due date','Owner','Notes'],statuses:['Open','Awaiting approval','Ordered','Received','Closed']},
   'Shipment Tracker': {path:'shipments/',icon:'▱',description:'Containers, arrival dates, and shipment follow-ups.',fields:['Container','Carrier','Status','Due date','Owner','Notes'],statuses:['Booked','In transit','Arrived','Delivered']},
   'Task Tracker': {path:'tasks/',icon:'✓',description:'Priorities, deadlines, and assigned work.',fields:['Task','Assigned to','Status','Due date','Priority','Notes'],statuses:['Open','In progress','Waiting','Completed']},
-  'Computer & Device Inventory': {path:'devices/',icon:'▧',description:'Equipment assignments, available devices, and setup work.',fields:['Asset tag','Device / model','Status','Assigned to','Branch','Notes'],statuses:['Available','Awaiting setup','Assigned','Repair','Retired']},
+  'Device Inventory': {path:'devices/',icon:'▧',description:'Equipment assignments, available devices, and setup work.',fields:['Asset tag','Device / model','Status','Assigned to','Branch','Notes'],statuses:['Available','Awaiting setup','Assigned','Repair','Retired']},
   'Employee Onboarding & Offboarding': {path:'employee-lifecycle/',icon:'☷',description:'Track equipment, access, and employee transitions.',fields:['Employee','Transition','Status','Due date','Owner','Notes'],statuses:['Not started','In progress','Completed'],checklist:['Accounts and access','Equipment issued or returned','Required documents','Manager confirmation']},
   'Branch Directory': {path:'branches/',icon:'⌂',description:'Locations, branch contacts, and delivery details.',fields:['Branch','Contact','Email','Phone','Address','Notes'],statuses:[]},
   'Standard Operating Procedures': {path:'procedures/',icon:'▤',description:'Searchable instructions for recurring work.',fields:['Procedure','Category','Owner','Review date','Instructions'],statuses:[]}
@@ -832,7 +832,7 @@ const open=node('button','','branch-open');open.setAttribute('aria-label','Open 
 
 async function renderOperations(view,name,signal) {
   const config=operationModules[name];
-  operationHero(view,name,config.description);
+  operationHero(view,name==='Device Inventory'?'Device Setup Queue':name,config.description);
   const controls=node('div','','operations-controls');
   const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);
   const add=node('button','Add record','primary'),refresh=node('button','Refresh');
@@ -905,7 +905,7 @@ async function renderDashboard(view) {
   const signal=resourceRequest.signal;
   operationHero(view,'Dashboard','Purchasing and IT at a glance');
   const metrics=node('div','','dashboard-metrics');
-  const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Overdue purchase orders','Purchasing'],['Devices awaiting setup','Computer & Device Inventory']];
+  const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Overdue purchase orders','Purchasing'],['Devices awaiting setup','Device Inventory']];
   const values=[];
   for(const [label,module] of metricDefinitions){const button=node('button','','dashboard-metric');const value=node('strong','—');button.append(node('span',label),value,node('small','Loading private records'));button.onclick=()=>go(module);metrics.append(button);values.push([value,button.querySelector('small')]);}
   const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
@@ -944,7 +944,8 @@ const routes = new Map([
 ]);
 const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
-const entryRoute = initialUrl.searchParams.get('portal-section');
+const requestedRoute = initialUrl.searchParams.get('portal-section');
+const entryRoute = requestedRoute === 'Computer & Device Inventory' ? 'Device Inventory' : requestedRoute;
 if (entryRoute !== null && routes.has(entryRoute)) {
   initialUrl.pathname = new URL(routes.get(entryRoute),portalRoot).pathname;
   initialUrl.searchParams.delete('portal-section');
@@ -1041,6 +1042,23 @@ function render() {
     import(new URL('inventory/dashboard.mjs?v=executive-3', portalRoot))
       .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
+  }
+  else if(current==='Device Inventory') {
+    const signal = resourceRequest.signal;
+    import(new URL('devices/roster.mjs?v=1', portalRoot))
+      .then(async ({mountRoster}) => {
+        if (signal.aborted) return;
+        const loading = mountRoster(view, signal, {node, getToken: operationsToken});
+        const queue = node('details');
+        const queueView = node('section');
+        queue.append(node('summary', 'Device setup queue'), queueView);
+        queue.addEventListener('toggle', () => {
+          if (queue.open && !queueView.hasChildNodes()) void renderOperations(queueView, 'Device Inventory', signal);
+        });
+        view.append(queue);
+        await loading;
+      })
+      .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }
   else if(current==='Outbound Mail') {
     const signal = resourceRequest.signal;
