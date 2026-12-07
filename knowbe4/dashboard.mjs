@@ -368,7 +368,7 @@ function monthOverview(output, entry) {
     rateLabel(report.summary.Completed, report.summary.total) + ' for this month.'));
   performanceBody.append(locations.length ? performanceTable(locations) : text('p', 'No location-level results are available.'));
   performance.append(performanceBody);
-  output.replaceChildren(banner, stats, awards, performance, deltas, controls, printOverview(entry, winners, locations));
+  output.replaceChildren(banner, stats, awards, deltas, performance, controls, printOverview(entry, winners, locations));
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
