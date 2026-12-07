@@ -93,49 +93,98 @@ function signed(value, text) {
 export function drawInventory(target, snapshot) {
   const {compare,audit,category,yearly:[prior,current]}=analyze(snapshot);
   const report = el('div',undefined,'inventory-report');
-  const toolbar = el('div',undefined,'inv-toolbar');
-  const print = el('button','Print / Save PDF');
-  print.onclick=()=>window.print();
-  toolbar.append(print);
-  const hero = append(el('header',undefined,'inv-hero'), el('div','TRITON STONE GROUP  /  OPERATIONS','inv-brand'),
-    el('h1','Inventory Count Review'),
-    el('p','2025 vs. 2026  ·  Executive briefing for Jeff Horn'),
-    el('strong',compare.length+' comparable branches'));
-  hero.append(toolbar);
-  report.append(hero);
   const delta=current.accuracy-prior.accuracy;
   const improved=compare.filter(r=>r.delta>0.00005).length;
   const declined=compare.filter(r=>r.delta< -0.00005).length;
-  const riskiest=[...compare].sort((a,b)=>a.current.total[2]-b.current.total[2])[0];
-  const worse=[...compare].sort((a,b)=>a.delta-b.delta)[0];
-  const biggest=[...compare].sort((a,b)=>Math.abs(b.current.total[0])-Math.abs(a.current.total[0]))[0];
-  const loss=[...category].filter(c=>c.count).sort((a,b)=>a.delta-b.delta)[0];
-  const concentration=Math.abs(biggest.current.total[0])/current.magnitude;
-  function card(label,value,caption,trend) {
-    return append(el('article',undefined,'inv-stat'),el('span',label,'inv-muted'),el('strong',value),
-      trend===undefined?el('span',caption,'inv-muted'):signed(trend,caption));
+  const shifts=compare.map(r=>({...r,move:r.current.total[0]-r.prior.total[0]}));
+  const adverse=[...shifts].sort((a,b)=>a.move-b.move);
+  const falling=[...shifts].sort((a,b)=>a.delta-b.delta);
+  const lead=adverse[0], double=falling[0];
+  const netChange=current.dollars-prior.dollars;
+  const pools=['prior','current'].map(key=>[sum(compare.map(r=>Math.min(0,r[key].total[0]))),sum(compare.map(r=>Math.max(0,r[key].total[0])))]);
+  const negativeMove=pools[1][0]-pools[0][0];
+  const positiveMove=pools[1][1]-pools[0][1];
+  const hero = el('div',undefined,'inv-hero inv-editorial');
+  const top=append(el('div',undefined,'inv-masthead'),el('span','TRITON STONE GROUP  /  OPERATIONS','inv-brand'),el('span','EXECUTIVE BRIEFING  ·  JEFF HORN'));
+  const print=el('button','Print / Save PDF');print.onclick=()=>window.print();
+  const coverage=el('button','See comparison coverage');coverage.onclick=()=>document.getElementById('inv-coverage')?.scrollIntoView({block:'start'});
+  const actions=append(el('div',undefined,'inv-toolbar'),coverage,print);
+  hero.append(top,append(el('div',undefined,'inv-editorial-grid'),
+    append(el('div'),el('div','2025 VS. 2026 INVENTORY COUNTS','inv-kicker'),
+      el('h1','Where inventory moved'),
+      el('p','Across '+compare.length+' matched branches, average count accuracy slipped '+Math.abs(delta*100).toFixed(2)+' points while net adjustments moved '+money(netChange)+' further negative.'),actions),
+    append(el('div',undefined,'inv-hero-stat'),el('span','2026 LINE / SKU ACCURACY'),el('strong',rate(current.accuracy)),
+      el('span','vs. '+rate(prior.accuracy)+' in 2025'),el('small',improved+' branches improved · '+declined+' declined'))));
+  report.append(hero);
+
+  const base=panel('What we’re comparing');
+  base.classList.add('inv-definition');
+  base.append(el('p',compare.length+' branch codes with usable results in both annual count workbooks. Each branch counts equally in the accuracy average. Accuracy means the share of counted inventory lines or SKUs without an adjustment. Net adjustment is the signed dollar change recorded after the count.'));
+  report.append(base);
+
+  const movement=panel('Why the net adjustment moved','Positive branch totals offset negative branch totals. That offset shrank in 2026.');
+  const bridge=el('div',undefined,'inv-bridge');
+  const steps=[
+    ['2025 net',prior.dollars,'Starting balance'],
+    ['More negative branch totals',negativeMove,'Change in the negative side'],
+    ['Fewer positive offsets',positiveMove,'Change in the positive side'],
+    ['2026 net',current.dollars,'Ending balance']
+  ];
+  const bridgeMax=Math.max(...steps.map(s=>Math.abs(s[1])));
+  for(const [label,value,caption] of steps) {
+    const fill=el('i');fill.style.width=Math.abs(value)/bridgeMax*100+'%';
+    bridge.append(append(el('div',undefined,'inv-bridge-step'),el('span',label),el('strong',dollars(value)),append(el('div',undefined,'inv-bridge-track'),fill),el('small',caption)));
   }
-  report.append(append(el('div',undefined,'inv-kpis'),
-    card('Line / SKU accuracy',rate(current.accuracy),rate(prior.accuracy)+' in 2025 · '+points(delta),delta),
-    card('Average net inventory %',rate(current.inventory,3),rate(prior.inventory,3)+' in 2025 · '+points(current.inventory-prior.inventory),current.inventory-prior.inventory),
-    card('Net adjustment',dollars(current.dollars),dollars(prior.dollars)+' in 2025'),
-    card('Absolute branch net adjustments',money(current.magnitude),money(prior.magnitude)+' in 2025')));
-  const briefs=panel('Where to focus');
-  const insight=(title,body)=>append(el('div',undefined,'inv-insight'),el('h3',title),el('p',body));
-  briefs.append(append(el('div',undefined,'inv-insights'),
-    insight('Accuracy '+(delta>=0?'rose':'fell')+' '+Math.abs(delta*100).toFixed(2)+' points',
-      improved+' branches improved and '+declined+' declined. '+worse.code+' had the largest decline ('+points(worse.delta)+').'),
-    insight(biggest.code+' leads the dollar review',
-      dollars(biggest.current.total[0])+' net adjustment in 2026, '+rate(concentration,0)+' of the matched cohort’s absolute branch net adjustments.'),
-    insight(riskiest.code+' has the lowest 2026 accuracy',
-      rate(riskiest.current.total[2])+' line/SKU accuracy. '+(loss?loss.label+' had the '+(loss.delta<0?'largest category decline':'smallest category gain')+' ('+points(loss.delta)+').':''))));
-  briefs.append(el('p',
-    'Absolute branch net adjustments fell '+rate(1-current.magnitude/prior.magnitude,1)+
-    ', while the signed net moved from '+dollars(prior.dollars)+' to '+dollars(current.dollars)+
-    '. Review the direction and concentration of adjustments alongside accuracy.','inv-muted'));
-  report.append(briefs);
+  movement.append(bridge,el('p',money(pools[0][1])+' in positive branch offsets in 2025 fell to '+money(pools[1][1])+' in 2026. The net dollar change is an inventory adjustment measure.','inv-muted'));
+  report.append(movement);
+
+  const focus=panel('Where Jeff can act first');
+  const focusGrid=el('div',undefined,'inv-insights');
+  const review=[
+    [double.code,'Accuracy and dollars both deteriorated',rate(double.prior.total[2])+' to '+rate(double.current.total[2])+' accuracy. Net moved '+dollars(double.move)+'.','Review variance detail and recount the highest-impact items.'],
+    [lead.code,'Biggest dollar swing',dollars(lead.prior.total[0])+' to '+dollars(lead.current.total[0])+' net while accuracy improved '+points(lead.delta)+'.','Start with the largest dollar adjustments to see what drove the swing.'],
+    [adverse[1].code,'Prior-year positive offset reversed',dollars(adverse[1].prior.total[0])+' to '+dollars(adverse[1].current.total[0])+' net.','Check the high-value adjustments behind the reversal.']
+  ];
+  for(const [code,title,evidence,action] of review) {
+    const drill=el('button','View '+code+' breakdown','inv-branch');
+    drill.onclick=()=>drawBranch(compare.find(row=>row.code===code));
+    focusGrid.append(append(el('div',undefined,'inv-insight'),el('strong',code,'inv-code'),el('h3',title),el('p',evidence),el('p',action,'inv-muted'),drill));
+  }
+  focus.append(focusGrid);
+  report.append(focus);
+
+  const radar=panel('How each branch moved','Switch between accuracy and signed dollar movement. Select a bar to see the category breakdown.');
+  const switches=el('div',undefined,'inv-switches');
+  const display=el('div');
+  function drawMovement(kind) {
+    switches.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===kind)));
+    const isAccuracy=kind==='accuracy';
+    const get=r=>isAccuracy?r.delta:r.move;
+    const sorted=[...shifts].sort((a,b)=>get(a)-get(b));
+    const max=Math.max(...sorted.map(r=>Math.abs(get(r))),0.00001);
+    display.replaceChildren(append(el('div',undefined,'inv-axis'),el('span',isAccuracy?'Accuracy fell':'More negative'),el('span',isAccuracy?'Accuracy rose':'More positive')));
+    for(const row of sorted) {
+      const value=get(row);
+      const bar=el('i',undefined,value<0?'inv-bar-negative':'inv-bar-positive');
+      bar.style.width=50*Math.abs(value)/max+'%';
+      const button=el('button',undefined,'inv-move-row');
+      button.setAttribute('aria-label',row.code+' '+(isAccuracy?points(value):dollars(value))+' category breakdown');
+      button.onclick=()=>drawBranch(row);
+      button.append(el('strong',row.code),append(el('span',undefined,'inv-diverge'),bar),el('span',isAccuracy?points(value):dollars(value)));
+      display.append(button);
+    }
+  }
+  for(const [key,label] of [['accuracy','Accuracy change'],['dollars','Dollar change']]){
+    const button=el('button',label);button.dataset.metric=key;button.onclick=()=>drawMovement(key);switches.append(button);
+  }
+  radar.append(switches,display);drawMovement('accuracy');report.append(radar);
   const viz=panel('Accuracy by inventory category','Average of branches with a usable count for that category in both years.');
   const legend=append(el('div',undefined,'inv-legend'),el('span','2025'),el('span','2026'));
+  const categoryRank = category.filter(row=>row.count).sort((a,b)=>b.delta-a.delta);
+  if(categoryRank.length) {
+    const first=categoryRank[0], last=categoryRank.at(-1);
+    viz.append(el('p',first.label+' moved '+points(first.delta)+' across '+first.count+' matched branches. '+last.label+' moved '+points(last.delta)+' across '+last.count+'.','inv-muted'));
+  }
   viz.append(legend);
   for (const r of category) {
     if (!r.count) continue;
@@ -166,7 +215,8 @@ export function drawInventory(target, snapshot) {
         categories.map((label,i)=>[label,...[row.prior,row.current].map(r=>r.detail[i][0]===null?'—':dollars(r.detail[i][0])),
           ...[row.prior,row.current].map(r=>validRate(r.detail[i][2])?rate(r.detail[i][2]):'—')])));
     detail.querySelector('h3').tabIndex=-1;
-    detail.querySelector('h3').focus();
+    detail.querySelector('h3').focus({preventScroll:true});
+    detail.scrollIntoView({block:'start'});
   }
   function drawBranches() {
     const orders=[(a,b)=>a.current.total[2]-b.current.total[2],(a,b)=>a.delta-b.delta,
@@ -175,14 +225,17 @@ export function drawInventory(target, snapshot) {
     listing.replaceChildren(rows.length ? table(['Branch','2025 accuracy','2026 accuracy','Change','2025 net adj.','2026 net adj.'],
       rows.map(row=>{
         const open=el('button',row.code,'inv-branch');
+        open.dataset.branch=row.code;
         open.onclick=()=>drawBranch(row);
         return [open,rate(row.prior.total[2]),rate(row.current.total[2]),signed(row.delta,points(row.delta)),dollars(row.prior.total[0]),dollars(row.current.total[0])];
       })) : el('p','No matching branches.'));
   }
   filter.oninput=drawBranches;sort.onchange=drawBranches;drawBranches();
-  branches.append(control,listing,detail);
-  report.append(branches);
+  branches.append(control,listing);
+  report.append(branches,detail);
   const methodology=panel('Coverage & methodology');
+  methodology.id='inv-coverage';
+  methodology.append(el('p',snapshot.years[2025].length+' branch columns in 2025 and '+snapshot.years[2026].length+' in 2026. The '+compare.length+' matched branches drive every headline comparison above.'));
   const exceptions=el('details');
   exceptions.append(el('summary',audit.length+' workbook entries to review'),table(['Year','Branch','Column','Reason'],audit.map(r=>[String(r.year),r.code,r.column,r.issue])));
   methodology.append(el('p','Source: the supplied 2025 and 2026 Net Value, Percentage, and Accuracy by Type by Location workbooks, Sheet1. Headline metrics use the same eligible branch codes in both years. Accuracy and inventory percentages are equal-weight branch averages because the masters do not include line-count or inventory-value denominators. Net adjustments are signed. Absolute branch net adjustments sum branch-level magnitudes and can still contain offsets within a branch. Figures are count snapshots on the dates shown in the source. All-zero category rows are excluded from category averages. Branch codes are matched as written after trimming spaces.'),
@@ -192,7 +245,7 @@ export function drawInventory(target, snapshot) {
 }
 
 export async function mountInventory(view, signal, getToken, root) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=executive-2',root);
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
