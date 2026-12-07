@@ -197,12 +197,23 @@ function monthlyReport(sheets) {
 
 const summaryCache = new Map();
 const overviewCache = new Map();
-window.addEventListener('triton-session-ended', () => overviewCache.clear());
+const recentMonths = new Map();
+window.addEventListener('triton-session-ended', () => {
+  overviewCache.clear();
+  recentMonths.clear();
+});
+
+function currentMonth() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric', month: '2-digit', timeZone: 'America/New_York'
+  }).formatToParts(new Date());
+  return ['year', 'month'].map(type => parts.find(part => part.type === type).value).join('-');
+}
 const emptyCounts = {Completed: 0, 'In Progress': 0, 'Not Started': 0, total: 0};
 const saveKey = file => [file.id, file.name, file.lastModifiedDateTime, file.size].join('|');
 
 function monthOverview(output, entry) {
-  const counts = entry.detail?.report.summary ?? entry.counts ?? (!entry.file ? emptyCounts : null);
+  const counts = entry.detail?.report.summary ?? entry.counts ?? (!entry.file && !entry.checking ? emptyCounts : null);
   const banner = text('header', undefined, 'kb-month-banner');
   const heading = text('h2', labelMonth(entry.key) + ' overview');
   banner.append(heading);
@@ -219,7 +230,8 @@ function monthOverview(output, entry) {
     stats.append(tile);
   }
   if (!entry.detail) {
-    const message = !entry.file ? 'No SharePoint workbook is available for this month.' : entry.error || 'Loading winners and roster details…';
+    const message = entry.error || (entry.checking ? 'Checking SharePoint for the latest report…'
+      : !entry.file ? 'No SharePoint workbook is available for this month.' : 'Loading winners and roster details…');
     output.replaceChildren(banner, stats, text('p', message));
     return;
   }
@@ -276,6 +288,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const status = text('p', '', 'kb-progress');
   status.setAttribute('role', 'status');
   const table = text('div', undefined, 'kb-table-scroll');
+  table.hidden = true;
   const output = text('div', undefined, 'kb-output');
   const period = text('div', undefined, 'kb-period kb-no-print');
   const monthSelect = text('select');
@@ -299,7 +312,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   }
   if (!summaryCache.has(key)) summaryCache.set(key, cacheFromSession());
   const cache = summaryCache.get(key);
-  let selected, token, library, timeline = [];
+  let selected, token, library, timeline = [], overviewReady = false;
   const detailKey = file => cacheScope + '|' + saveKey(file);
 
   function syncPeriod() {
@@ -316,11 +329,11 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       monthSelect.replaceChildren(...months.map(entry => new Option(labelMonth(entry.key).split(' ')[0], entry.key.slice(5))));
     }
     monthSelect.value = selected.slice(5);
-    monthSelect.disabled = yearSelect.disabled = false;
+    monthSelect.disabled = yearSelect.disabled = !overviewReady;
   }
 
   function choose(entry, scroll = false) {
-    if (!entry) return;
+    if (!entry || !overviewReady) return;
     if (entry.file) entry.detail ??= overviewCache.get(detailKey(entry.file));
     show(entry);
     if (scroll) period.scrollIntoView({block: 'start'});
@@ -437,10 +450,11 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     await entry.pending;
     entry.pending = null;
     if (signal.aborted) return;
-    draw();
+    if (detail && overviewReady) draw();
     if (selected === entry.key) {
       if (entry.detail) {
         overviewCache.set(detailKey(entry.file), entry.detail);
+        recentMonths.set(cacheScope, entry);
         if (overviewCache.size > 6) overviewCache.delete(overviewCache.keys().next().value);
       }
       show(entry);
@@ -451,6 +465,14 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     refresh.disabled = connect.disabled = true;
     connect.hidden = true;
     status.textContent = 'Checking SharePoint for monthly exports…';
+    table.hidden = true;
+    overviewReady = false;
+    monthSelect.disabled = yearSelect.disabled = true;
+    const current = currentMonth();
+    const recent = recentMonths.get(cacheScope);
+    const cached = timeline.find(entry => entry.key === selected && entry.detail) ||
+      (recent?.key === current ? recent : undefined);
+    monthOverview(output, cached || {key: selected || current, checking: true});
     try {
       library = import(parserUrl);
       void library.catch(() => {});
@@ -459,7 +481,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const exports = monthlyExports(files);
       if (!exports.length) {
         table.replaceChildren();
-        output.replaceChildren();
+        monthOverview(output, {key: current});
         status.textContent = 'No dated KnowBe4 campaign exports were found.';
         return;
       }
@@ -467,20 +489,23 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
       for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
       for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
-      const dateParts = new Intl.DateTimeFormat('en-US', {
-        year: 'numeric', month: '2-digit', timeZone: 'America/New_York'
-      }).formatToParts(new Date());
-      const current = ['year', 'month'].map(type => dateParts.find(part => part.type === type).value).join('-');
       const initial = timeline.find(entry => entry.key === selected) || exports.find(entry => entry.key <= current) || exports[0];
       if (initial.file) initial.detail = overviewCache.get(detailKey(initial.file));
-      selected = initial.key;
-      draw();
       show(initial);
-      status.textContent = 'Loading the selected month. Older totals will fill in as they’re checked.';
+      status.textContent = 'Loading the selected month…';
       await fetchEntry(initial, true);
-      for (let i = 0; i < exports.length; i += 3) {
-        await Promise.all(exports.slice(i, i + 3).map(entry => fetchEntry(entry)));
+      signal.throwIfAborted();
+
+      overviewReady = true;
+      syncPeriod();
+      table.hidden = false;
+      draw();
+      const pending = exports.filter(entry => !entry.counts && entry !== initial);
+      if (pending.length) status.textContent = 'Checking older months…';
+      for (let i = 0; i < pending.length; i += 3) {
+        await Promise.all(pending.slice(i, i + 3).map(entry => fetchEntry(entry)));
         signal.throwIfAborted();
+        draw();
       }
       try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
       const loaded = exports.filter(entry => entry.counts).length;
@@ -494,6 +519,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
         ['interaction_required', 'consent_required', 'login_required'].includes(error.errorCode);
       connect.hidden = !needsAccess;
       status.textContent = needsAccess ? 'Connect SharePoint with your Triton Microsoft account to load the archive.' : error.message;
+      if (!cached) monthOverview(output, {key: selected || current, checking: true, error: status.textContent});
     } finally {
       refresh.disabled = connect.disabled = false;
     }
