@@ -363,19 +363,29 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const label = labelMonth(entry.key);
       const original = text('td');
       const href = entry.file?.webUrl;
-      if (href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href)) {
-        const link = text('a', undefined, 'kb-excel-icon');
+      const workbookLink = href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href);
+      if (workbookLink || !entry.file) {
+        const icon = text(workbookLink ? 'a' : 'span', undefined, 'kb-excel-icon');
         const sheet = text('span', undefined, 'kb-excel-sheet');
         const badge = text('span', 'X', 'kb-excel-badge');
         sheet.setAttribute('aria-hidden', 'true');
         badge.setAttribute('aria-hidden', 'true');
-        link.append(sheet, badge);
-        link.href = href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.title = 'Open ' + label + ' workbook in Excel';
-        link.setAttribute('aria-label', link.title);
-        original.append(link);
+        icon.append(sheet, badge);
+        if (workbookLink) {
+          icon.href = href;
+          icon.target = '_blank';
+          icon.rel = 'noopener noreferrer';
+          icon.title = 'Open ' + label + ' workbook in Excel';
+        } else {
+          icon.classList.add('kb-excel-missing');
+          icon.setAttribute('role', 'img');
+          icon.title = 'No Excel workbook for ' + label;
+          const mark = text('span', undefined, 'kb-excel-prohibited');
+          mark.setAttribute('aria-hidden', 'true');
+          icon.append(mark);
+        }
+        icon.setAttribute('aria-label', icon.title);
+        original.append(icon);
       }
       row.append(original);
       const month = text('th');
@@ -389,7 +399,6 @@ function mountHistory(panel, signal, getToken, cacheScope) {
         void fetchEntry(entry, true);
       };
       month.append(open);
-      if (!entry.file) month.append(text('small', 'No export'));
       row.append(month);
       const totals = entry.counts ?? (!entry.file ? emptyCounts : null);
       if (!totals) {
@@ -494,7 +503,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=4', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=5', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');

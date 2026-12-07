@@ -68,3 +68,7 @@
 .kb-drawing-link{display:inline-block}
 @media(max-width:650px){.kb-spotlight{grid-template-columns:minmax(0,1fr)}.kb-history-table th small{display:block;margin-left:0}}
 @media print{.kb-spotlight{display:block}.kb-spotlight>*{margin-bottom:10px}}
+
+.kb-history-table .kb-excel-missing:hover{outline:none}
+.kb-excel-prohibited{position:absolute;inset:0 1px 0 2px;box-sizing:border-box;border:2px solid #ff474e;border-radius:50%;filter:drop-shadow(0 0 1px #300);pointer-events:none}
+.kb-excel-prohibited::after{content:'';position:absolute;left:0;right:0;top:50%;height:2px;border-radius:2px;background:#ff474e;transform:translateY(-50%) rotate(-45deg)}
