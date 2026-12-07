@@ -173,3 +173,33 @@ export function compare(activeRows, campaignRows) {
     completedAverage: average(completed), bothAverage: average(completed.filter(row => row.assigned === 2 && row.completed === 2))
   };
 }
+
+export function findWorkbookWinner(sheets) {
+  const candidates = [];
+  const winnerLabel = /^(?:(individual|drawing|raffle|monthly|gift card|campaign)\s+)?winner(?:\s+name)?\s*(?::\s*(.*))?$/i;
+  function person(value) {
+    const name = String(value ?? '').trim();
+    return /^[\p{L}][\p{L} .'’,-]{2,99}$/u.test(name) && /[ ,]/.test(name) &&
+      !/\b(?:winner|location|organization|employee|completed|started|report|total|status|drawing|entries|not selected|no name|pending)\b/i.test(name)
+      ? name : '';
+  }
+  for (const [sheetName, rows] of sheets) {
+    const isWinnerSheet = /^(?:campaign[ _-]+)?winners?(?:[ _-]+\d+)?$/i.test(sheetName.trim());
+    for (const [index, row] of rows.entries()) {
+      for (const [column, value] of row.entries()) {
+        const label = winnerLabel.exec(String(value ?? '').trim());
+        if (!label) continue;
+        const [, type, inline] = label;
+        const adjacent = String(row[column + 1] ?? '').trim() || row[column + 2];
+        const below = isWinnerSheet || type ? rows[index + 1]?.[column] : '';
+        const name = person(inline) || person(adjacent) || (!String(adjacent ?? '').trim() ? person(below) : '');
+        if (name) candidates.push({name, rank: Number(isWinnerSheet) + Number(Boolean(type)) * 2});
+      }
+    }
+  }
+  if (!candidates.length) return '';
+  const bestRank = Math.max(...candidates.map(candidate => candidate.rank));
+  const winners = new Map(candidates.filter(candidate => candidate.rank === bestRank)
+    .map(({name}) => [name.toLocaleLowerCase('en-US'), name]));
+  return winners.size === 1 ? winners.values().next().value : '';
+}

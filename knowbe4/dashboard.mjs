@@ -1,4 +1,4 @@
-import {compare, extractRows, matchLabels, statuses} from './report.mjs?v=3';
+import {compare, extractRows, findWorkbookWinner, matchLabels, statuses} from './report.mjs?v=4';
 import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs?v=2';
 
 const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
@@ -187,28 +187,12 @@ function renderReport(output, report, files, label, historical = false) {
 const monthLabel = new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'long', timeZone: 'UTC'});
 const labelMonth = key => monthLabel.format(new Date(key + '-01T00:00:00Z'));
 
-function workbookWinner(sheets) {
-  const sheet = sheets.find(([name]) => /^winners?$/i.test(name.trim()));
-  if (!sheet) return '';
-  const [, rows] = sheet;
-  for (const row of rows) {
-    for (const [column, value] of row.entries()) {
-      const label = String(value ?? '').trim();
-      const inline = /^(?:(?:individual|drawing) )?winner\s*:\s*(.+)$/i.exec(label);
-      const next = /^(?:(?:individual|drawing) )?winner\s*:?$/i.test(label) ? row[column + 1] : '';
-      const name = String(inline?.[1] ?? next ?? '').trim();
-      if (/^[\p{L}][\p{L} .,'’\-]+$/u.test(name) && name.length < 100) return name;
-    }
-  }
-  return '';
-}
-
 function monthlyReport(sheets) {
   const campaign = extractRows(sheets, 'campaign');
   let roster = null;
   const embedded = sheets.filter(([name]) => /^active[ _-]+list/i.test(name));
   if (embedded.length) roster = extractRows(embedded, 'active');
-  return {report: compare(roster, campaign), hasRoster: Boolean(roster), winner: workbookWinner(sheets)};
+  return {report: compare(roster, campaign), hasRoster: Boolean(roster), winner: findWorkbookWinner(sheets)};
 }
 
 const summaryCache = new Map();
@@ -274,7 +258,7 @@ function monthOverview(output, entry) {
   print.onclick = () => window.print();
   controls.append(print);
   const awards = text('section', undefined, 'kb-awards');
-  awards.append(text('h2', 'Campaign winners'), spotlight);
+  awards.append(text('h2', 'Campaign winners', 'kb-awards-heading'), spotlight);
   output.replaceChildren(banner, stats, awards, deltas, controls);
 }
 
@@ -522,7 +506,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=7', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=8', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
