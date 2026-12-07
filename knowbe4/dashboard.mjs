@@ -278,7 +278,13 @@ function monthOverview(output, entry, previousImage) {
     const screenshot = text('img', undefined, 'kb-drawing-image');
     screenshot.src = href;
     screenshot.alt = 'Recorded drawing result from the workbook’s Winners worksheet';
-    details.append(screenshot);
+    const fullDrawing = text('a', undefined, 'kb-drawing-link');
+    fullDrawing.href = href;
+    fullDrawing.target = '_blank';
+    fullDrawing.rel = 'noopener noreferrer';
+    fullDrawing.setAttribute('aria-label', 'Open full-size drawing');
+    fullDrawing.append(screenshot);
+    details.append(fullDrawing);
     drawing.append(details);
   } else drawing.append(text('p', 'No winner recorded in this export.'));
   const pizza = text('section', undefined, 'kb-card');
@@ -320,8 +326,9 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   status.setAttribute('role', 'status');
   const table = text('div', undefined, 'kb-table-scroll');
   const output = text('div', undefined, 'kb-output');
-  card.append(text('h2', 'Monthly history'), controls, status, table);
-  panel.append(card, output);
+  card.setAttribute('aria-label', 'Monthly history');
+  card.append(controls, status, table);
+  panel.append(output, card);
   const archive = sharePointArchive(signal);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
   function cacheFromSession() {
@@ -357,7 +364,12 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const original = text('td');
       const href = entry.file?.webUrl;
       if (href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href)) {
-        const link = text('a', 'X', 'kb-excel-icon');
+        const link = text('a', undefined, 'kb-excel-icon');
+        const sheet = text('span', undefined, 'kb-excel-sheet');
+        const badge = text('span', 'X', 'kb-excel-badge');
+        sheet.setAttribute('aria-hidden', 'true');
+        badge.setAttribute('aria-hidden', 'true');
+        link.append(sheet, badge);
         link.href = href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
@@ -482,12 +494,10 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=3', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=4', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
-  const heading = text('header', undefined, 'kb-hero kb-no-print');
-  heading.append(text('h1', 'KnowBe4'), text('p', 'Upload the Active List and training status export to reconcile employees and build the campaign report.'));
   const form = text('form', undefined, 'kb-card kb-upload kb-no-print');
   const controls = text('div', undefined, 'kb-controls');
   function field(label, type) {
@@ -536,11 +546,11 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
     manualButton.onclick = () => select(false);
     switcher.append(historyButton, manualButton);
     manualPanel.append(form, output);
-    root.append(heading, switcher, historyPanel, manualPanel);
+    root.append(switcher, historyPanel, manualPanel);
     view.append(root);
     select(true);
   } else {
-    root.append(heading, form, output);
+    root.append(form, output);
     view.append(root);
   }
   for (const field of [active, campaign, title]) {
