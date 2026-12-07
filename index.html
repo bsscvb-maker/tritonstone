@@ -604,7 +604,7 @@ const portalRoot = new URL('/tritonstone/',location.origin);
 
 const moduleDocumentFolders = {
   'Branch Directory':[['Branch Directory']],
-  'User Manuals':[['Computer Inventory']],
+  'Club Records':[['Computer Inventory']],
   'Employee Onboarding & Offboarding':[['Employee Onboarding & Offboarding']],
   'Employee Resources':[['Employee Resources','Training']],
   'Standard Operating Procedures':[['Standard Operating Procedures'],['AT&T Device Management']],
@@ -665,7 +665,7 @@ async function appendModuleDocuments(view,name,signal) {
   const roots=moduleDocumentFolders[name];if(!roots)return;
   const panel=node('section','','module-documents');
   const heading=node('div','','module-documents-heading');const refresh=node('button','Refresh documents');
-  heading.append(node('h2',name==='Employee Resources'?'Training certificates':name==='User Manuals'?'Manuals and reference guides':'Reference documents'),refresh);
+  heading.append(node('h2',name==='Employee Resources'?'Training certificates':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
   const search=document.createElement('input');search.type='search';search.placeholder='Search documents';search.setAttribute('aria-label','Search reference documents');
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
   const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
@@ -759,7 +759,7 @@ async function previewPrivateDocument(file,signal){
 }
 
 const operationModules = {
-  'User Manuals': {path:'user-manuals/',icon:'▤'},
+  'Club Records': {path:'club-records/',icon:'▤'},
   'KnowBe4': {path:'knowbe4/',icon:'✓'},
   'Inventory': {path:'inventory/',icon:'▥'},
   'Outbound Mail': {path:'outbound-mail/',icon:'✉'},
@@ -948,7 +948,7 @@ const routes = new Map([
 const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
 const requestedRoute = initialUrl.searchParams.get('portal-section');
-const entryRoute = requestedRoute === 'Computer & Device Inventory' ? 'Device Inventory' : requestedRoute;
+const entryRoute = new Map([['Computer & Device Inventory','Device Inventory'],['User Manuals','Club Records']]).get(requestedRoute) ?? requestedRoute;
 if (entryRoute !== null && routes.has(entryRoute)) {
   initialUrl.pathname = new URL(routes.get(entryRoute),portalRoot).pathname;
   initialUrl.searchParams.delete('portal-section');
@@ -1070,9 +1070,9 @@ function render() {
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }
-  else if(current==='User Manuals') {
-    operationHero(view,'User Manuals','Browse equipment manuals, setup guides, and reference documents.');
-    void appendModuleDocuments(view,'User Manuals',resourceRequest.signal);
+  else if(current==='Club Records') {
+    operationHero(view,'Club Records','Find equipment manuals, setup guides, and reference documents.');
+    void appendModuleDocuments(view,'Club Records',resourceRequest.signal);
   }
   else if(current==='Device Setup Queue') void renderOperations(view,'Device Inventory',resourceRequest.signal);
   else if(current==='Outbound Mail') {
