@@ -1038,7 +1038,7 @@ function render() {
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('inventory/dashboard.mjs?v=executive-2', portalRoot))
+    import(new URL('inventory/dashboard.mjs?v=executive-3', portalRoot))
       .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
   }

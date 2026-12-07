@@ -97,9 +97,6 @@ export function drawInventory(target, snapshot) {
   const improved=compare.filter(r=>r.delta>0.00005).length;
   const declined=compare.filter(r=>r.delta< -0.00005).length;
   const shifts=compare.map(r=>({...r,move:r.current.total[0]-r.prior.total[0]}));
-  const adverse=[...shifts].sort((a,b)=>a.move-b.move);
-  const falling=[...shifts].sort((a,b)=>a.delta-b.delta);
-  const lead=adverse[0], double=falling[0];
   const netChange=current.dollars-prior.dollars;
   const pools=['prior','current'].map(key=>[sum(compare.map(r=>Math.min(0,r[key].total[0]))),sum(compare.map(r=>Math.max(0,r[key].total[0])))]);
   const negativeMove=pools[1][0]-pools[0][0];
@@ -111,11 +108,52 @@ export function drawInventory(target, snapshot) {
   const actions=append(el('div',undefined,'inv-toolbar'),coverage,print);
   hero.append(top,append(el('div',undefined,'inv-editorial-grid'),
     append(el('div'),el('div','2025 VS. 2026 INVENTORY COUNTS','inv-kicker'),
-      el('h1','Where inventory moved'),
+      el('h1','Two branches. Two different problems.'),
       el('p','Across '+compare.length+' matched branches, average count accuracy slipped '+Math.abs(delta*100).toFixed(2)+' points while net adjustments moved '+money(netChange)+' further negative.'),actions),
     append(el('div',undefined,'inv-hero-stat'),el('span','2026 LINE / SKU ACCURACY'),el('strong',rate(current.accuracy)),
       el('span','vs. '+rate(prior.accuracy)+' in 2025'),el('small',improved+' branches improved · '+declined+' declined'))));
   report.append(hero);
+  const cases=el('div',undefined,'inv-case-grid');
+  function caseCard(row, kind, headline, finding, next) {
+    if(!row) return;
+    const button=el('button','Inspect '+row.code+' categories','inv-case-action');
+    button.onclick=()=>drawBranch(row);
+    cases.append(append(el('article',undefined,'inv-case '+kind),
+      el('span',row.code+'  /  '+(kind==='inv-case-pm'?'DOLLAR EXPOSURE':'COUNT ACCURACY'),'inv-kicker'),
+      el('h2',headline),
+      append(el('div',undefined,'inv-case-metrics'),
+        append(el('div'),el('span','Line accuracy'),el('strong',points(row.delta)),el('small',rate(row.prior.total[2])+' to '+rate(row.current.total[2]))),
+        append(el('div'),el('span','Net adjustment swing'),el('strong',dollars(row.move)),el('small',dollars(row.prior.total[0])+' to '+dollars(row.current.total[0])))),
+      el('p',finding),append(el('div',undefined,'inv-case-next'),el('strong','First move'),el('span',next)),button));
+  }
+  caseCard(shifts.find(r=>r.code==='PM'),'inv-case-pm','Accuracy improved. Dollar exposure grew.',
+    'Sinks alone moved from −$573 to −$22,509. That accounts for about 69% of PM’s negative dollar swing.',
+    'Pull the Sinks variance detail and review the largest adjustments by SKU.');
+  caseCard(shifts.find(r=>r.code==='RM'),'inv-case-rm','The steepest drop in count accuracy.',
+    'Sinks accuracy fell from 81.10% to 55.38%, and Tooling fell from 86.97% to 62.89%.',
+    'Start recounts with Sinks and Tooling. Validate the source’s −23.50% Marketing Materials accuracy separately.');
+  report.append(cases);
+
+  const hou=snapshot.years[2026].find(r=>r.code==='HOU');
+  const indy=snapshot.years[2026].find(r=>r.code==='INDY');
+  if(hou && indy) {
+    const rounded=(n,i)=>n===null?null:+n.toFixed(i===0?2:i===1?5:4);
+    const comparable=(a,b,i)=>a!==null&&b!==null&&rounded(a,i)===rounded(b,i);
+    const overlap=[hou.total,...hou.detail].flatMap((row,r)=>row.map((a,i)=>comparable(a,[indy.total,...indy.detail][r][i],i))).filter(Boolean).length;
+    if(overlap>=23) {
+      const proof=panel('HOU and INDY need source verification');
+      proof.classList.add('inv-proof');
+      proof.prepend(el('div','DATA CHECK  /  2026','inv-kicker'));
+      proof.append(el('p',overlap+' of 27 displayed fields match, including all eight category dollar adjustments and all three totals. The four differences are blank HOU percentages shown as zeros in INDY.'));
+      const fmt=(value,i)=>value===null?'Blank':i===0?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value):rate(value,i===1?3:2);
+      proof.append(table(['2026 total','HOU · '+hou.column,'INDY · '+indy.column],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,fmt(hou.total[i],i),fmt(indy.total[i],i)])));
+      const reveal=el('details');reveal.append(el('summary','Compare all eight categories'),table(['Category','HOU net','INDY net','HOU inv. %','INDY inv. %','HOU accuracy','INDY accuracy'],
+        categories.map((label,r)=>[label,...[0,1,2].flatMap(i=>[fmt(hou.detail[r][i],i),fmt(indy.detail[r][i],i)])])));
+      proof.append(reveal,el('p','Their 2025 results differ. Verify each 2026 figure set against its original branch count report. Both branches are excluded from the year-over-year headline pending that check.','inv-proof-action'));
+      report.append(proof);
+    }
+  }
+
 
   const base=panel('What we’re comparing');
   base.classList.add('inv-definition');
@@ -137,21 +175,6 @@ export function drawInventory(target, snapshot) {
   }
   movement.append(bridge,el('p',money(pools[0][1])+' in positive branch offsets in 2025 fell to '+money(pools[1][1])+' in 2026. The net dollar change is an inventory adjustment measure.','inv-muted'));
   report.append(movement);
-
-  const focus=panel('Where Jeff can act first');
-  const focusGrid=el('div',undefined,'inv-insights');
-  const review=[
-    [double.code,'Accuracy and dollars both deteriorated',rate(double.prior.total[2])+' to '+rate(double.current.total[2])+' accuracy. Net moved '+dollars(double.move)+'.','Review variance detail and recount the highest-impact items.'],
-    [lead.code,'Biggest dollar swing',dollars(lead.prior.total[0])+' to '+dollars(lead.current.total[0])+' net while accuracy improved '+points(lead.delta)+'.','Start with the largest dollar adjustments to see what drove the swing.'],
-    [adverse[1].code,'Prior-year positive offset reversed',dollars(adverse[1].prior.total[0])+' to '+dollars(adverse[1].current.total[0])+' net.','Check the high-value adjustments behind the reversal.']
-  ];
-  for(const [code,title,evidence,action] of review) {
-    const drill=el('button','View '+code+' breakdown','inv-branch');
-    drill.onclick=()=>drawBranch(compare.find(row=>row.code===code));
-    focusGrid.append(append(el('div',undefined,'inv-insight'),el('strong',code,'inv-code'),el('h3',title),el('p',evidence),el('p',action,'inv-muted'),drill));
-  }
-  focus.append(focusGrid);
-  report.append(focus);
 
   const radar=panel('How each branch moved','Switch between accuracy and signed dollar movement. Select a bar to see the category breakdown.');
   const switches=el('div',undefined,'inv-switches');
@@ -213,7 +236,7 @@ export function drawInventory(target, snapshot) {
     detail.replaceChildren(el('h3',row.code+' category detail'),el('p',(row.prior.date??'Date unavailable')+' vs. '+(row.current.date??'Date unavailable'),'inv-muted'),
       table(['Category','2025 net adj.','2026 net adj.','2025 accuracy','2026 accuracy'],
         categories.map((label,i)=>[label,...[row.prior,row.current].map(r=>r.detail[i][0]===null?'—':dollars(r.detail[i][0])),
-          ...[row.prior,row.current].map(r=>validRate(r.detail[i][2])?rate(r.detail[i][2]):'—')])));
+          ...[row.prior,row.current].map(r=>validRate(r.detail[i][2])?rate(r.detail[i][2]):r.detail[i][2]===null?'—':rate(r.detail[i][2])+' (verify)')])));
     detail.querySelector('h3').tabIndex=-1;
     detail.querySelector('h3').focus({preventScroll:true});
     detail.scrollIntoView({block:'start'});
@@ -245,7 +268,7 @@ export function drawInventory(target, snapshot) {
 }
 
 export async function mountInventory(view, signal, getToken, root) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=executive-2',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=executive-3',root);
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
