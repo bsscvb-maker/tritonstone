@@ -604,7 +604,7 @@ const portalRoot = new URL('/tritonstone/',location.origin);
 
 const moduleDocumentFolders = {
   'Branch Directory':[['Branch Directory']],
-  'Device Inventory':[['Computer Inventory']],
+  'User Manuals':[['Computer Inventory']],
   'Employee Onboarding & Offboarding':[['Employee Onboarding & Offboarding']],
   'Employee Resources':[['Employee Resources','Training']],
   'Standard Operating Procedures':[['Standard Operating Procedures'],['AT&T Device Management']],
@@ -665,7 +665,7 @@ async function appendModuleDocuments(view,name,signal) {
   const roots=moduleDocumentFolders[name];if(!roots)return;
   const panel=node('section','','module-documents');
   const heading=node('div','','module-documents-heading');const refresh=node('button','Refresh documents');
-  heading.append(node('h2',name==='Employee Resources'?'Training certificates':'Reference documents'),refresh);
+  heading.append(node('h2',name==='Employee Resources'?'Training certificates':name==='User Manuals'?'Manuals and reference guides':'Reference documents'),refresh);
   const search=document.createElement('input');search.type='search';search.placeholder='Search documents';search.setAttribute('aria-label','Search reference documents');
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
   const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
@@ -759,6 +759,7 @@ async function previewPrivateDocument(file,signal){
 }
 
 const operationModules = {
+  'User Manuals': {path:'user-manuals/',icon:'▤'},
   'KnowBe4': {path:'knowbe4/',icon:'✓'},
   'Inventory': {path:'inventory/',icon:'▥'},
   'Outbound Mail': {path:'outbound-mail/',icon:'✉'},
@@ -908,7 +909,7 @@ async function renderDashboard(view) {
   const metrics=node('div','','dashboard-metrics');
   const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Overdue purchase orders','Purchasing'],['Devices awaiting setup','Device Inventory']];
   const values=[];
-  for(const [label,module] of metricDefinitions){const button=node('button','','dashboard-metric');const value=node('strong','—');button.append(node('span',label),value,node('small','Loading private records'));button.onclick=()=>go(module);metrics.append(button);values.push([value,button.querySelector('small')]);}
+  for(const [label,module] of metricDefinitions){const button=node('button','','dashboard-metric');const value=node('strong','—');button.append(node('span',label),value,node('small','Loading private records'));button.onclick=()=>go(module==='Device Inventory'?'Device Setup Queue':module);metrics.append(button);values.push([value,button.querySelector('small')]);}
   const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
   const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
   const modules=node('div','','dashboard-modules');
@@ -927,7 +928,7 @@ async function renderDashboard(view) {
         return index===3?r.values.Status==='Awaiting setup':due && (index===1?due>=today&&due<end:index===2?due<today:due<=today);
       });
       value.textContent=String(actionable.length);detail.textContent=entry.value.etag?'From private OneDrive':'No records added';
-      for(const record of actionable.slice(0,5)){total++;const button=node('button','','attention-row');button.append(node('strong',Object.values(record.values)[0]),node('span',metricDefinitions[index][1]),node('small',record.values['Due date']||record.values.Status));button.onclick=()=>go(metricDefinitions[index][1]);attentionList.append(button);}
+      for(const record of actionable.slice(0,5)){total++;const button=node('button','','attention-row');button.append(node('strong',Object.values(record.values)[0]),node('span',metricDefinitions[index][1]),node('small',record.values['Due date']||record.values.Status));button.onclick=()=>go(index===3?'Device Setup Queue':metricDefinitions[index][1]);attentionList.append(button);}
     });
     if(!total)attentionList.append(node('p',failures?'Some modules could not load. Open the module to retry.':'No items need attention in your saved records.'));
   }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
@@ -935,6 +936,7 @@ async function renderDashboard(view) {
 
 const routes = new Map([
   ['Dashboard',''],
+  ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
   ['Accounts','accounts/'],
   ['Employee Resources','employee-resources/'],
@@ -1064,18 +1066,15 @@ function render() {
           }
           return result.accessToken;
         };
-        const loading = mountRoster(view, signal, {node, getToken});
-        const queue = node('details', '', 'mdl-queue');
-        const queueView = node('section');
-        queue.append(node('summary', 'Device setup queue'), queueView);
-        queue.addEventListener('toggle', () => {
-          if (queue.open && !queueView.hasChildNodes()) void renderOperations(queueView, 'Device Inventory', signal);
-        });
-        view.append(queue);
-        await loading;
+        return mountRoster(view, signal, {node, getToken});
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }
+  else if(current==='User Manuals') {
+    operationHero(view,'User Manuals','Browse equipment manuals, setup guides, and reference documents.');
+    void appendModuleDocuments(view,'User Manuals',resourceRequest.signal);
+  }
+  else if(current==='Device Setup Queue') void renderOperations(view,'Device Inventory',resourceRequest.signal);
   else if(current==='Outbound Mail') {
     const signal = resourceRequest.signal;
     import(new URL('outbound-mail/mail.js', portalRoot))

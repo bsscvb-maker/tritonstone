@@ -157,8 +157,6 @@ dialog.mdl-detail {
 .mdl-detail dl div { background: #fff; padding: 11px; overflow-wrap: anywhere; }
 .mdl-detail dt { font-size: .75rem; font-weight: 750; color: #526171; }
 .mdl-detail dd { margin: 4px 0 0; white-space: pre-wrap; }
-.mdl-queue { margin-top: 14px; padding: 10px 14px; border: 1px solid #dce3e9; border-radius: 9px; background: #fff; }
-.mdl-queue summary { cursor: pointer; font-size: .88rem; font-weight: 650; }
 @media (max-width: 1050px) {
   .mdl-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .mdl-field:first-child { grid-column: 1/-1; }
