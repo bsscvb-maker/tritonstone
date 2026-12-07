@@ -1045,10 +1045,19 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=1', portalRoot))
+    import(new URL('devices/roster.mjs?v=sharepoint-1', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
-        const loading = mountRoster(view, signal, {node, getToken: operationsToken});
+        const getToken = async interactive => {
+          const request = {scopes: ['Sites.Read.All'], account: microsoftAccount};
+          const result = interactive ? await microsoft.acquireTokenPopup(request) :
+            await microsoft.acquireTokenSilent(request);
+          if (result.account?.homeAccountId !== microsoftAccount?.homeAccountId) {
+            throw Error('Choose the same Triton Microsoft account you used to sign in to the portal.');
+          }
+          return result.accessToken;
+        };
+        const loading = mountRoster(view, signal, {node, getToken});
         const queue = node('details');
         const queueView = node('section');
         queue.append(node('summary', 'Device setup queue'), queueView);

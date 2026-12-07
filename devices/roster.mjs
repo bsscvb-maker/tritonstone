@@ -1,7 +1,13 @@
 const workbookName = 'MDL - Todd Working.xlsx';
-const folder = 'Triton Management Portal';
-const endpoint = 'https://graph.microsoft.com/v1.0/me/drive/root:/' +
-  [folder, workbookName].map(encodeURIComponent).join('/');
+const graphRoot = 'https://graph.microsoft.com/v1.0';
+const siteHost = 'tritonstonela.sharepoint.com';
+const sitePath = '/sites/IT';
+const libraryPath = sitePath + '/Shared Documents';
+const folderPath = ['Device Management', 'Device Inventory'];
+const folderUrl = new URL('https://tritonstonela-my.sharepoint.com/shared');
+folderUrl.searchParams.set('id', libraryPath + '/' + folderPath.join('/'));
+folderUrl.searchParams.set('listurl', 'https://' + siteHost + libraryPath);
+folderUrl.searchParams.set('viewid', '12059d2d-9c9d-40f3-a371-1f3600f378a2');
 const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 const rosterSheet = 'MDL';
 const knownHeader = /^(location|inv\. location|name|work email|remote|tag\s*#|serial\s*#|device name|device type|type|manufacturer|model|status|notes|old user|os)$/i;
@@ -83,7 +89,11 @@ export async function mountRoster(view, signal, {node, getToken}) {
   source.rel = 'noopener noreferrer';
   source.hidden = true;
   const refresh = node('button', 'Refresh');
-  actions.append(source, refresh);
+  const folderLink = node('a', 'Open SharePoint folder');
+  folderLink.href = folderUrl.href;
+  folderLink.target = '_blank';
+  folderLink.rel = 'noopener noreferrer';
+  actions.append(source, folderLink, refresh);
   header.append(title, actions);
   const stats = node('div', '', 'mdl-stats');
   const controls = node('div', '', 'mdl-controls');
@@ -103,12 +113,9 @@ export async function mountRoster(view, signal, {node, getToken}) {
   status.setAttribute('role', 'status');
   const setup = node('div', '', 'mdl-setup');
   setup.hidden = true;
-  const file = node('input');
-  file.type = 'file';
-  file.accept = '.xlsx';
-  file.hidden = true;
-  const connect = node('button', 'Upload workbook to OneDrive', 'primary');
-  setup.append(node('p', 'Connect the original Excel file to your Triton work OneDrive. The workbook will be saved in Triton Management Portal so it can load on your other devices.'), connect, file);
+  const connect = node('button', 'Connect SharePoint', 'primary');
+  connect.hidden = true;
+  setup.append(connect);
   const list = node('div', '', 'mdl-results');
   const more = node('button', 'Show more');
   more.hidden = true;
@@ -119,6 +126,7 @@ export async function mountRoster(view, signal, {node, getToken}) {
   let limit = 60;
   let updated = '';
   let loadError = '';
+  let workbookEndpoint;
   const current = () => tabs.find(tab => tab.name === sheet.value)?.records || tabs.flatMap(tab => tab.records);
   const options = (input, label, values) => {
     input.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
@@ -203,24 +211,49 @@ export async function mountRoster(view, signal, {node, getToken}) {
     draw();
   }
 
-  async function graph(url, options = {}, write = false) {
-    const token = await getToken(write);
-    return fetch(url, {...options, signal, cache: 'no-store',
-      headers: {Authorization: 'Bearer ' + token, ...options.headers}});
+  function graph(url, token) {
+    if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
+    return fetch(url, {signal, cache: 'no-store', headers: {Authorization: 'Bearer ' + token}});
   }
 
-  async function load() {
+  async function resolveWorkbook(token) {
+    const site = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
+    if (!site.ok) throw Error('The IT SharePoint site returned ' + site.status + '.');
+    const {id} = await site.json();
+    let url = graphRoot + '/sites/' + encodeURIComponent(id) + '/drives?$select=id,webUrl';
+    while (url) {
+      const response = await graph(url, token);
+      if (!response.ok) throw Error('The SharePoint document libraries returned ' + response.status + '.');
+      const data = await response.json();
+      const library = data.value.find(item => {
+        if (!item.webUrl) return false;
+        const address = new URL(item.webUrl);
+        return address.hostname === siteHost &&
+          fold(decodeURIComponent(address.pathname).replace(/\/$/, '')) === fold(libraryPath);
+      });
+      if (library) {
+        return graphRoot + '/drives/' + encodeURIComponent(library.id) + '/root:/' +
+          [...folderPath, workbookName].map(encodeURIComponent).join('/');
+      }
+      url = data['@odata.nextLink'];
+    }
+    throw Error('The IT Shared Documents library is unavailable to this Microsoft account.');
+  }
+
+  async function load(interactive = false) {
     refresh.disabled = true;
     connect.disabled = true;
-    status.textContent = 'Loading the private Excel workbook…';
+    connect.hidden = true;
+    setup.hidden = true;
+    status.textContent = 'Loading the workbook from IT SharePoint…';
     try {
-      const metadataResponse = await graph(endpoint + '?$select=webUrl,lastModifiedDateTime,@microsoft.graph.downloadUrl');
-      if (metadataResponse.status === 404 && !tabs.length) {
-        setup.hidden = false;
-        status.textContent = 'Connect your Excel workbook to get started.';
-        return;
+      const token = await getToken(interactive);
+      workbookEndpoint ||= await resolveWorkbook(token);
+      const metadataResponse = await graph(workbookEndpoint + '?$select=webUrl,lastModifiedDateTime,@microsoft.graph.downloadUrl', token);
+      if (metadataResponse.status === 404) {
+        throw Error('SharePoint could not find ' + workbookName + ' in the Device Inventory folder. Check the file name and folder access.');
       }
-      if (!metadataResponse.ok) throw Error('OneDrive returned ' + metadataResponse.status + '.');
+      if (!metadataResponse.ok) throw Error('SharePoint returned ' + metadataResponse.status + '.');
       const metadata = await metadataResponse.json();
       const download = new URL(metadata['@microsoft.graph.downloadUrl']);
       if (download.protocol !== 'https:') throw Error('The workbook download address is invalid.');
@@ -243,7 +276,11 @@ export async function mountRoster(view, signal, {node, getToken}) {
       selectSheet();
     } catch (error) {
       if (!signal.aborted) {
-        loadError = 'Refresh failed. ' + error.message;
+        const needsAccess = error.name === 'InteractionRequiredAuthError' ||
+          ['interaction_required', 'consent_required', 'login_required'].includes(error.errorCode);
+        setup.hidden = !needsAccess;
+        connect.hidden = !needsAccess;
+        loadError = needsAccess ? 'Connect SharePoint using your Triton account to load the workbook.' : error.message;
         if (tabs.length) draw();
         else status.textContent = loadError;
       }
@@ -253,48 +290,8 @@ export async function mountRoster(view, signal, {node, getToken}) {
     }
   }
 
-  connect.onclick = () => file.click();
-  file.onchange = async () => {
-    const picked = file.files[0];
-    file.value = '';
-    if (!picked) return;
-    connect.disabled = true;
-    refresh.disabled = true;
-    status.textContent = 'Checking workbook…';
-    try {
-      if (!/\.xlsx$/i.test(picked.name) || !picked.size || picked.size > 10 * 1024 * 1024) {
-        throw Error('Choose an .xlsx workbook under 10 MB.');
-      }
-      // Start consent from the file selection gesture if the tenant requires it.
-      const token = await getToken(true);
-      await parse(await picked.arrayBuffer());
-      signal.throwIfAborted();
-      status.textContent = 'Saving to private OneDrive…';
-      const response = await fetch(endpoint + ':/createUploadSession', {
-        method: 'POST', signal,
-        headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
-        body: JSON.stringify({item: {'@microsoft.graph.conflictBehavior': 'fail'}})
-      });
-      if (response.status === 409) return await load();
-      if (response.status === 404) throw Error('Create the Triton Management Portal folder in your work OneDrive and retry.');
-      if (!response.ok) throw Error('OneDrive could not start the upload (' + response.status + ').');
-      const {uploadUrl} = await response.json();
-      if (new URL(uploadUrl).protocol !== 'https:') throw Error('The workbook upload address is invalid.');
-      const upload = await fetch(uploadUrl, {
-        method: 'PUT', signal, body: picked, credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: {'Content-Range': 'bytes 0-' + (picked.size - 1) + '/' + picked.size}
-      });
-      if (![200, 201, 409].includes(upload.status)) throw Error('OneDrive could not save the workbook (' + upload.status + ').');
-      await load();
-    } catch (error) {
-      if (!signal.aborted) status.textContent = error.message;
-    } finally {
-      connect.disabled = false;
-      refresh.disabled = false;
-    }
-  };
-
-  refresh.onclick = load;
+  connect.onclick = () => load(true);
+  refresh.onclick = () => load();
   sheet.onchange = selectSheet;
   for (const [input, event] of [[search, 'input'], [location, 'change'], [type, 'change']]) {
     input.addEventListener(event, () => { limit = 60; draw(); });
