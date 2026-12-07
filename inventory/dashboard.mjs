@@ -251,7 +251,17 @@ export async function mountInventory(view, signal, getToken, root) {
   const fileLabel=el('label','Open a snapshot file');
   const file=el('input');file.type='file';file.accept='.json,application/json';
   fileLabel.append(file);
-  settings.append(el('summary','Manage comparison data'),label,save,fileLabel);
+  const download=el('button','Download validated snapshot');
+  download.onclick=()=>{
+    try {
+      const snapshot=JSON.parse(input.value);
+      analyze(snapshot);
+      const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
+      const link=el('a');link.href=url;link.download='inventory-comparison.json';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch(error) {message.textContent=error.message;}
+  };
+  settings.append(el('summary','Manage comparison data'),label,save,download,fileLabel);
   controls.append(message,settings);
   view.append(style,result,controls);
   const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/'+['Triton Management Portal','_System Administration','inventory-comparison.json'].map(encodeURIComponent).join('/');
