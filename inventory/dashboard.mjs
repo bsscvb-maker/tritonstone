@@ -90,6 +90,83 @@ function table(headers, rows) {
 function signed(value, text) {
   return el('span',text,value > 0 ? 'inv-up' : value < 0 ? 'inv-down' : '');
 }
+function compactMoney(v) {
+  return (v<0?'−':v>0?'+':'')+'$'+(Math.abs(v)/1000).toFixed(Math.abs(v)%1000===0?0:1)+'k';
+}
+
+function movementWaterfall(prior,current,negative,positive) {
+  const chart=panel('What drove the dollar swing','Signed net adjustments across the same branches');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 460 238');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',`2025 net ${dollars(prior)}. Negative branch totals changed by ${dollars(negative)}. Positive offsets changed by ${dollars(positive)}. 2026 net ${dollars(current)}.`);
+  function mark(tag,attrs,label) {
+    const item=document.createElementNS(svg.namespaceURI,tag);
+    for(const [name,value] of Object.entries(attrs)) item.setAttribute(name,value);
+    if(label!==undefined)item.textContent=label;
+    svg.append(item);
+  }
+  const stages=[
+    [0,prior,'2025 net','inv-water-start'],
+    [prior,prior+negative,'Negative totals',negative<0?'inv-water-loss':'inv-water-gain'],
+    [prior+negative,current,'Positive offsets',positive<0?'inv-water-loss':'inv-water-gain'],
+    [0,current,'2026 net','inv-water-end']
+  ];
+  const values=stages.flatMap(([a,b])=>[a,b]);
+  const lo=Math.min(...values),hi=Math.max(...values);
+  const scale=value=>30+(hi-value)*140/(hi-lo||1);
+  for(const tick of [...new Set([0,lo,hi])]) {
+    const y=scale(tick);
+    mark('line',{x1:63,x2:449,y1:y,y2:y,class:'inv-water-grid'});
+    mark('text',{x:55,y:y+4,'text-anchor':'end',class:'inv-chart-text'},tick===0?'$0':compactMoney(tick));
+  }
+  stages.forEach(([a,b,label,kind],i)=>{
+    const x=83+i*95, midpoint=x+32, upper=Math.min(scale(a),scale(b)), lower=Math.max(scale(a),scale(b));
+    if(i<3)mark('line',{x1:x+64,x2:x+95,y1:scale(b),y2:scale(b),class:'inv-water-connector'});
+    mark('rect',{x,y:upper,width:64,height:Math.max(1,lower-upper),rx:5,class:kind});
+    mark('text',{x:midpoint,y:Math.min(185,lower+16),'text-anchor':'middle',class:'inv-chart-value'},compactMoney(b-a));
+    mark('text',{x:midpoint,y:217,'text-anchor':'middle',class:'inv-chart-text'},label);
+  });
+  chart.append(svg,el('p', 'The middle bars show the two movements that reconcile the 2025 net to the 2026 net.','inv-muted'));
+  return chart;
+}
+
+function branchMap(rows,openBranch) {
+  const chart=panel('Which branches need a second look?','Each dot is a matched branch. Select a dot for the exact changes.');
+  const xMax=Math.ceil(Math.max(...rows.map(r=>Math.abs(r.delta*100)),1)/5)*5;
+  const yMax=Math.ceil(Math.max(...rows.map(r=>Math.abs(r.move)),1000)/10000)*10000;
+  const selected=el('div',undefined,'inv-map-readout');selected.setAttribute('aria-live','polite');
+  const map=el('div',undefined,'inv-map');
+  const plot=el('div',undefined,'inv-map-plot');
+  plot.setAttribute('role','group');plot.setAttribute('aria-label','Branch accuracy versus signed dollar change');
+  const prominent=new Set([
+    [...rows].sort((a,b)=>a.delta-b.delta)[0].code,
+    ...[...rows].sort((a,b)=>a.move-b.move).slice(0,2).map(r=>r.code)
+  ]);
+  const choose=row=>{
+    const inspect=el('button','Inspect '+row.code,'inv-branch');inspect.onclick=()=>openBranch(row.code);
+    selected.replaceChildren(append(el('div'),el('strong',row.code),el('span',points(row.delta)+' accuracy · '+dollars(row.move)+' net change')),inspect);
+    plot.querySelectorAll('button').forEach(dot=>dot.setAttribute('aria-pressed',String(dot.dataset.branch===row.code)));
+  };
+  for(const row of rows){
+    const dot=el('button',undefined,'inv-map-dot '+(row.move<0?'inv-map-adverse':'inv-map-favorable'));
+    dot.dataset.branch=row.code;
+    dot.style.left=(50+row.delta*100/xMax*46)+'%';
+    dot.style.top=(50-row.move/yMax*44)+'%';
+    dot.setAttribute('aria-label',row.code+', '+points(row.delta)+' accuracy, '+dollars(row.move)+' net change');
+    dot.title=row.code+' · '+points(row.delta)+' · '+dollars(row.move);
+    if(prominent.has(row.code))dot.append(el('span',row.code));
+    dot.onclick=()=>choose(row);plot.append(dot);
+  }
+  const xAxis=append(el('div',undefined,'inv-map-axis'),el('span','−'+xMax+' pp'),el('span','0'),el('span','+'+xMax+' pp'));
+  const yAxis=append(el('div',undefined,'inv-map-y'),el('span',compactMoney(yMax)),el('span','$0'),el('span',compactMoney(-yMax)));
+  map.append(yAxis,plot,xAxis);
+  chart.append(el('small','Vertical · Net adjustment change','inv-muted'),map,
+    el('p','Horizontal · Line/SKU accuracy change','inv-map-caption'),selected);
+  choose([...rows].sort((a,b)=>a.move-b.move)[0]);
+  return chart;
+}
+
 export function drawInventory(target, snapshot) {
   const {compare,audit,category,yearly:[prior,current]}=analyze(snapshot);
   const rows=compare.map(r=>({...r,move:r.current.total[0]-r.prior.total[0]}));
@@ -139,6 +216,10 @@ export function drawInventory(target, snapshot) {
     metric('Signed net adjustment',dollars(prior.dollars),dollars(current.dollars),dollars(current.dollars-prior.dollars)+' change','Positive and negative branch adjustments offset each other.',current.dollars-prior.dollars),
     metric('Absolute branch net adjustments',money(prior.magnitude),money(current.magnitude),money(current.magnitude-prior.magnitude)+(current.magnitude<=prior.magnitude?' lower':' higher'),'Adds the size of each branch’s net adjustment before branches offset each other.',prior.magnitude-current.magnitude));
   headline.append(metrics);overview.append(headline);
+  const shifts=['prior','current'].map(key=>[sum(rows.map(r=>Math.min(0,r[key].total[0]))),sum(rows.map(r=>Math.max(0,r[key].total[0])))]);
+  const positive=shifts[1][1]-shifts[0][1], negative=shifts[1][0]-shifts[0][0];
+  overview.append(append(el('div',undefined,'inv-visual-grid'),
+    movementWaterfall(prior.dollars,current.dollars,negative,positive),branchMap(rows,openBranch)));
 
   const actions=panel('Where to look first');
   const actionGrid=el('div',undefined,'inv-insights');
@@ -152,8 +233,6 @@ export function drawInventory(target, snapshot) {
     .filter(x=>validRate(x.from)&&validRate(x.to)&&x.to>0).sort((a,b)=>(a.to-a.from)-(b.to-b.from)).slice(0,2);
   actionGrid.append(action(largest,'Largest negative dollar swing',dollars(largest.move)+' net change. '+driver.label+' contributed '+dollars(driver.move)+'. Overall accuracy moved '+points(largest.delta)+'.','Review the largest '+driver.label+' adjustments by SKU.'),
     action(lowest,'Largest accuracy decline',rate(lowest.prior.total[2])+' to '+rate(lowest.current.total[2])+'. '+accuracyDrivers.map(d=>d.label+' '+rate(d.from)+' to '+rate(d.to)).join(' · ')+'.','Start with these categories when reviewing count exceptions.'));
-  const shifts=['prior','current'].map(key=>[sum(rows.map(r=>Math.min(0,r[key].total[0]))),sum(rows.map(r=>Math.max(0,r[key].total[0])))]);
-  const positive=shifts[1][1]-shifts[0][1], negative=shifts[1][0]-shifts[0][0];
   const bridge=panel('Why the net moved','Two components explain the difference between years.');
   bridge.append(table(['Component','2025','2026','Change'],[
     ['Positive branch totals',dollars(shifts[0][1]),dollars(shifts[1][1]),dollars(positive)],
@@ -239,7 +318,7 @@ export function drawInventory(target, snapshot) {
 }
 
 export async function mountInventory(view, signal, getToken, root) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-flow',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-charts',root);
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
