@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KnowBe4 | Triton Management Portal</title>
+<script>
+const destination = new URL('../', location.href);
+destination.search = location.search;
+destination.searchParams.set('portal-section', 'KnowBe4');
+location.replace(destination);
+</script>
+<a href="../?portal-section=KnowBe4">Open KnowBe4</a>
+</html>

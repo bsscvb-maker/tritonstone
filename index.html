@@ -759,6 +759,7 @@ async function previewPrivateDocument(file,signal){
 }
 
 const operationModules = {
+  'KnowBe4': {path:'knowbe4/',icon:'✓'},
   'Inventory': {path:'inventory/',icon:'▥'},
   'Outbound Mail': {path:'outbound-mail/',icon:'✉'},
   'Purchasing': {path:'purchasing/',icon:'▣',description:'Purchase orders, supplier follow-ups, and approvals.',fields:['PO number','Supplier','Status','Due date','Owner','Notes'],statuses:['Open','Awaiting approval','Ordered','Received','Closed']},
@@ -1037,6 +1038,12 @@ function render() {
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') renderShippingEta(view);
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
+  else if(current==='KnowBe4') {
+    const signal = resourceRequest.signal;
+    import(new URL('knowbe4/dashboard.mjs?v=1', portalRoot))
+      .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal); })
+      .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
+  }
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
     import(new URL('inventory/dashboard.mjs?v=executive-3', portalRoot))
