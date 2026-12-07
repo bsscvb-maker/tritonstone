@@ -90,3 +90,17 @@
 .inv-proof-action{font-weight:650}
 @media(max-width:670px){.inv-case-grid{grid-template-columns:1fr}}
 @media print{.inv-case,.inv-proof{break-inside:avoid}.inv-case-action{display:none}}
+.inv-flow .inv-hero h1{max-width:none;margin:.35em 0 .2em}
+.inv-flow-nav{display:flex;flex-wrap:wrap;gap:6px;padding:7px;background:#232830;border-radius:10px}
+.inv-flow-nav button{background:transparent;color:#f5f6f8}
+.inv-flow-nav button[aria-current=page]{background:#ffab75;color:#231b16}
+.inv-flow-body{display:grid;gap:14px;min-width:0}
+.inv-flow-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
+.inv-flow-metric{border:1px solid #dce1e8;border-top:4px solid #cb673a;border-radius:8px;padding:15px;min-width:0}
+.inv-flow-metric h3{font-size:1rem;margin:0 0 10px}.inv-flow-metric p{margin:.55rem 0 0}
+.inv-flow-years{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px}
+.inv-flow-years strong,.inv-flow-years small{display:block}.inv-flow-years strong{font-size:clamp(1.05rem,2.25vw,1.7rem);letter-spacing:-.045em}
+.inv-flow .inv-insights{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:820px){.inv-flow-metrics{grid-template-columns:1fr}}
+@media(max-width:600px){.inv-flow .inv-insights{grid-template-columns:1fr}.inv-flow-nav button{flex:1 0 40%}}
+@media print{.inv-flow-nav,.inv-branch{display:none!important}.inv-flow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
