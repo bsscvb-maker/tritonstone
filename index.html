@@ -759,6 +759,7 @@ async function previewPrivateDocument(file,signal){
 }
 
 const operationModules = {
+  'Inventory': {path:'inventory/',icon:'▥'},
   'Outbound Mail': {path:'outbound-mail/',icon:'✉'},
   'Purchasing': {path:'purchasing/',icon:'▣',description:'Purchase orders, supplier follow-ups, and approvals.',fields:['PO number','Supplier','Status','Due date','Owner','Notes'],statuses:['Open','Awaiting approval','Ordered','Received','Closed']},
   'Shipment Tracker': {path:'shipments/',icon:'▱',description:'Containers, arrival dates, and shipment follow-ups.',fields:['Container','Carrier','Status','Due date','Owner','Notes'],statuses:['Booked','In transit','Arrived','Delivered']},
@@ -1029,6 +1030,12 @@ function render() {
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') renderShippingEta(view);
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
+  else if(current==='Inventory') {
+    const signal = resourceRequest.signal;
+    import(new URL('inventory/dashboard.mjs', portalRoot))
+      .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot); })
+      .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
+  }
   else if(current==='Outbound Mail') {
     const signal = resourceRequest.signal;
     import(new URL('outbound-mail/mail.js', portalRoot))
