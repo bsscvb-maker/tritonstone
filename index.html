@@ -1066,7 +1066,7 @@ function render() {
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=8', portalRoot))
+    import(new URL('knowbe4/dashboard.mjs?v=9', portalRoot))
       .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken, microsoftAccount.homeAccountId); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }

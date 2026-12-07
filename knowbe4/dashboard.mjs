@@ -218,12 +218,15 @@ const emptyCounts = {Completed: 0, 'In Progress': 0, 'Not Started': 0, total: 0}
 const saveKey = file => [file.id, file.name, file.lastModifiedDateTime, file.size].join('|');
 
 function monthOverview(output, entry) {
-  if (!entry.file) {
-    output.replaceChildren(text('h2', labelMonth(entry.key)), text('p', 'No SharePoint export for this month. Counts are shown as zero.'));
-    return;
-  }
-  const counts = entry.detail?.report.summary ?? entry.counts;
+  const counts = entry.detail?.report.summary ?? entry.counts ?? (!entry.file ? emptyCounts : null);
+  const banner = text('header', undefined, 'kb-month-banner');
   const heading = text('h2', labelMonth(entry.key) + ' overview');
+  banner.append(heading);
+  if (entry.detail) {
+    const locations = entry.detail.report.locations.filter(location => location.winner).length;
+    const rate = counts.total ? Math.round(counts.Completed * 100 / counts.total) : 0;
+    banner.append(text('p', rate + '% complete · ' + locations + (locations === 1 ? ' location at 100%' : ' locations at 100%')));
+  }
   const stats = text('div', undefined, 'kb-metrics');
   for (const [label, field] of [['Completed', 'Completed'], ['In progress', 'In Progress'],
     ['Not started', 'Not Started'], ['Total', 'total']]) {
@@ -232,20 +235,28 @@ function monthOverview(output, entry) {
     stats.append(tile);
   }
   if (!entry.detail) {
-    output.replaceChildren(heading, stats, text('p', entry.error || 'Loading winners and roster details…'));
+    const message = !entry.file ? 'No SharePoint workbook is available for this month.' : entry.error || 'Loading winners and roster details…';
+    output.replaceChildren(banner, stats, text('p', message));
     return;
   }
   const {report, hasRoster, winner} = entry.detail;
   if (counts.Unknown) stats.append(text('p', counts.Unknown + ' with an unknown status.'));
   const spotlight = text('div', undefined, 'kb-spotlight');
-  const drawing = text('section', undefined, 'kb-card');
-  drawing.append(text('h3', 'Individual winner'));
-  drawing.append(winner ? text('strong', winner) : text('p', 'No individual winner entered in the workbook.'));
-  const pizza = text('section', undefined, 'kb-card');
-  pizza.append(text('h3', 'Location winners'));
+  const drawing = text('section', undefined, 'kb-card kb-award kb-award-individual');
+  drawing.append(text('h3', 'Individual'));
+  drawing.append(winner ? text('strong', winner, 'kb-winner-name') : text('p', 'No individual winner entered in the workbook.'));
+  const pizza = text('section', undefined, 'kb-card kb-award kb-award-location');
+  pizza.append(text('h3', 'Location'));
   const winners = report.locations.filter(location => location.winner);
-  if (winners.length) pizza.append(renderTable(['Organization', 'Completed'], winners.map(row => [row.location, row.Completed + ' / ' + row.total])));
-  else pizza.append(text('p', 'No organizations with a recorded 100% completion rate.'));
+  if (winners.length) {
+    const list = text('ul', undefined, 'kb-location-winners');
+    for (const location of winners) {
+      const item = text('li');
+      item.append(text('strong', location.location), text('span', location.Completed + ' / ' + location.total));
+      list.append(item);
+    }
+    pizza.append(list);
+  } else pizza.append(text('p', 'No locations reached 100% completion.'));
   spotlight.append(drawing, pizza);
   const deltas = text('section', undefined, 'kb-card');
   deltas.append(text('h3', 'Roster deltas'));
@@ -262,7 +273,9 @@ function monthOverview(output, entry) {
   const print = text('button', 'Print overview');
   print.onclick = () => window.print();
   controls.append(print);
-  output.replaceChildren(heading, stats, spotlight, deltas, controls);
+  const awards = text('section', undefined, 'kb-awards');
+  awards.append(text('h2', 'Campaign winners'), spotlight);
+  output.replaceChildren(banner, stats, awards, deltas, controls);
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
@@ -280,9 +293,20 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   status.setAttribute('role', 'status');
   const table = text('div', undefined, 'kb-table-scroll');
   const output = text('div', undefined, 'kb-output');
+  const period = text('div', undefined, 'kb-period kb-no-print');
+  const monthSelect = text('select');
+  const yearSelect = text('select');
+  for (const [label, select] of [['Month', monthSelect], ['Year', yearSelect]]) {
+    const field = text('label');
+    select.setAttribute('aria-label', label);
+    select.disabled = true;
+    select.append(new Option('Loading…', ''));
+    field.append(text('span', label), select);
+    period.append(field);
+  }
   card.setAttribute('aria-label', 'Monthly history');
   card.append(controls, status, table);
-  panel.append(output, card);
+  panel.append(period, output, card);
   const archive = sharePointArchive(signal, cacheScope);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
   function cacheFromSession() {
@@ -294,8 +318,41 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   let selected, token, library, timeline = [];
   const detailKey = file => cacheScope + '|' + saveKey(file);
 
+  function syncPeriod() {
+    if (!selected) return;
+    const year = selected.slice(0, 4);
+    const yearOptions = [...new Set(timeline.map(entry => entry.key.slice(0, 4)))];
+    const optionValues = select => [...select.options].map(option => option.value).join(',');
+    if (optionValues(yearSelect) !== yearOptions.join(',')) {
+      yearSelect.replaceChildren(...yearOptions.map(value => new Option(value, value)));
+    }
+    yearSelect.value = year;
+    const months = timeline.filter(entry => entry.key.startsWith(year + '-'));
+    if (optionValues(monthSelect) !== months.map(entry => entry.key.slice(5)).join(',')) {
+      monthSelect.replaceChildren(...months.map(entry => new Option(labelMonth(entry.key).split(' ')[0], entry.key.slice(5))));
+    }
+    monthSelect.value = selected.slice(5);
+    monthSelect.disabled = yearSelect.disabled = false;
+  }
+
+  function choose(entry, scroll = false) {
+    if (!entry) return;
+    if (entry.file) entry.detail ??= overviewCache.get(detailKey(entry.file));
+    show(entry);
+    if (scroll) period.scrollIntoView({block: 'start'});
+    void fetchEntry(entry, true);
+  }
+
+  monthSelect.onchange = () => choose(timeline.find(entry => entry.key === yearSelect.value + '-' + monthSelect.value));
+  yearSelect.onchange = () => {
+    const months = timeline.filter(entry => entry.key.startsWith(yearSelect.value + '-'));
+    choose(months.find(entry => entry.key.slice(5) === monthSelect.value) ||
+      months.find(entry => entry.file) || months[0]);
+  };
+
   function show(entry) {
     selected = entry.key;
+    syncPeriod();
     monthOverview(output, entry);
     for (const control of table.querySelectorAll('button[data-month]')) {
       control.setAttribute('aria-pressed', String(control.dataset.month === selected));
@@ -346,12 +403,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const open = text('button', label);
       open.dataset.month = entry.key;
       open.setAttribute('aria-pressed', String(entry.key === selected));
-      open.onclick = () => {
-        if (entry.file) entry.detail ??= overviewCache.get(detailKey(entry.file));
-        show(entry);
-        output.scrollIntoView({block: 'start'});
-        void fetchEntry(entry, true);
-      };
+      open.onclick = () => choose(entry, true);
       month.append(open);
       row.append(month);
       const totals = entry.counts ?? (!entry.file ? emptyCounts : null);
@@ -431,7 +483,11 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
       for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
       for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
-      const initial = timeline.find(entry => entry.key === selected) || exports[0];
+      const dateParts = new Intl.DateTimeFormat('en-US', {
+        year: 'numeric', month: '2-digit', timeZone: 'America/New_York'
+      }).formatToParts(new Date());
+      const current = ['year', 'month'].map(type => dateParts.find(part => part.type === type).value).join('-');
+      const initial = timeline.find(entry => entry.key === selected) || exports.find(entry => entry.key <= current) || exports[0];
       if (initial.file) initial.detail = overviewCache.get(detailKey(initial.file));
       selected = initial.key;
       draw();
@@ -466,7 +522,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=6', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=7', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
@@ -519,11 +575,15 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
     const logo = text('img', undefined, 'kb-toolbar-logo');
     logo.src = new URL('./knowbe4-logo.webp', import.meta.url).href;
     logo.alt = 'KnowBe4';
-    logo.width = 107;
-    logo.height = 35;
-    switcher.append(logo, historyButton, manualButton);
+    logo.width = 210;
+    logo.height = 68;
+    const hero = text('header', undefined, 'kb-brand-header kb-no-print');
+    const brand = text('div', undefined, 'kb-brand-heading');
+    brand.append(logo, text('p', 'Security training results'));
+    switcher.append(historyButton, manualButton);
+    hero.append(brand, switcher);
     manualPanel.append(form, output);
-    root.append(switcher, historyPanel, manualPanel);
+    root.append(hero, historyPanel, manualPanel);
     view.append(root);
     select(true);
   } else {

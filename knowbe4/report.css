@@ -70,3 +70,27 @@
 .kb-history-table .kb-excel-missing:hover{outline:none}
 .kb-excel-prohibited{position:absolute;inset:0 1px 0 2px;box-sizing:border-box;border:2px solid #ff474e;border-radius:50%;filter:drop-shadow(0 0 1px #300);pointer-events:none}
 .kb-excel-prohibited::after{content:'';position:absolute;left:0;right:0;top:50%;height:2px;border-radius:2px;background:#ff474e;transform:translateY(-50%) rotate(-45deg)}
+
+.kb-brand-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:15px 19px;border:1px solid #64605e;border-left:4px solid #ef8f55;border-radius:12px;background:linear-gradient(115deg,#272d33 10%,#322c2b 72%,#493329)}
+.kb-brand-heading{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.kb-brand-heading .kb-toolbar-logo{width:clamp(155px,23vw,210px)}
+.kb-brand-heading p{color:#f5e8df;font-size:.94rem;font-weight:600;margin:0}
+.kb-brand-header .kb-controls{margin:0}
+.kb-period{display:flex;align-items:end;gap:9px;padding:2px 0;scroll-margin-top:78px}
+.kb-period label{display:grid;gap:3px;min-width:0;color:#e6e9ed;font-size:.78rem;font-weight:600}
+.kb-period select{min-height:36px;padding:5px 26px 5px 10px;color:#fff;background:#22272c;border:1px solid #676b70;border-radius:7px;font:inherit;font-size:.92rem}
+.kb-period select:focus-visible{outline:2px solid #f4aa77;outline-offset:2px}
+.kb-month-banner{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;background:#3b2c26;border:1px solid #695041;border-left:4px solid #ef8f55;border-radius:8px;padding:9px 13px;color:#fff}
+.kb-month-banner h2,.kb-month-banner p{margin:0}
+.kb-month-banner p{font-size:.87rem;color:#ffddc7}
+.kb-awards>h2{font-size:1.05rem;margin:4px 0 7px}
+.kb-spotlight{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kb-award{display:flex;flex-direction:column;align-items:center;text-align:center;padding:13px 12px;background:linear-gradient(145deg,#302d2b,#292e34);border-color:#68554b}
+.kb-award h3{font-size:.88rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffc8a8;margin:0 0 8px}
+.kb-award-individual .kb-winner-name{margin:auto 0;color:#fff7ee;font-size:clamp(1.55rem,4vw,2.45rem);line-height:1.11;overflow-wrap:anywhere}
+.kb-location-winners{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 9px;width:100%;margin:0;padding:0;list-style:none}
+.kb-location-winners li{display:grid;gap:2px;align-content:center;padding:4px 5px;background:#24282c;border-radius:5px}
+.kb-location-winners strong{font-size:.9rem;color:#fff}
+.kb-location-winners span{font-size:.74rem;color:#d8dee5;font-variant-numeric:tabular-nums}
+@media(max-width:650px){.kb-brand-header{padding:11px 12px}.kb-brand-heading{gap:8px}.kb-spotlight{grid-template-columns:minmax(0,1fr)}.kb-award-individual{min-height:92px}}
+@media print{.kb-award,.kb-month-banner,.kb-location-winners li{background:#fff;border-color:#bbb;color:#111}.kb-month-banner p,.kb-award h3,.kb-award-individual .kb-winner-name,.kb-location-winners strong,.kb-location-winners span{color:#111}}
