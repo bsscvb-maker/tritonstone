@@ -41,12 +41,17 @@ const duration = value => {
   return minutes + 'm ' + String(value.seconds % 60).padStart(2, '0') + 's';
 };
 
-async function readUpload(file, type, library) {
+async function readWorkbook(file, library, bookFiles = false) {
   if (!/\.(xlsx|csv)$/i.test(file.name)) throw Error('Choose an .xlsx or .csv export.');
   if (file.size > 25 * 1024 * 1024) throw Error('Choose a file no larger than 25 MB.');
   const csv = /\.csv$/i.test(file.name);
-  const workbook = library.read(csv ? await file.text() : await file.arrayBuffer(), {type: csv ? 'string' : 'array', raw: true});
+  const workbook = library.read(csv ? await file.text() : await file.arrayBuffer(), {type: csv ? 'string' : 'array', raw: true, bookFiles});
   const sheets = workbook.SheetNames.map(name => [name, library.utils.sheet_to_json(workbook.Sheets[name], {header: 1, raw: true, blankrows: true})]);
+  return {sheets, workbook};
+}
+
+async function readUpload(file, type, library) {
+  const {sheets} = await readWorkbook(file, library);
   return extractRows(sheets, type);
 }
 
@@ -182,7 +187,125 @@ function renderReport(output, report, files, label, historical = false) {
 const monthLabel = new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'long', timeZone: 'UTC'});
 const labelMonth = key => monthLabel.format(new Date(key + '-01T00:00:00Z'));
 
-function mountHistory(panel, signal, getToken) {
+function workbookWinner(sheets, workbook) {
+  const sheet = sheets.find(([name]) => /^winners?$/i.test(name.trim()));
+  if (!sheet) return {};
+  const [, rows] = sheet;
+  for (const row of rows) {
+    for (const [column, value] of row.entries()) {
+      const inline = /^(?:individual |drawing )?winner[:\s]+(.+)$/i.exec(String(value ?? '').trim());
+      const next = /^winner$/i.test(String(value ?? '').trim()) ? row[column + 1] : '';
+      const name = String(inline?.[1] ?? next ?? '').trim();
+      if (/^[\p{L}][\p{L} .,'’\-]+$/u.test(name) && name.length < 100) return {name};
+    }
+  }
+  const image = findWinnerImage(sheet[0], workbook.files);
+  return image ? {image} : {};
+}
+
+function findWinnerImage(sheetName, files) {
+  if (!files) return;
+  const xml = (path) => {
+    const bytes = files[path]?.content;
+    return bytes && new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'application/xml');
+  };
+  const refs = (path, type, id) => {
+    const slash = path.lastIndexOf('/');
+    const rels = xml(path.slice(0, slash + 1) + '_rels/' + path.slice(slash + 1) + '.rels');
+    return [...(rels?.getElementsByTagNameNS('*', 'Relationship') ?? [])].filter(rel =>
+      rel.getAttribute('Type')?.endsWith('/' + type) && (!id || rel.getAttribute('Id') === id) &&
+      rel.getAttribute('TargetMode') !== 'External').map(rel =>
+      new URL(rel.getAttribute('Target'), 'https://workbook.invalid/' + path).pathname.slice(1));
+  };
+  const bookPath = 'xl/workbook.xml';
+  const sheet = [...(xml(bookPath)?.getElementsByTagNameNS('*', 'sheet') ?? [])]
+    .find(item => item.getAttribute('name') === sheetName);
+  const id = [...(sheet?.attributes ?? [])].find(attr => attr.localName === 'id')?.value;
+  if (!id) return;
+  const sheetPath = refs(bookPath, 'worksheet', id)[0];
+  if (!sheetPath) return;
+  for (const drawing of refs(sheetPath, 'drawing')) {
+    for (const path of refs(drawing, 'image')) {
+      const format = /\.(png|jpe?g)$/i.exec(path)?.[1].toLowerCase();
+      const bytes = files[path]?.content;
+      if (format && bytes) return new Blob([bytes], {type: format === 'png' ? 'image/png' : 'image/jpeg'});
+    }
+  }
+}
+
+function monthlyReport(sheets, workbook) {
+  const campaign = extractRows(sheets, 'campaign');
+  let roster = null;
+  const embedded = sheets.filter(([name]) => /^active[ _-]+list/i.test(name));
+  if (embedded.length) roster = extractRows(embedded, 'active');
+  return {report: compare(roster, campaign), hasRoster: Boolean(roster), winner: workbookWinner(sheets, workbook)};
+}
+
+const summaryCache = new Map();
+const emptyCounts = {Completed: 0, 'In Progress': 0, 'Not Started': 0, total: 0};
+const saveKey = file => [file.id, file.name, file.lastModifiedDateTime, file.size].join('|');
+
+function monthOverview(output, entry, previousImage) {
+  if (!entry.file) {
+    output.replaceChildren(text('h2', labelMonth(entry.key)), text('p', 'No SharePoint export for this month. Counts are shown as zero.'));
+    return;
+  }
+  if (!entry.detail) {
+    output.replaceChildren(text('h2', labelMonth(entry.key)), text('p', entry.error || 'Loading the month overview…'));
+    return;
+  }
+  const {report, hasRoster, winner} = entry.detail;
+  const stats = text('div', undefined, 'kb-metrics');
+  for (const [label, value] of [
+    ['Completed', report.summary.Completed], ['In progress', report.summary['In Progress']],
+    ['Not started', report.summary['Not Started']], ['Total', report.summary.total]
+  ]) {
+    const tile = text('div');
+    tile.append(text('span', label), text('strong', number.format(value)));
+    stats.append(tile);
+  }
+  if (report.summary.Unknown) stats.append(text('p', report.summary.Unknown + ' with an unknown status.'));
+  const spotlight = text('div', undefined, 'kb-spotlight');
+  const drawing = text('section', undefined, 'kb-card');
+  drawing.append(text('h3', 'Individual winner'));
+  if (winner.name) drawing.append(text('strong', winner.name));
+  else if (winner.image) {
+    const details = text('details');
+    details.open = true;
+    details.append(text('summary', 'Recorded drawing'));
+    const href = URL.createObjectURL(winner.image);
+    previousImage(href);
+    const screenshot = text('img', undefined, 'kb-drawing-image');
+    screenshot.src = href;
+    screenshot.alt = 'Recorded drawing result from the workbook’s Winners worksheet';
+    details.append(screenshot);
+    drawing.append(details);
+  } else drawing.append(text('p', 'No winner recorded in this export.'));
+  const pizza = text('section', undefined, 'kb-card');
+  pizza.append(text('h3', 'Pizza-party entries'));
+  const winners = report.locations.filter(location => location.winner);
+  if (winners.length) pizza.append(renderTable(['Organization', 'Completed'], winners.map(row => [row.location, row.Completed + ' / ' + row.total])));
+  else pizza.append(text('p', 'No organizations with a recorded 100% completion rate.'));
+  spotlight.append(drawing, pizza);
+  const deltas = text('section', undefined, 'kb-card');
+  deltas.append(text('h3', 'Roster deltas'));
+  if (hasRoster) {
+    const focus = report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
+      .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
+    deltas.append(text('p', report.matched + ' on both lists · ' + report.campaignOnly +
+      ' campaign only · ' + report.activeOnly + ' Active List only'));
+    if (focus.length) deltas.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
+      focus.map(row => [row.name, row.activeName, row.status, row.campaignEmail, row.activeEmail,
+        row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review])));
+  } else deltas.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
+  const controls = text('div', undefined, 'kb-controls kb-no-print');
+  const print = text('button', 'Print overview');
+  print.onclick = () => window.print();
+  controls.append(print);
+  output.replaceChildren(text('h2', labelMonth(entry.key) + ' overview'), stats, spotlight, deltas, controls);
+}
+
+function mountHistory(panel, signal, getToken, cacheScope) {
   const card = text('section', undefined, 'kb-card kb-no-print');
   const controls = text('div', undefined, 'kb-controls');
   const refresh = text('button', 'Refresh history');
@@ -200,77 +323,118 @@ function mountHistory(panel, signal, getToken) {
   card.append(text('h2', 'Monthly history'), controls, status, table);
   panel.append(card, output);
   const archive = sharePointArchive(signal);
-  let selected;
+  const key = 'triton.knowbe4.counts.v1.' + cacheScope;
+  function cacheFromSession() {
+    try { return new Map(JSON.parse(sessionStorage.getItem(key) || '[]')); }
+    catch { return new Map(); }
+  }
+  if (!summaryCache.has(key)) summaryCache.set(key, cacheFromSession());
+  const cache = summaryCache.get(key);
+  let selected, imageUrl, token, library, timeline = [];
+  signal.addEventListener('abort', () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, {once:true});
 
   function show(entry) {
     selected = entry.key;
-    renderReport(output, entry.report, {campaign: entry.file}, labelMonth(entry.key) + ' Training Report', true);
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    monthOverview(output, entry, url => {imageUrl = url;});
     for (const control of table.querySelectorAll('button[data-month]')) {
       control.setAttribute('aria-pressed', String(control.dataset.month === selected));
     }
   }
 
-  function draw(entries) {
+  function draw() {
     const history = text('table', undefined, 'kb-history-table');
     const header = history.createTHead().insertRow();
-    for (const label of ['Month', 'Completed', 'In Progress', 'Not Started', 'Total', 'Completion rate', 'Original workbook']) {
+    for (const label of ['Excel', 'Month', 'Completed', 'In Progress', 'Not Started', 'Total', 'Completion rate']) {
       const cell = text('th', label);
       cell.scope = 'col';
       header.append(cell);
     }
     const body = history.createTBody();
-    for (const entry of entries) {
+    for (const entry of timeline) {
       const row = body.insertRow();
       const label = labelMonth(entry.key);
+      const original = text('td');
+      const href = entry.file?.webUrl;
+      if (href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href)) {
+        const link = text('a', 'X', 'kb-excel-icon');
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Open ' + label + ' workbook in Excel';
+        link.setAttribute('aria-label', link.title);
+        original.append(link);
+      }
+      row.append(original);
       const month = text('th');
       month.scope = 'row';
+      const open = text('button', label);
+      open.dataset.month = entry.key;
+      open.setAttribute('aria-pressed', String(entry.key === selected));
+      open.onclick = () => {
+        show(entry);
+        output.scrollIntoView({block: 'start'});
+        void fetchEntry(entry, true);
+      };
+      month.append(open);
+      if (!entry.file) month.append(text('small', 'No export'));
       row.append(month);
-      if (entry.report) {
-        const open = text('button', label);
-        open.dataset.month = entry.key;
-        open.onclick = () => show(entry);
-        month.append(open);
-        const totals = entry.report.summary;
-        for (const count of [totals.Completed, totals['In Progress'], totals['Not Started'], totals.total]) {
-          row.append(text('td', number.format(count)));
-        }
-        const rate = Math.round(totals.Completed * 100 / totals.total);
-        const cell = text('td');
+      const totals = entry.counts ?? (!entry.file ? emptyCounts : null);
+      if (!totals) {
+        const detail = text('td', entry.error || 'Pending');
+        detail.colSpan = 5;
+        row.append(detail);
+        continue;
+      }
+      for (const val of [totals.Completed, totals['In Progress'], totals['Not Started'], totals.total]) {
+        row.append(text('td', number.format(val)));
+      }
+      const rate = totals.total ? Math.round(totals.Completed * 100 / totals.total) : 0;
+      const cell = text('td');
+      if (totals.total) {
         const progress = text('progress');
         progress.max = totals.total;
         progress.value = totals.Completed;
         progress.setAttribute('aria-label', label + ' completion');
-        cell.append(progress, text('span', rate + '%'));
-        row.append(cell);
-      } else {
-        month.textContent = label;
-        const detail = text('td', entry.error || 'No export in the folder');
-        detail.colSpan = 5;
-        row.append(detail);
+        cell.append(progress);
       }
-      const original = text('td');
-      const href = entry.file?.webUrl;
-      if (href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href)) {
-        const link = text('a', 'Open workbook');
-        link.href = href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        original.append(link);
-      }
-      row.append(original);
+      cell.append(text('span', rate + '%'));
+      row.append(cell);
     }
     table.replaceChildren(history);
-    const choice = entries.find(entry => entry.key === selected && entry.report) || entries.find(entry => entry.report);
-    if (choice) show(choice);
-    else output.replaceChildren();
+  }
+
+  async function fetchEntry(entry, detail = false) {
+    if (!entry.file || entry.detail || (entry.counts && !detail)) return;
+    if (!entry.pending) {
+      entry.pending = (async () => {
+        try {
+          if (entry.file.size > 25 * 1024 * 1024) throw Error('Workbook exceeds 25 MB.');
+          const blob = await archive.download(entry.file, token);
+          const file = new File([blob], entry.file.name);
+          const {sheets, workbook} = await readWorkbook(file, await library, true);
+          entry.detail = monthlyReport(sheets, workbook);
+          entry.counts = entry.detail.report.summary;
+          cache.set(saveKey(entry.file), entry.counts);
+          entry.error = '';
+        } catch (error) {
+          entry.error = 'Could not read export. ' + error.message;
+        }
+      })();
+    }
+    await entry.pending;
+    entry.pending = null;
+    if (signal.aborted) return;
+    draw();
+    if (selected === entry.key) show(entry);
   }
 
   async function load(interactive = false) {
     refresh.disabled = connect.disabled = true;
     connect.hidden = true;
-    status.textContent = 'Loading monthly exports from IT SharePoint…';
+    status.textContent = 'Checking SharePoint for monthly exports…';
     try {
-      const token = await getToken(interactive);
+      token = await getToken(interactive);
       const files = await archive.list(token);
       const exports = monthlyExports(files);
       if (!exports.length) {
@@ -279,29 +443,27 @@ function mountHistory(panel, signal, getToken) {
         status.textContent = 'No dated KnowBe4 campaign exports were found.';
         return;
       }
-      const library = await import(parserUrl);
-      for (let i = 0; i < exports.length; i += 4) {
-        await Promise.all(exports.slice(i, i + 4).map(async entry => {
-          try {
-            if (entry.file.size > 25 * 1024 * 1024) throw Error('Workbook exceeds 25 MB.');
-            const blob = await archive.download(entry.file, token);
-            const file = new File([blob], entry.file.name);
-            const rows = await readUpload(file, 'campaign', library);
-            entry.report = compare(null, rows);
-          } catch (error) {
-            entry.error = 'Could not read export. ' + error.message;
-          }
-        }));
+      timeline = monthTimeline(exports);
+      const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
+      for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
+      for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
+      library = import(parserUrl);
+      const initial = timeline.find(entry => entry.key === selected) || exports[0];
+      selected = initial.key;
+      draw();
+      show(initial);
+      status.textContent = 'Loading the selected month. Older totals will fill in as they’re checked.';
+      await fetchEntry(initial, true);
+      for (let i = 0; i < exports.length; i += 3) {
+        await Promise.all(exports.slice(i, i + 3).map(entry => fetchEntry(entry)));
         signal.throwIfAborted();
-        status.textContent = 'Loading monthly exports… ' + Math.min(i + 4, exports.length) + ' of ' + exports.length;
       }
-      const timeline = monthTimeline(exports);
-      const loaded = exports.filter(entry => entry.report).length;
+      try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
+      const loaded = exports.filter(entry => entry.counts).length;
       const missing = timeline.length - exports.length;
       status.textContent = loaded + ' monthly reports loaded' +
         (missing ? ' · ' + missing + ' months without an export' : '') +
         (loaded < exports.length ? ' · ' + (exports.length - loaded) + ' exports could not be read' : '') + '.';
-      draw(timeline);
     } catch (error) {
       if (signal.aborted) return;
       const needsAccess = error.name === 'InteractionRequiredAuthError' ||
@@ -317,10 +479,10 @@ function mountHistory(panel, signal, getToken) {
   void load();
 }
 
-export function mountKnowBe4(view, signal, getToken) {
+export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=2', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=3', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
@@ -367,7 +529,7 @@ export function mountKnowBe4(view, signal, getToken) {
       manualButton.setAttribute('aria-pressed', String(!history));
       if (history && !started) {
         started = true;
-        mountHistory(historyPanel, signal, getToken);
+        mountHistory(historyPanel, signal, getToken, cacheScope);
       }
     };
     historyButton.onclick = () => select(true);
