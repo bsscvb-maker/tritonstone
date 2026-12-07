@@ -254,23 +254,28 @@ function monthOverview(output, entry) {
     pizza.append(list);
   } else pizza.append(text('p', 'No locations reached 100% completion.'));
   spotlight.append(drawing, pizza);
-  const deltas = text('section', undefined, 'kb-card');
-  deltas.append(text('h3', 'Roster deltas'));
+  const deltas = text('section', undefined, 'kb-deltas');
+  const deltasHeading = text('h2', undefined, 'kb-section-banner kb-deltas-heading');
+  const delta = text('span', 'Δ', 'kb-delta-mark');
+  delta.setAttribute('aria-hidden', 'true');
+  deltasHeading.append(delta, text('span', 'Roster deltas'));
+  deltas.append(deltasHeading);
+  const deltasBody = text('div', undefined, 'kb-card kb-deltas-body');
+  deltas.append(deltasBody);
   if (hasRoster) {
     const focus = report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
       .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
-    deltas.append(text('p', report.matched + ' on both lists · ' + report.campaignOnly +
-      ' campaign only · ' + report.activeOnly + ' Active List only'));
-    if (focus.length) deltas.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
+    if (focus.length) deltasBody.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
       focus.map(row => [row.name, row.activeName, row.status, row.campaignEmail, row.activeEmail,
         row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review])));
-  } else deltas.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
+    else deltasBody.append(text('p', 'No roster differences requiring review.'));
+  } else deltasBody.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
   const controls = text('div', undefined, 'kb-controls kb-no-print');
   const print = text('button', 'Print overview');
   print.onclick = () => window.print();
   controls.append(print);
   const awards = text('section', undefined, 'kb-awards');
-  awards.append(text('h2', 'Campaign winners', 'kb-awards-heading'), spotlight);
+  awards.append(text('h2', 'Campaign winners', 'kb-section-banner kb-awards-heading'), spotlight);
   output.replaceChildren(banner, stats, awards, deltas, controls);
 }
 
@@ -532,7 +537,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=8', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=9', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
@@ -585,8 +590,8 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
     const logo = text('img', undefined, 'kb-toolbar-logo');
     logo.src = new URL('./knowbe4-logo.webp', import.meta.url).href;
     logo.alt = 'KnowBe4';
-    logo.width = 210;
-    logo.height = 68;
+    logo.width = 248;
+    logo.height = 80;
     const hero = text('header', undefined, 'kb-brand-header kb-no-print');
     const brand = text('div', undefined, 'kb-brand-heading');
     brand.append(logo, text('p', 'Security training results'));
