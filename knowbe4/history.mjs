@@ -42,7 +42,7 @@ export function monthTimeline(exports, through = new Date()) {
   return timeline;
 }
 
-export function sharePointArchive(signal) {
+export function sharePointArchive(signal, cacheScope) {
   async function graph(url, token) {
     if (new URL(url).origin !== graphRoot.replace('/v1.0', '')) throw Error('Unexpected Microsoft Graph address.');
     const response = await fetch(url, {signal, cache: 'no-store', headers: {Authorization: 'Bearer ' + token}});
@@ -58,26 +58,46 @@ export function sharePointArchive(signal) {
     }
     return items;
   }
-  let drive;
+  const key = 'triton.knowbe4.drive.' + cacheScope;
+  let driveId;
+  try { driveId = sessionStorage.getItem(key); } catch {}
+  const children = token => list(graphRoot + '/drives/' + encodeURIComponent(driveId) + '/root:/' +
+    folderPath.map(encodeURIComponent).join('/') +
+    ':/children?$select=id,name,file,size,webUrl,lastModifiedDateTime,@microsoft.graph.downloadUrl', token);
+  function download(address, signal) {
+    if (!address || new URL(address).protocol !== 'https:') throw Error('SharePoint did not provide a secure workbook download.');
+    return fetch(address, {signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'});
+  }
+  const downloadField = '@microsoft.graph.downloadUrl';
   return {
     async list(token) {
+      if (driveId) {
+        try { return await children(token); }
+        catch { signal.throwIfAborted(); }
+      }
       const site = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
       const drives = await list(graphRoot + '/sites/' + encodeURIComponent(site.id) + '/drives?$select=id,webUrl', token);
-      drive = drives.find(item => {
+      const drive = drives.find(item => {
         if (!item.webUrl) return false;
         const url = new URL(item.webUrl);
         return url.hostname === siteHost &&
           decodeURIComponent(url.pathname).replace(/\/$/, '').toLowerCase() === libraryPath.toLowerCase();
       });
       if (!drive) throw Error('The IT Shared Documents library is unavailable to this Microsoft account.');
-      return list(graphRoot + '/drives/' + encodeURIComponent(drive.id) + '/root:/' +
-        folderPath.map(encodeURIComponent).join('/') + ':/children?$select=id,name,file,size,webUrl,lastModifiedDateTime', token);
+      driveId = drive.id;
+      const files = await children(token);
+      try { sessionStorage.setItem(key, driveId); } catch {}
+      return files;
     },
     async download(file, token) {
-      const metadata = await graph(graphRoot + '/drives/' + encodeURIComponent(drive.id) + '/items/' + encodeURIComponent(file.id), token);
-      const address = metadata['@microsoft.graph.downloadUrl'];
-      if (!address || new URL(address).protocol !== 'https:') throw Error('SharePoint did not provide a secure workbook download.');
-      const response = await fetch(address, {signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'});
+      if (file[downloadField]) {
+        try {
+          const direct = await download(file[downloadField], signal);
+          if (direct.ok) return direct.blob();
+        } catch { signal.throwIfAborted(); }
+      }
+      const metadata = await graph(graphRoot + '/drives/' + encodeURIComponent(driveId) + '/items/' + encodeURIComponent(file.id), token);
+      const response = await download(metadata[downloadField], signal);
       if (!response.ok) throw Error('Workbook download failed (' + response.status + ').');
       return response.blob();
     }

@@ -1,5 +1,5 @@
 import {compare, extractRows, matchLabels, statuses} from './report.mjs?v=3';
-import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs';
+import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs?v=2';
 
 const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 const number = new Intl.NumberFormat('en-US');
@@ -41,17 +41,17 @@ const duration = value => {
   return minutes + 'm ' + String(value.seconds % 60).padStart(2, '0') + 's';
 };
 
-async function readWorkbook(file, library, bookFiles = false) {
+async function readWorkbook(file, library) {
   if (!/\.(xlsx|csv)$/i.test(file.name)) throw Error('Choose an .xlsx or .csv export.');
   if (file.size > 25 * 1024 * 1024) throw Error('Choose a file no larger than 25 MB.');
   const csv = /\.csv$/i.test(file.name);
-  const workbook = library.read(csv ? await file.text() : await file.arrayBuffer(), {type: csv ? 'string' : 'array', raw: true, bookFiles});
+  const workbook = library.read(csv ? await file.text() : await file.arrayBuffer(), {type: csv ? 'string' : 'array', raw: true});
   const sheets = workbook.SheetNames.map(name => [name, library.utils.sheet_to_json(workbook.Sheets[name], {header: 1, raw: true, blankrows: true})]);
-  return {sheets, workbook};
+  return sheets;
 }
 
 async function readUpload(file, type, library) {
-  const {sheets} = await readWorkbook(file, library);
+  const sheets = await readWorkbook(file, library);
   return extractRows(sheets, type);
 }
 
@@ -187,108 +187,62 @@ function renderReport(output, report, files, label, historical = false) {
 const monthLabel = new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'long', timeZone: 'UTC'});
 const labelMonth = key => monthLabel.format(new Date(key + '-01T00:00:00Z'));
 
-function workbookWinner(sheets, workbook) {
+function workbookWinner(sheets) {
   const sheet = sheets.find(([name]) => /^winners?$/i.test(name.trim()));
-  if (!sheet) return {};
+  if (!sheet) return '';
   const [, rows] = sheet;
   for (const row of rows) {
     for (const [column, value] of row.entries()) {
-      const inline = /^(?:individual |drawing )?winner[:\s]+(.+)$/i.exec(String(value ?? '').trim());
-      const next = /^winner$/i.test(String(value ?? '').trim()) ? row[column + 1] : '';
+      const label = String(value ?? '').trim();
+      const inline = /^(?:(?:individual|drawing) )?winner\s*:\s*(.+)$/i.exec(label);
+      const next = /^(?:(?:individual|drawing) )?winner\s*:?$/i.test(label) ? row[column + 1] : '';
       const name = String(inline?.[1] ?? next ?? '').trim();
-      if (/^[\p{L}][\p{L} .,'’\-]+$/u.test(name) && name.length < 100) return {name};
+      if (/^[\p{L}][\p{L} .,'’\-]+$/u.test(name) && name.length < 100) return name;
     }
   }
-  const image = findWinnerImage(sheet[0], workbook.files);
-  return image ? {image} : {};
+  return '';
 }
 
-function findWinnerImage(sheetName, files) {
-  if (!files) return;
-  const xml = (path) => {
-    const bytes = files[path]?.content;
-    return bytes && new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'application/xml');
-  };
-  const refs = (path, type, id) => {
-    const slash = path.lastIndexOf('/');
-    const rels = xml(path.slice(0, slash + 1) + '_rels/' + path.slice(slash + 1) + '.rels');
-    return [...(rels?.getElementsByTagNameNS('*', 'Relationship') ?? [])].filter(rel =>
-      rel.getAttribute('Type')?.endsWith('/' + type) && (!id || rel.getAttribute('Id') === id) &&
-      rel.getAttribute('TargetMode') !== 'External').map(rel =>
-      new URL(rel.getAttribute('Target'), 'https://workbook.invalid/' + path).pathname.slice(1));
-  };
-  const bookPath = 'xl/workbook.xml';
-  const sheet = [...(xml(bookPath)?.getElementsByTagNameNS('*', 'sheet') ?? [])]
-    .find(item => item.getAttribute('name') === sheetName);
-  const id = [...(sheet?.attributes ?? [])].find(attr => attr.localName === 'id')?.value;
-  if (!id) return;
-  const sheetPath = refs(bookPath, 'worksheet', id)[0];
-  if (!sheetPath) return;
-  for (const drawing of refs(sheetPath, 'drawing')) {
-    for (const path of refs(drawing, 'image')) {
-      const format = /\.(png|jpe?g)$/i.exec(path)?.[1].toLowerCase();
-      const bytes = files[path]?.content;
-      if (format && bytes) return new Blob([bytes], {type: format === 'png' ? 'image/png' : 'image/jpeg'});
-    }
-  }
-}
-
-function monthlyReport(sheets, workbook) {
+function monthlyReport(sheets) {
   const campaign = extractRows(sheets, 'campaign');
   let roster = null;
   const embedded = sheets.filter(([name]) => /^active[ _-]+list/i.test(name));
   if (embedded.length) roster = extractRows(embedded, 'active');
-  return {report: compare(roster, campaign), hasRoster: Boolean(roster), winner: workbookWinner(sheets, workbook)};
+  return {report: compare(roster, campaign), hasRoster: Boolean(roster), winner: workbookWinner(sheets)};
 }
 
 const summaryCache = new Map();
+const overviewCache = new Map();
+window.addEventListener('triton-session-ended', () => overviewCache.clear());
 const emptyCounts = {Completed: 0, 'In Progress': 0, 'Not Started': 0, total: 0};
 const saveKey = file => [file.id, file.name, file.lastModifiedDateTime, file.size].join('|');
 
-function monthOverview(output, entry, previousImage) {
+function monthOverview(output, entry) {
   if (!entry.file) {
     output.replaceChildren(text('h2', labelMonth(entry.key)), text('p', 'No SharePoint export for this month. Counts are shown as zero.'));
     return;
   }
+  const counts = entry.detail?.report.summary ?? entry.counts;
+  const heading = text('h2', labelMonth(entry.key) + ' overview');
+  const stats = text('div', undefined, 'kb-metrics');
+  for (const [label, field] of [['Completed', 'Completed'], ['In progress', 'In Progress'],
+    ['Not started', 'Not Started'], ['Total', 'total']]) {
+    const tile = text('div');
+    tile.append(text('span', label), text('strong', counts ? number.format(counts[field]) : '…'));
+    stats.append(tile);
+  }
   if (!entry.detail) {
-    output.replaceChildren(text('h2', labelMonth(entry.key)), text('p', entry.error || 'Loading the month overview…'));
+    output.replaceChildren(heading, stats, text('p', entry.error || 'Loading winners and roster details…'));
     return;
   }
   const {report, hasRoster, winner} = entry.detail;
-  const stats = text('div', undefined, 'kb-metrics');
-  for (const [label, value] of [
-    ['Completed', report.summary.Completed], ['In progress', report.summary['In Progress']],
-    ['Not started', report.summary['Not Started']], ['Total', report.summary.total]
-  ]) {
-    const tile = text('div');
-    tile.append(text('span', label), text('strong', number.format(value)));
-    stats.append(tile);
-  }
-  if (report.summary.Unknown) stats.append(text('p', report.summary.Unknown + ' with an unknown status.'));
+  if (counts.Unknown) stats.append(text('p', counts.Unknown + ' with an unknown status.'));
   const spotlight = text('div', undefined, 'kb-spotlight');
   const drawing = text('section', undefined, 'kb-card');
   drawing.append(text('h3', 'Individual winner'));
-  if (winner.name) drawing.append(text('strong', winner.name));
-  else if (winner.image) {
-    const details = text('details');
-    details.open = true;
-    details.append(text('summary', 'Recorded drawing'));
-    const href = URL.createObjectURL(winner.image);
-    previousImage(href);
-    const screenshot = text('img', undefined, 'kb-drawing-image');
-    screenshot.src = href;
-    screenshot.alt = 'Recorded drawing result from the workbook’s Winners worksheet';
-    const fullDrawing = text('a', undefined, 'kb-drawing-link');
-    fullDrawing.href = href;
-    fullDrawing.target = '_blank';
-    fullDrawing.rel = 'noopener noreferrer';
-    fullDrawing.setAttribute('aria-label', 'Open full-size drawing');
-    fullDrawing.append(screenshot);
-    details.append(fullDrawing);
-    drawing.append(details);
-  } else drawing.append(text('p', 'No winner recorded in this export.'));
+  drawing.append(winner ? text('strong', winner) : text('p', 'No individual winner entered in the workbook.'));
   const pizza = text('section', undefined, 'kb-card');
-  pizza.append(text('h3', 'Pizza-party entries'));
+  pizza.append(text('h3', 'Location winners'));
   const winners = report.locations.filter(location => location.winner);
   if (winners.length) pizza.append(renderTable(['Organization', 'Completed'], winners.map(row => [row.location, row.Completed + ' / ' + row.total])));
   else pizza.append(text('p', 'No organizations with a recorded 100% completion rate.'));
@@ -308,7 +262,7 @@ function monthOverview(output, entry, previousImage) {
   const print = text('button', 'Print overview');
   print.onclick = () => window.print();
   controls.append(print);
-  output.replaceChildren(text('h2', labelMonth(entry.key) + ' overview'), stats, spotlight, deltas, controls);
+  output.replaceChildren(heading, stats, spotlight, deltas, controls);
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
@@ -329,7 +283,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   card.setAttribute('aria-label', 'Monthly history');
   card.append(controls, status, table);
   panel.append(output, card);
-  const archive = sharePointArchive(signal);
+  const archive = sharePointArchive(signal, cacheScope);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
   function cacheFromSession() {
     try { return new Map(JSON.parse(sessionStorage.getItem(key) || '[]')); }
@@ -337,13 +291,12 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   }
   if (!summaryCache.has(key)) summaryCache.set(key, cacheFromSession());
   const cache = summaryCache.get(key);
-  let selected, imageUrl, token, library, timeline = [];
-  signal.addEventListener('abort', () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, {once:true});
+  let selected, token, library, timeline = [];
+  const detailKey = file => cacheScope + '|' + saveKey(file);
 
   function show(entry) {
     selected = entry.key;
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    monthOverview(output, entry, url => {imageUrl = url;});
+    monthOverview(output, entry);
     for (const control of table.querySelectorAll('button[data-month]')) {
       control.setAttribute('aria-pressed', String(control.dataset.month === selected));
     }
@@ -394,6 +347,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       open.dataset.month = entry.key;
       open.setAttribute('aria-pressed', String(entry.key === selected));
       open.onclick = () => {
+        if (entry.file) entry.detail ??= overviewCache.get(detailKey(entry.file));
         show(entry);
         output.scrollIntoView({block: 'start'});
         void fetchEntry(entry, true);
@@ -433,8 +387,9 @@ function mountHistory(panel, signal, getToken, cacheScope) {
           if (entry.file.size > 25 * 1024 * 1024) throw Error('Workbook exceeds 25 MB.');
           const blob = await archive.download(entry.file, token);
           const file = new File([blob], entry.file.name);
-          const {sheets, workbook} = await readWorkbook(file, await library, true);
-          entry.detail = monthlyReport(sheets, workbook);
+          const sheets = await readWorkbook(file, await library);
+          signal.throwIfAborted();
+          entry.detail = monthlyReport(sheets);
           entry.counts = entry.detail.report.summary;
           cache.set(saveKey(entry.file), entry.counts);
           entry.error = '';
@@ -447,7 +402,13 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     entry.pending = null;
     if (signal.aborted) return;
     draw();
-    if (selected === entry.key) show(entry);
+    if (selected === entry.key) {
+      if (entry.detail) {
+        overviewCache.set(detailKey(entry.file), entry.detail);
+        if (overviewCache.size > 6) overviewCache.delete(overviewCache.keys().next().value);
+      }
+      show(entry);
+    }
   }
 
   async function load(interactive = false) {
@@ -455,6 +416,8 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     connect.hidden = true;
     status.textContent = 'Checking SharePoint for monthly exports…';
     try {
+      library = import(parserUrl);
+      void library.catch(() => {});
       token = await getToken(interactive);
       const files = await archive.list(token);
       const exports = monthlyExports(files);
@@ -468,8 +431,8 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
       for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
       for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
-      library = import(parserUrl);
       const initial = timeline.find(entry => entry.key === selected) || exports[0];
+      if (initial.file) initial.detail = overviewCache.get(detailKey(initial.file));
       selected = initial.key;
       draw();
       show(initial);
@@ -503,7 +466,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=5', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=6', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');

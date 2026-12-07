@@ -54,7 +54,6 @@
 .kb-spotlight{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:9px}
 .kb-spotlight h3{margin-bottom:6px}
 .kb-spotlight strong{font-size:1.3rem}
-.kb-drawing-image{display:block;width:100%;max-width:320px;height:auto;margin-top:6px;border-radius:5px}
 .kb-history-table th small{display:inline-block;margin-left:8px;color:inherit;opacity:.75}
  .kb-history-table .kb-excel-icon{position:relative;display:inline-block;width:28px;height:25px;vertical-align:middle;text-decoration:none;border-radius:3px}
 .kb-excel-sheet{position:absolute;inset:1px 1px 1px 8px;border-radius:2px;background:linear-gradient(135deg,#43ce88,#137b47);box-shadow:0 1px 2px #111b;overflow:hidden}
@@ -65,7 +64,6 @@
 .kb-report p{margin:.25rem 0 .55rem}
 .kb-history-table button{padding:3px 6px}
 .kb-history-table td:first-child,.kb-history-table th:first-child{width:34px}
-.kb-drawing-link{display:inline-block}
 @media(max-width:650px){.kb-spotlight{grid-template-columns:minmax(0,1fr)}.kb-history-table th small{display:block;margin-left:0}}
 @media print{.kb-spotlight{display:block}.kb-spotlight>*{margin-bottom:10px}}
 
