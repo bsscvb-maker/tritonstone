@@ -985,6 +985,16 @@ window.addEventListener('popstate',() => {
   render();
 });
 
+async function getSharePointToken(interactive) {
+          const request = {scopes: ['Sites.Read.All'], account: microsoftAccount};
+          const result = interactive ? await microsoft.acquireTokenPopup(request) :
+            await microsoft.acquireTokenSilent(request);
+          if (result.account?.homeAccountId !== microsoftAccount?.homeAccountId) {
+            throw Error('Choose the same Triton Microsoft account you used to sign in to the portal.');
+          }
+          return result.accessToken;
+        }
+
 function render() {
   resourceRequest?.abort();
   const nav = el('nav');
@@ -1042,8 +1052,8 @@ function render() {
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=1', portalRoot))
-      .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal); })
+    import(new URL('knowbe4/dashboard.mjs?v=2', portalRoot))
+      .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }
   else if(current==='Inventory') {
@@ -1057,16 +1067,7 @@ function render() {
     import(new URL('devices/roster.mjs?v=redesign-1', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
-        const getToken = async interactive => {
-          const request = {scopes: ['Sites.Read.All'], account: microsoftAccount};
-          const result = interactive ? await microsoft.acquireTokenPopup(request) :
-            await microsoft.acquireTokenSilent(request);
-          if (result.account?.homeAccountId !== microsoftAccount?.homeAccountId) {
-            throw Error('Choose the same Triton Microsoft account you used to sign in to the portal.');
-          }
-          return result.accessToken;
-        };
-        return mountRoster(view, signal, {node, getToken});
+        return mountRoster(view, signal, {node, getToken: getSharePointToken});
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }

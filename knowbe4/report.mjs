@@ -5,7 +5,8 @@ const columns = {
   },
   campaign: {
     name: ['Name'], email: ['E-mail', 'Email'], status: ['Training Status'],
-    time: ['Time Spent'], assigned: ['Total Assigned'], completed: ['Total Completed']
+    time: ['Time Spent'], assigned: ['Total Assigned'], completed: ['Total Completed'],
+    location: ['Location', 'Location Description'], title: ['Title', 'Job Title', 'Job Title Description']
   }
 };
 export const statuses = ['Completed', 'In Progress', 'Not Started', 'Unknown'];
@@ -38,7 +39,8 @@ export function extractRows(sheets, type) {
   const label = type === 'active' ? 'Active List' : 'training status';
   const eligible = [];
   for (const [name, sheet] of sheets) {
-    const header = sheet.slice(0, 20).findIndex(row => Object.values(headerMap(row, type)).every(index => index >= 0));
+    const header = sheet.slice(0, 20).findIndex(row => Object.entries(headerMap(row, type)).every(([key, index]) =>
+      index >= 0 || (type === 'campaign' && ['location', 'title'].includes(key))));
     if (header >= 0) eligible.push({name, sheet, header, map: headerMap(sheet[header], type)});
   }
   if (eligible.length !== 1) {
@@ -93,6 +95,8 @@ function average(rows) {
 }
 
 export function compare(activeRows, campaignRows) {
+  const historical = activeRows === null;
+  activeRows ??= [];
   const emailKeys = row => validEmail(row.email) ? [lower(row.email)] : [];
   const activeByEmail = indexRows(activeRows, emailKeys);
   const campaignByEmail = indexRows(campaignRows, emailKeys);
@@ -131,7 +135,7 @@ export function compare(activeRows, campaignRows) {
   }
 
   const campaign = campaignRows.map(row => {
-    const {employee, method = 'campaign', note = ''} = matches.get(row) ?? {};
+    const {employee, method = historical ? 'historical' : 'campaign', note = ''} = matches.get(row) ?? {};
     const status = statuses.find(value => lower(value) === lower(row.status)) ?? 'Unknown';
     const review = [
       issues.get(row) ?? note,
@@ -141,7 +145,7 @@ export function compare(activeRows, campaignRows) {
     ].filter(Boolean).join(' ');
     return {
       name: row.name, activeName: employee?.name ?? '', campaignEmail: row.email,
-      activeEmail: employee?.email ?? '', location: clean(employee?.location), title: clean(employee?.title),
+      activeEmail: employee?.email ?? '', location: clean(historical ? row.location : employee?.location), title: clean(historical ? row.title : employee?.title),
       status, method, review, seconds: seconds(row.time), assigned: count(row.assigned), completed: count(row.completed),
       campaignRow: row.row, activeRow: employee?.row
     };

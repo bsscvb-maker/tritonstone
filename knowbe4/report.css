@@ -45,3 +45,11 @@
 }
 .kb-report,.kb-output{grid-template-columns:minmax(0,1fr)}
 .kb-card,.kb-table-scroll{min-width:0}
+.kb-history{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.kb-history[hidden],.kb-report [hidden]{display:none!important}
+.kb-history-table button{padding:5px 8px;text-align:left;white-space:nowrap}
+.kb-report button[aria-pressed=true]{border-color:#e79462;background:#4c3a30;color:#fff}
+.kb-history-table td:has(progress){white-space:nowrap}
+.kb-history-table progress{width:72px;vertical-align:middle;accent-color:#e79462;margin-right:7px}
+.kb-history-table a,.kb-controls a{color:#ffd0b0;text-decoration:underline}
+@media print{.kb-history{display:block}}
