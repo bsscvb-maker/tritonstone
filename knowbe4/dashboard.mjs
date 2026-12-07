@@ -22,7 +22,9 @@ function renderTable(headers, rows, mark = () => false, footer) {
   const addRow = (section, values, winner = false) => {
     const row = section.insertRow();
     for (const [index, value] of values.entries()) {
-      const cell = text(index === 0 ? 'th' : 'td', value);
+      const cell = text(index === 0 ? 'th' : 'td');
+      if (value?.nodeType === 1) cell.append(value);
+      else cell.textContent = value ?? '';
       if (index === 0) cell.scope = 'row';
       if (winner && index === values.length - 1) cell.className = 'kb-winner';
       row.append(cell);
@@ -212,6 +214,95 @@ function currentMonth() {
 const emptyCounts = {Completed: 0, 'In Progress': 0, 'Not Started': 0, total: 0};
 const saveKey = file => [file.id, file.name, file.lastModifiedDateTime, file.size].join('|');
 
+const metricFields = [
+  ['Completed', 'Completed', 'completed'], ['In progress', 'In Progress', 'in-progress'],
+  ['Not started', 'Not Started', 'not-started'], ['Total', 'total', 'total']
+];
+
+function overviewMetrics(counts) {
+  const stats = text('div', undefined, 'kb-metrics kb-overview-metrics');
+  for (const [label, field, tone] of metricFields) {
+    const tile = text('div', undefined, 'kb-metric-' + tone);
+    tile.append(text('span', label), text('strong', counts ? number.format(counts[field]) : '…'));
+    stats.append(tile);
+  }
+  if (counts?.Unknown) stats.append(text('p', counts.Unknown + ' with an unknown status.'));
+  return stats;
+}
+
+const rateLabel = (completed, total) => total
+  ? new Intl.NumberFormat('en-US', {style: 'percent', maximumFractionDigits: 1}).format(completed / total)
+  : '—';
+
+function locationPerformance(report) {
+  const company = report.summary;
+  return report.locations.filter(location => location.total && location.location !== 'Location unavailable')
+    .map(location => ({...location, comparison: Math.sign(location.Completed * company.total - company.Completed * location.total)}))
+    .sort((a, b) => a.Completed / a.total - b.Completed / b.total || a.location.localeCompare(b.location));
+}
+
+function performanceTable(locations) {
+  return renderTable(['Location', 'Completed', 'In progress', 'Not started', 'Total', 'Completion', 'Company comparison'],
+    locations.map(location => {
+      const [symbol, label, tone] = location.comparison > 0 ? ['↑', 'Above', 'above']
+        : location.comparison < 0 ? ['↓', 'Below', 'below'] : ['→', 'At rate', 'even'];
+      const indicator = text('span', undefined, 'kb-direction kb-direction-' + tone);
+      const arrow = text('span', symbol);
+      arrow.setAttribute('aria-hidden', 'true');
+      indicator.append(arrow, text('span', label));
+      return [location.location, location.Completed, location['In Progress'], location['Not Started'],
+        location.total, rateLabel(location.Completed, location.total), indicator];
+    }));
+}
+
+function printOverview(entry, winners, locations) {
+  const {report, winner} = entry.detail;
+  const page = text('article', undefined, 'kb-print-overview');
+  const head = text('header', undefined, 'kb-print-heading');
+  const logo = text('img');
+  logo.src = new URL('./knowbe4-logo.webp', import.meta.url).href;
+  logo.alt = 'KnowBe4';
+  logo.width = 140;
+  logo.height = 45;
+  const title = text('div');
+  title.append(text('h1', 'Security training overview'), text('p', labelMonth(entry.key) + ' · Triton Stone Group'));
+  head.append(title, logo);
+  page.append(head, overviewMetrics(report.summary));
+  const completion = rateLabel(report.summary.Completed, report.summary.total);
+  page.append(text('p', 'Company completion ' + completion + ' · ' + winners.length + ' at 100%', 'kb-print-completion'));
+  const winnerBlock = text('section', undefined, 'kb-print-winners');
+  const individual = text('div');
+  individual.append(text('h2', 'Individual winner'), text('strong', winner || 'No winner recorded'));
+  const location = text('div');
+  location.append(text('h2', 'Location winners'));
+  if (winners.length) {
+    const list = text('ul');
+    for (const row of winners) list.append(text('li', row.location + ' (' + row.Completed + '/' + row.total + ')'));
+    location.append(list);
+  } else location.append(text('p', 'No locations reached 100%.'));
+  winnerBlock.append(individual, location);
+  page.append(winnerBlock);
+  const below = locations.filter(row => row.comparison < 0);
+  const exceptions = text('section');
+  exceptions.append(text('h2', 'Locations below the company rate'));
+  if (below.length) {
+    exceptions.append(text('p', 'Lowest ' + Math.min(below.length, 5) + ' of ' + below.length + ' below ' + completion + '.'));
+    exceptions.append(performanceTable(below.slice(0, 5)));
+  } else {
+    exceptions.append(text('p', locations.length ? 'All reported locations meet or exceed the company rate.' : 'No location-level results are available.'));
+  }
+  page.append(exceptions);
+  const date = entry.file?.lastModifiedDateTime;
+  if (date) {
+    const updated = new Date(date);
+    if (!Number.isNaN(updated.valueOf())) {
+      page.append(text('p', 'SharePoint workbook updated ' +
+        new Intl.DateTimeFormat('en-US', {dateStyle:'medium',timeZone:'America/New_York'}).format(updated), 'kb-print-source'));
+    }
+  }
+  return page;
+}
+
 function monthOverview(output, entry) {
   const counts = entry.detail?.report.summary ?? entry.counts ?? (!entry.file && !entry.checking ? emptyCounts : null);
   const banner = text('header', undefined, 'kb-month-banner');
@@ -222,13 +313,7 @@ function monthOverview(output, entry) {
     const rate = counts.total ? Math.round(counts.Completed * 100 / counts.total) : 0;
     banner.append(text('p', rate + '% complete · ' + locations + (locations === 1 ? ' location at 100%' : ' locations at 100%')));
   }
-  const stats = text('div', undefined, 'kb-metrics');
-  for (const [label, field] of [['Completed', 'Completed'], ['In progress', 'In Progress'],
-    ['Not started', 'Not Started'], ['Total', 'total']]) {
-    const tile = text('div');
-    tile.append(text('span', label), text('strong', counts ? number.format(counts[field]) : '…'));
-    stats.append(tile);
-  }
+  const stats = overviewMetrics(counts);
   if (!entry.detail) {
     const message = entry.error || (entry.checking ? 'Checking SharePoint for the latest report…'
       : !entry.file ? 'No SharePoint workbook is available for this month.' : 'Loading winners and roster details…');
@@ -236,7 +321,6 @@ function monthOverview(output, entry) {
     return;
   }
   const {report, hasRoster, winner} = entry.detail;
-  if (counts.Unknown) stats.append(text('p', counts.Unknown + ' with an unknown status.'));
   const spotlight = text('div', undefined, 'kb-spotlight');
   const drawing = text('section', undefined, 'kb-card kb-award kb-award-individual');
   drawing.append(text('h3', 'Individual'));
@@ -276,20 +360,34 @@ function monthOverview(output, entry) {
   controls.append(print);
   const awards = text('section', undefined, 'kb-awards');
   awards.append(text('h2', 'Campaign winners', 'kb-section-banner kb-awards-heading'), spotlight);
-  output.replaceChildren(banner, stats, awards, deltas, controls);
+  const locations = locationPerformance(report);
+  const performance = text('section', undefined, 'kb-performance');
+  performance.append(text('h2', 'Location performance', 'kb-section-banner'));
+  const performanceBody = text('div', undefined, 'kb-card');
+  performanceBody.append(text('p', 'Compared with the company completion rate of ' +
+    rateLabel(report.summary.Completed, report.summary.total) + ' for this month.'));
+  performanceBody.append(locations.length ? performanceTable(locations) : text('p', 'No location-level results are available.'));
+  performance.append(performanceBody);
+  output.replaceChildren(banner, stats, awards, performance, deltas, controls, printOverview(entry, winners, locations));
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
   const card = text('section', undefined, 'kb-card kb-no-print');
   const controls = text('div', undefined, 'kb-controls');
-  const refresh = text('button', 'Refresh history');
+  const refresh = text('button', 'Retry loading history');
+  refresh.hidden = true;
   const connect = text('button', 'Connect SharePoint', 'primary');
-  const source = text('a', 'Open SharePoint folder');
+  const source = text('a', undefined, 'kb-sharepoint-link');
+  source.title = 'Open SharePoint folder';
+  source.setAttribute('aria-label', source.title);
+  const folder = text('span', undefined, 'kb-sharepoint-folder');
+  folder.setAttribute('aria-hidden', 'true');
+  source.append(folder);
   source.href = archiveUrl.href;
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
   connect.hidden = true;
-  controls.append(refresh, connect, source);
+  controls.append(refresh, connect);
   const status = text('p', '', 'kb-progress');
   status.setAttribute('role', 'status');
   const table = text('div', undefined, 'kb-table-scroll');
@@ -306,6 +404,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     field.append(text('span', label), select);
     period.append(field);
   }
+  period.append(source);
   card.setAttribute('aria-label', 'Monthly history');
   card.append(controls, status, table);
   panel.append(period, output, card);
@@ -468,6 +567,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 
   async function load(interactive = false) {
     refresh.disabled = connect.disabled = true;
+    refresh.hidden = true;
     connect.hidden = true;
     status.textContent = 'Checking SharePoint for monthly exports…';
     table.hidden = true;
@@ -523,6 +623,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const needsAccess = error.name === 'InteractionRequiredAuthError' ||
         ['interaction_required', 'consent_required', 'login_required'].includes(error.errorCode);
       connect.hidden = !needsAccess;
+      refresh.hidden = needsAccess;
       status.textContent = needsAccess ? 'Connect SharePoint with your Triton Microsoft account to load the archive.' : error.message;
       if (!cached) monthOverview(output, {key: selected || current, checking: true, error: status.textContent});
     } finally {
@@ -537,7 +638,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=9', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=10', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
