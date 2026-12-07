@@ -1,4 +1,4 @@
-import {compare, extractRows, matchLabels, statuses} from './report.mjs?v=2';
+import {compare, extractRows, matchLabels, statuses} from './report.mjs?v=3';
 import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs';
 
 const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';

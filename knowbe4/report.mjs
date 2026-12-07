@@ -43,6 +43,8 @@ export function extractRows(sheets, type) {
       index >= 0 || (type === 'campaign' && ['location', 'title'].includes(key))));
     if (header >= 0) eligible.push({name, sheet, header, map: headerMap(sheet[header], type)});
   }
+  const original = type === 'campaign' ? eligible.filter(sheet => /^training[ _-]+status[ _-]+by[ _-]+campaign/i.test(sheet.name)) : [];
+  if (eligible.length > 1 && original.length === 1) eligible.splice(0, eligible.length, original[0]);
   if (eligible.length !== 1) {
     throw Error(eligible.length
       ? 'The ' + label + ' file has multiple matching sheets. Upload a copy with just the report sheet.'
