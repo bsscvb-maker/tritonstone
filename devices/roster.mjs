@@ -227,7 +227,7 @@ export async function mountRoster(view, signal, {node, getToken}) {
       const data = await response.json();
       const library = data.value.find(item => {
         if (!item.webUrl) return false;
-        const address = new URL(item.webUrl);
+        const address = new URL(item.webUrl, 'https://' + siteHost);
         return address.hostname === siteHost &&
           fold(decodeURIComponent(address.pathname).replace(/\/$/, '')) === fold(libraryPath);
       });
@@ -249,13 +249,21 @@ export async function mountRoster(view, signal, {node, getToken}) {
     try {
       const token = await getToken(interactive);
       workbookEndpoint ||= await resolveWorkbook(token);
-      const metadataResponse = await graph(workbookEndpoint + '?$select=webUrl,lastModifiedDateTime,@microsoft.graph.downloadUrl', token);
+      const metadataResponse = await graph(workbookEndpoint, token);
       if (metadataResponse.status === 404) {
         throw Error('SharePoint could not find ' + workbookName + ' in the Device Inventory folder. Check the file name and folder access.');
       }
       if (!metadataResponse.ok) throw Error('SharePoint returned ' + metadataResponse.status + '.');
       const metadata = await metadataResponse.json();
-      const download = new URL(metadata['@microsoft.graph.downloadUrl']);
+      let downloadUrl = metadata['@microsoft.graph.downloadUrl'];
+      if (!downloadUrl && metadata.id && metadata.parentReference?.driveId) {
+        const itemUrl = graphRoot + '/drives/' + encodeURIComponent(metadata.parentReference.driveId) +
+          '/items/' + encodeURIComponent(metadata.id);
+        const item = await graph(itemUrl + '?$select=id,@microsoft.graph.downloadUrl', token);
+        if (item.ok) downloadUrl = (await item.json())['@microsoft.graph.downloadUrl'];
+      }
+      if (!downloadUrl) throw Error('SharePoint found the workbook but did not provide a download address.');
+      const download = new URL(downloadUrl, 'https://' + siteHost);
       if (download.protocol !== 'https:') throw Error('The workbook download address is invalid.');
       const response = await fetch(download, {signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'});
       if (!response.ok) throw Error('The workbook download failed (' + response.status + ').');

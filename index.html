@@ -1045,7 +1045,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=sharepoint-1', portalRoot))
+    import(new URL('devices/roster.mjs?v=sharepoint-2', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         const getToken = async interactive => {
