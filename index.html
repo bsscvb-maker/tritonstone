@@ -34,7 +34,7 @@ main{padding:clamp(18px,3vw,36px);min-width:0}
 #view{max-width:1200px;margin:auto;min-width:0}
 footer{text-align:center;padding:20px;color:var(--muted);font-size:.875rem}
 .card,section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,24px);min-width:0}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:14px}
 .cards .card{text-align:left}
 .cards .card strong{display:block;color:var(--accent);font-size:1.65rem}
 .notice{padding:14px;border-radius:10px;background:#dedede;color:#3d3d3d;margin-bottom:16px}
@@ -592,14 +592,6 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .mail-preview img{display:block;width:100%;height:auto;margin-top:12px}
 .mail-tracking{font-family:monospace;font-size:1rem;overflow-wrap:anywhere}
 
-#nav .nav-group{flex-shrink:0;min-width:0;margin:3px 0}
-#nav .nav-group summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 9px;color:#adb6c1;font-size:11px;font-weight:750;letter-spacing:.04em;list-style:none}
-#nav .nav-group summary::-webkit-details-marker{display:none}
-#nav .nav-group summary::after{content:'';width:6px;height:6px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);flex-shrink:0}
-#nav .nav-group[open] summary::after{transform:rotate(45deg)}
-#nav .nav-group .nav-module{display:flex;align-items:center;gap:9px;width:100%;min-height:39px;padding:6px 10px 6px 13px;border:1px solid transparent;border-radius:6px;text-align:left;font-size:12px;line-height:1.25}
-#nav .nav-group .nav-module[aria-current=page]{background:#513021;border-color:#79503a}
-#nav .nav-group :is(summary,button):focus-visible{outline:2px solid #f18342;outline-offset:-2px}
 .dashboard-workspace h3{margin:12px 0 7px;font-size:14px;color:inherit}
 
 .records-hub{max-width:1300px;margin:0 auto;display:grid;gap:14px;padding:14px;background:#dce0e3;border:1px solid #bac0c5;border-radius:13px;color:#252b2e}
@@ -607,24 +599,25 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-heading h1{margin:0 0 4px;font-size:clamp(1.4rem,3vw,2rem)}
 .records-hub-heading p{margin:0;color:#e1d8d2;font-size:.92rem}
 .records-hub input{box-sizing:border-box;width:min(100%,390px);padding:9px 12px;border:1px solid #848e97;border-radius:6px;color:#263138;background:#fff;font:inherit}
-.records-hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.records-hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
 .records-hub-card{position:relative;display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid #b2bac1;border-radius:8px;color:#20272d;background:#f8f9fa;text-decoration:none;box-shadow:0 2px 4px #2224}
 .records-hub-card[hidden],.records-hub-empty[hidden]{display:none}
 .records-hub-card:hover,.records-hub-card:focus-visible{border-color:#944524;outline:2px solid #944524;outline-offset:1px}
-.records-hub-photo{display:block;position:relative;overflow:hidden;aspect-ratio:1.7;background-color:#4b4039}
+.records-hub-photo{display:block;position:relative;overflow:hidden;aspect-ratio:2;background-color:#4b4039}
 .records-hub-photo::before{content:'';position:absolute;left:0;right:0;top:50%;aspect-ratio:1;transform:translateY(-50%);background-image:url('/tritonstone/assets/records/collection-photos.webp');background-size:300% 200%}
 .records-photo-accounts::before{background-position:0 0}.records-photo-branches::before{background-position:50% 0}.records-photo-devices::before{background-position:100% 0}
 .records-photo-inventory::before{background-position:0 100%}.records-photo-employees::before{background-position:50% 100%}.records-photo-reference::before{background-position:100% 100%}
-.records-hub-copy{display:grid;gap:5px;padding:11px 31px 13px 11px;font-size:.89rem;color:#38444d}
+.records-photo-tasks::before,.records-photo-shipments::before,.records-photo-onboarding::before,.records-photo-training::before{background-image:url('/tritonstone/assets/records/work-training-photos.webp');background-size:200% 200%}
+.records-photo-tasks::before{background-position:0 0}.records-photo-shipments::before{background-position:100% 0}
+.records-photo-onboarding::before{background-position:0 100%}.records-photo-training::before{background-position:100% 100%}
+.records-hub-copy{display:grid;gap:5px;padding:9px 10px 10px;font-size:.89rem;color:#38444d}
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
-.records-hub-arrow{position:absolute;bottom:11px;right:12px;color:#944524;font-size:1.15rem}
 .records-hub-back{margin-bottom:10px}
-@media(max-width:520px){.records-hub{padding:9px}.records-hub-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}.records-hub-copy{padding-right:22px}.records-hub-arrow{right:6px}}
+@media(max-width:520px){.records-hub{padding:9px}.records-hub-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px}}
 
 .dashboard-daily,.reference-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .reference-tabs a{border:1px solid #6d7680;border-radius:6px;background:#333941;color:#fff;padding:8px 14px;text-decoration:none}
 .reference-tabs a[aria-current=page]{border-color:#e49a6b;background:#5a3a2d}
-@media(max-width:900px){#nav .nav-group .nav-module{min-height:44px}#nav .nav-group summary{min-height:40px}}
 
 .dashboard-modules button.knowbe4-shortcut{display:flex;align-items:center;padding-block:9px}.knowbe4-shortcut img,.kb-toolbar-logo{display:block;max-width:100%;height:auto;border-radius:5px}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
@@ -950,29 +943,13 @@ async function renderDashboard(view) {
   const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
   const workspace = node('section', '', 'dashboard-workspace');
   workspace.append(node('h2', 'Workspace'));
-  for (const [group, names] of sidebarGroups) {
-    const modules = node('div', '', 'dashboard-modules');
-    workspace.append(node('h3', group), modules);
-    for (const name of names) {
-      const button = node('button', name === 'Standard Operating Procedures' ? 'Reference Library' : name);
-      if (name === 'KnowBe4') {
-        const logo = document.createElement('img');
-        logo.src = new URL('knowbe4/knowbe4-logo.webp', portalRoot).href;
-        logo.alt = 'KnowBe4';
-        logo.width = 107;
-        logo.height = 35;
-        button.classList.add('knowbe4-shortcut');
-        button.replaceChildren(logo);
-      }
-      button.onclick = () => go(name);
-      modules.append(button);
-    }
+  const modules = node('div', '', 'dashboard-modules');
+  for (const name of Object.keys(collectionHubs)) {
+    const button = node('button', name);
+    button.onclick = () => go(name);
+    modules.append(button);
   }
-  const recordsShortcut = node('button', 'Records & Resources');
-  recordsShortcut.onclick = () => go('Records & Resources');
-  const recordsLinks = node('div', '', 'dashboard-modules');
-  recordsLinks.append(recordsShortcut);
-  workspace.append(recordsLinks);
+  workspace.append(modules);
   const shortcuts = node('div', '', 'dashboard-daily');
   for (const [label, destination] of [['Open tasks','Task Tracker'], ['Review arrivals','Shipment Tracker'], ['Current training report','KnowBe4']]) {
     const button = node('button', label);
@@ -1002,6 +979,8 @@ async function renderDashboard(view) {
 
 const routes = new Map([
   ['Dashboard',''],
+  ['Daily Work','daily-work/'],
+  ['People & Training','people-training/'],
   ['Records & Resources','records/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
@@ -1062,25 +1041,39 @@ async function getSharePointToken(interactive) {
           return result.accessToken;
         }
 
-const sidebarGroups = [
-  ['Daily Work', ['Shipment Tracker']],
-  ['People & Training', ['Employee Onboarding & Offboarding','KnowBe4']]
-];
-const sidebarOpen = new Map();
+const collectionHubs = {
+  'Daily Work': {
+    description: 'Open your work queue or check shipments and arrival dates.',
+    folders: [
+      ['Task Tracker', 'Task Tracker', 'Review priorities, due dates, and assigned work.', 'tasks'],
+      ['Shipment Tracker', 'Shipment Tracker', 'Track containers, review arrivals, and run ETA updates.', 'shipments']
+    ]
+  },
+  'People & Training': {
+    description: 'Manage staff transitions and review security training.',
+    folders: [
+      ['Onboarding & Offboarding', 'Employee Onboarding & Offboarding', 'Track equipment, access, and documents for staff transitions.', 'onboarding'],
+      ['KnowBe4', 'KnowBe4', 'Review campaign completion, location results, and winners.', 'training']
+    ]
+  },
+  'Records & Resources': {
+    description: 'Browse Triton’s directories, inventories, and reference materials.',
+    folders: [
+      ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
+      ['Branch Directory', 'Branch Directory', 'Branch addresses, contacts, and directions.', 'branches'],
+      ['Device Inventory', 'Device Inventory', 'Equipment records, assignments, and setup status.', 'devices'],
+      ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
+      ['Employee Resources', 'Employee Resources', 'Employee documents, guides, and training resources.', 'employees'],
+      ['Reference Library', 'Standard Operating Procedures', 'Equipment manuals, setup guides, and work procedures.', 'reference']
+    ]
+  }
+};
 
-const resourceFolders = [
-  ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
-  ['Branch Directory', 'Branch Directory', 'Branch addresses, contacts, and directions.', 'branches'],
-  ['Device Inventory', 'Device Inventory', 'Equipment records, assignments, and setup status.', 'devices'],
-  ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
-  ['Employee Resources', 'Employee Resources', 'Employee documents, guides, and training resources.', 'employees'],
-  ['Reference Library', 'Standard Operating Procedures', 'Equipment manuals, setup guides, and work procedures.', 'reference']
-];
-
-function renderRecordsHub(view) {
+function renderCollectionHub(view, title) {
+  const {description, folders} = collectionHubs[title];
   const page = node('section', '', 'records-hub');
   const hero = node('header', '', 'records-hub-heading');
-  hero.append(node('h1', 'Records & Resources'), node('p', 'Browse Triton’s directories, inventories, and reference materials.'));
+  hero.append(node('h1', title), node('p', description));
   const filter = document.createElement('input');
   filter.type = 'search';
   filter.placeholder = 'Search collections';
@@ -1088,7 +1081,7 @@ function renderRecordsHub(view) {
   const grid = node('div', '', 'records-hub-grid');
   const empty = node('p', 'No collections match your search.', 'records-hub-empty');
   empty.hidden = true;
-  const cards = resourceFolders.map(([label, route, description, image]) => {
+  const cards = folders.map(([label, route, description, image]) => {
     const link = node('a', '', 'records-hub-card');
     link.href = new URL(routes.get(route), portalRoot).href;
     link.onclick = event => {
@@ -1100,9 +1093,7 @@ function renderRecordsHub(view) {
     art.setAttribute('aria-hidden', 'true');
     const content = node('span', '', 'records-hub-copy');
     content.append(node('strong', label), node('span', description));
-    const arrow = node('span', '→', 'records-hub-arrow');
-    arrow.setAttribute('aria-hidden', 'true');
-    link.append(art, content, arrow);
+    link.append(art, content);
     grid.append(link);
     return {link, terms:(label + ' ' + description).toLowerCase()};
   });
@@ -1152,12 +1143,16 @@ function render() {
   brand.append(logoFrame,node('small','Management Portal'));
   brand.onclick = () => go('Dashboard');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
-  const isRecordsChild = current === 'Club Records' || current === 'Device Setup Queue' ||
-    resourceFolders.some(([, route]) => route === current);
-  const activeModule = isRecordsChild ? 'Records & Resources' : current === 'Shipping ETA' ? 'Shipment Tracker' : current;
+  const collectionRoute = {
+    'Club Records':'Standard Operating Procedures', 'Device Setup Queue':'Device Inventory', 'Shipping ETA':'Shipment Tracker'
+  }[current] || current;
+  const parentHub = Object.keys(collectionHubs).find(name =>
+    collectionHubs[name].folders.some(([, route]) => route === collectionRoute)
+  );
+  const activeModule = current === 'Task Tracker' ? current : parentHub || current;
   function navButton(name) {
     const label = name === 'Standard Operating Procedures' ? 'Reference Library' : name;
-    const glyph = {Dashboard:'⌂', 'Records & Resources':'▤'}[name] || operationModules[name]?.icon;
+    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph, 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -1166,28 +1161,21 @@ function render() {
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  const groups = sidebarGroups.map(([label, names]) => {
-    const group = node('details', '', 'nav-group');
-    group.open = names.includes(activeModule) || (sidebarOpen.get(label) ?? true);
-    group.append(node('summary',label), ...names.map(navButton));
-    group.ontoggle = () => { if (group.isConnected) sidebarOpen.set(label, group.open); };
-    return group;
-  });
   const railFooter = node('div','','rail-footer');
   railFooter.append(node('strong','Triton Stone Group'),node('small','Management Portal'));
-  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...groups,navButton('Records & Resources'),railFooter);
+  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...Object.keys(collectionHubs).map(navButton),railFooter);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
   view.replaceChildren();
   if (!el('login').hidden) return;
   resourceRequest = new AbortController();
-  if (isRecordsChild) {
-    const back = node('button', '← Records & Resources', 'records-hub-back');
-    back.onclick = () => go('Records & Resources');
+  if (parentHub && current !== 'Shipping ETA') {
+    const back = node('button', parentHub, 'records-hub-back');
+    back.onclick = () => go(parentHub);
     view.append(back);
   }
-  if (current === 'Records & Resources') renderRecordsHub(view);
+  if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
   else if (current === 'Dashboard') renderDashboard(view);
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') {
@@ -2673,7 +2661,9 @@ updateTritonActivity();
     "Employee Onboarding & Offboarding": "Track employee transitions, equipment, access, and required documents.",
     "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
     "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures.",
-    "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials."
+    "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials.",
+    "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
+    "People & Training": "Open employee transition checklists and security training reports."
   };
   const selector = "button:not(.brand)";
   const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
