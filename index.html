@@ -591,6 +591,20 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .mail-thumbnail img{display:block;width:100%;height:190px;object-fit:cover;object-position:top}
 .mail-preview img{display:block;width:100%;height:auto;margin-top:12px}
 .mail-tracking{font-family:monospace;font-size:1rem;overflow-wrap:anywhere}
+
+#nav .nav-group{flex-shrink:0;min-width:0;margin:3px 0}
+#nav .nav-group summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 9px;color:#adb6c1;font-size:11px;font-weight:750;letter-spacing:.04em;list-style:none}
+#nav .nav-group summary::-webkit-details-marker{display:none}
+#nav .nav-group summary::after{content:'';width:6px;height:6px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);flex-shrink:0}
+#nav .nav-group[open] summary::after{transform:rotate(45deg)}
+#nav .nav-group .nav-module{display:flex;align-items:center;gap:9px;width:100%;min-height:39px;padding:6px 10px 6px 13px;border:1px solid transparent;border-radius:6px;text-align:left;font-size:12px;line-height:1.25}
+#nav .nav-group .nav-module[aria-current=page]{background:#513021;border-color:#79503a}
+#nav .nav-group :is(summary,button):focus-visible{outline:2px solid #f18342;outline-offset:-2px}
+.dashboard-daily,.reference-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.reference-tabs a{border:1px solid #6d7680;border-radius:6px;background:#333941;color:#fff;padding:8px 14px;text-decoration:none}
+.reference-tabs a[aria-current=page]{border-color:#e49a6b;background:#5a3a2d}
+@media(max-width:900px){#nav .nav-group .nav-module{min-height:44px}#nav .nav-group summary{min-height:40px}}
+
 .dashboard-modules button.knowbe4-shortcut{display:flex;align-items:center;padding-block:9px}.knowbe4-shortcut img,.kb-toolbar-logo{display:block;max-width:100%;height:auto;border-radius:5px}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
@@ -833,14 +847,14 @@ const open=node('button','','branch-open');open.setAttribute('aria-label','Open 
  search.oninput=draw;region.onchange=draw;state.onchange=draw;type.onchange=draw;refresh.onclick=load;add.onclick=()=>editor(null);await load();if(!signal.aborted)void appendModuleDocuments(view,'Branch Directory',signal);
 }
 
-async function renderOperations(view,name,signal) {
+async function renderOperations(view,name,signal,{showHero = true} = {}) {
   const config=operationModules[name];
-  operationHero(view,name==='Device Inventory'?'Device Setup Queue':name,config.description);
+  if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':name,config.description);
   const controls=node('div','','operations-controls');
   const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);
   const add=node('button','Add record','primary'),refresh=node('button','Refresh');
   controls.append(search,refresh,add);
-  if(name==='Shipment Tracker'){const eta=node('button','Shipping ETA');eta.onclick=()=>go('Shipping ETA');controls.append(eta);}
+  if(name==='Shipment Tracker'){const eta=node('button','Run ETA Update');eta.onclick=()=>go('Shipping ETA');controls.append(eta);}
   const status=node('p','Loading private OneDrive records…','operations-status');status.setAttribute('role','status');
   const list=node('div','','operations-records');view.append(controls,status,list);
   void appendModuleDocuments(view,name,signal);
@@ -914,8 +928,8 @@ async function renderDashboard(view) {
   const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
   const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
   const modules=node('div','','dashboard-modules');
-  for (const name of ['Accounts', ...Object.keys(operationModules), 'Employee Resources'].sort()) {
-    const button = node('button', name);
+  for (const name of ['Accounts', ...Object.keys(operationModules), 'Employee Resources'].filter(name=>name!=='Club Records').sort()) {
+    const button = node('button', name === 'Standard Operating Procedures' ? 'Reference Library' : name);
     if (name === 'KnowBe4') {
       const logo = document.createElement('img');
       logo.src = new URL('knowbe4/knowbe4-logo.webp', portalRoot).href;
@@ -928,7 +942,13 @@ async function renderDashboard(view) {
     button.onclick = () => go(name);
     modules.append(button);
   }
-  view.append(metrics,attention,node('h2','Workspace'),modules);
+  const shortcuts = node('div', '', 'dashboard-daily');
+  for (const [label, destination] of [['Open tasks','Task Tracker'], ['Review arrivals','Shipment Tracker'], ['Current training report','KnowBe4']]) {
+    const button = node('button', label);
+    button.onclick = () => go(destination);
+    shortcuts.append(button);
+  }
+  view.append(shortcuts,metrics,attention,node('h2','Workspace'),modules);
   try{
     const token=await operationsToken();const result=await Promise.allSettled(metricDefinitions.map(([,name])=>readOperations(name,token,signal)));
     if(signal.aborted)return;attentionList.replaceChildren();
@@ -1009,6 +1029,34 @@ async function getSharePointToken(interactive) {
           return result.accessToken;
         }
 
+const sidebarGroups = [
+  ['Purchasing & Logistics', ['Purchasing','Shipment Tracker','Outbound Mail']],
+  ['Inventory & Branches', ['Inventory','Branch Directory']],
+  ['IT & Security', ['Device Inventory','Accounts','KnowBe4']],
+  ['People & Resources', ['Employee Onboarding & Offboarding','Employee Resources','Standard Operating Procedures']]
+];
+const sidebarOpen = new Map();
+
+function renderReferenceLibrary(view, signal) {
+  operationHero(view, 'Reference Library', 'Equipment manuals, setup guides, and work procedures.');
+  const tabs = node('nav', '', 'reference-tabs');
+  tabs.setAttribute('aria-label', 'Reference Library sections');
+  for (const [label, name] of [['Manuals','Club Records'],['Procedures','Standard Operating Procedures']]) {
+    const link = node('a', label);
+    link.href = new URL(routes.get(name), portalRoot).href;
+    if (current === name) link.setAttribute('aria-current', 'page');
+    link.onclick = event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      go(name);
+    };
+    tabs.append(link);
+  }
+  view.append(tabs);
+  if (current === 'Club Records') void appendModuleDocuments(view, current, signal);
+  else void renderOperations(view, current, signal, {showHero:false});
+}
+
 function render() {
   resourceRequest?.abort();
   const nav = el('nav');
@@ -1025,35 +1073,30 @@ function render() {
   brand.append(logoFrame,node('small','Management Portal'));
   brand.onclick = () => go('Dashboard');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
-  const resourcesButton = node('button','Employee Resources',current === 'Employee Resources' ? 'active' : '');
-  if (current === 'Employee Resources') resourcesButton.setAttribute('aria-current','page');
-  resourcesButton.onclick = () => go('Employee Resources');
-  const accountsButton = node('button','Accounts',current === 'Accounts' ? 'active' : '');
-  if (current === 'Accounts') accountsButton.setAttribute('aria-current','page');
-  accountsButton.onclick = () => go('Accounts');
-  const shippingButton = node('button','Shipping ETA',current === 'Shipping ETA' ? 'active' : '');
-  if (current === 'Shipping ETA') shippingButton.setAttribute('aria-current','page');
-  shippingButton.onclick = () => go('Shipping ETA');
-  const home = node('button','Home','nav-home');
-  home.onclick = () => go('Dashboard');
-  if (current === 'Dashboard') home.setAttribute('aria-current','page');
-  const navLabel = node('div','Modules','nav-label');
-  for (const [button,icon] of [[home,'⌂'],[accountsButton,'⚿'],[resourcesButton,'▤'],[shippingButton,'↗']]) {
-    const label = button.textContent;
-    const mark = node('span',icon,'nav-icon');
-    mark.setAttribute('aria-hidden','true');
-    button.replaceChildren(mark,node('span',label));
+  const activeModule = {
+    'Club Records':'Standard Operating Procedures', 'Shipping ETA':'Shipment Tracker', 'Device Setup Queue':'Device Inventory'
+  }[current] || current;
+  function navButton(name) {
+    const label = name === 'Standard Operating Procedures' ? 'Reference Library' : name;
+    const glyph = {Dashboard:'⌂', Accounts:'⚿', 'Employee Resources':'▤'}[name] || operationModules[name]?.icon;
+    const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
+    const icon = node('span', glyph, 'nav-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, node('span', name === 'Dashboard' ? 'Home' : label));
+    button.onclick = () => go(name);
+    if (activeModule === name) button.setAttribute('aria-current', 'page');
+    return button;
   }
+  const groups = sidebarGroups.map(([label, names]) => {
+    const group = node('details', '', 'nav-group');
+    group.open = names.includes(activeModule) || (sidebarOpen.get(label) ?? true);
+    group.append(node('summary',label), ...names.map(navButton));
+    group.ontoggle = () => { if (group.isConnected) sidebarOpen.set(label, group.open); };
+    return group;
+  });
   const railFooter = node('div','','rail-footer');
   railFooter.append(node('strong','Triton Stone Group'),node('small','Management Portal'));
-  const moduleButtons = Object.entries(operationModules).map(([name,config])=>{
-    const button=node('button','',current===name?'active':'');
-    const icon=node('span',config.icon,'nav-icon');icon.setAttribute('aria-hidden','true');
-    button.append(icon,node('span',name));button.onclick=()=>go(name);
-    if(current===name)button.setAttribute('aria-current','page');return button;
-  });
-  const navigation=[accountsButton,resourcesButton,...moduleButtons].sort((a,b)=>a.textContent.replace(/^[^A-Za-z]+/,'').localeCompare(b.textContent.replace(/^[^A-Za-z]+/,'')));
-  nav.replaceChildren(brand,navLabel,home,...navigation,railFooter);
+  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...groups,railFooter);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
@@ -1062,7 +1105,12 @@ function render() {
   resourceRequest = new AbortController();
   if (current === 'Dashboard') renderDashboard(view);
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
-  else if (current === 'Shipping ETA') renderShippingEta(view);
+  else if (current === 'Shipping ETA') {
+    const back = node('button','← Shipment Tracker');
+    back.onclick = () => go('Shipment Tracker');
+    view.append(back);
+    renderShippingEta(view);
+  }
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
@@ -1085,9 +1133,8 @@ function render() {
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }
-  else if(current==='Club Records') {
-    operationHero(view,'Club Records','Find equipment manuals, setup guides, and reference documents.');
-    void appendModuleDocuments(view,'Club Records',resourceRequest.signal);
+  else if(current==='Club Records'||current==='Standard Operating Procedures') {
+    renderReferenceLibrary(view, resourceRequest.signal);
   }
   else if(current==='Device Setup Queue') void renderOperations(view,'Device Inventory',resourceRequest.signal);
   else if(current==='Outbound Mail') {
@@ -2535,12 +2582,12 @@ updateTritonActivity();
     "Inventory": "Compare annual branch inventory, count accuracy, and changes in inventory value.",
     "Outbound Mail": "Review outbound packages, drop-off receipts, and carrier tracking numbers.",
     "Purchasing": "Review purchase orders, supplier follow-ups, and approvals.",
-    "Shipment Tracker": "Track containers, arrival dates, and shipment follow-ups.",
+    "Shipment Tracker": "Track containers, review arrivals, and run the shipping ETA update.",
     "Task Tracker": "Review work priorities, deadlines, assignees, and completion status.",
     "Device Inventory": "Find equipment by asset tag, assignment, branch, or deployment status.",
     "Employee Onboarding & Offboarding": "Track employee transitions, equipment, access, and required documents.",
     "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
-    "Standard Operating Procedures": "Search procedures and step-by-step instructions for recurring work."
+    "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures."
   };
   const selector = "button:not(.brand)";
   const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
