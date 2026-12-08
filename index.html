@@ -609,6 +609,11 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-copy{display:grid;gap:5px;padding:9px 10px 10px;font-size:.89rem;color:#38444d}
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
 .records-hub-back{margin-bottom:10px}
+.certificate-page-title{margin-bottom:14px}
+.certificate-page-title h1{margin:0}
+.module-documents-heading.certificates-toolbar{gap:8px;margin-bottom:12px}
+.module-documents-heading.certificates-toolbar input{flex:1 1 240px;width:100%;max-width:440px;margin:0}
+.module-documents-heading.certificates-toolbar button{margin-left:auto}
 .todd-document-link{color:inherit;font-weight:650;text-decoration:underline;padding:6px 0;overflow-wrap:anywhere}
 
 .speedship-alerts{position:fixed;z-index:1000;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:75vh;overflow:auto;color:#f6f2eb}
@@ -743,11 +748,17 @@ async function appendModuleDocuments(view,name,signal) {
   const certificates = name === 'My Certificates';
   const roots=moduleDocumentFolders[name];if(!roots)return;
   const panel=node('section','','module-documents');
-  const heading=node('div','','module-documents-heading');const refresh=node('button','Refresh documents');
-  heading.append(node('h2',name==='My Certificates'?'Training certificates':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
+  const heading=node('div','','module-documents-heading');const refresh=node('button',certificates?'Refresh':'Refresh documents');
+  if (!certificates) heading.append(node('h2',name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
   const search=document.createElement('input');search.type='search';search.placeholder=certificates?'Search certificates':'Search documents';search.setAttribute('aria-label',search.placeholder);
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
-  const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
+  const list=node('div','','module-documents-list');
+  if (certificates) {
+    heading.classList.add('certificates-toolbar');
+    heading.append(search,refresh);
+    panel.append(heading,status,list);
+  } else panel.append(heading,search,status,list);
+  view.append(panel);
   let files=[];
   const thumbnailCache=new Map();
   const thumbnailQueue=[];let thumbnailWorkers=0;
@@ -790,8 +801,8 @@ async function appendModuleDocuments(view,name,signal) {
     if(!filtered.length)list.append(node('p',files.length?'No matching documents.':'No PDFs filed in this module yet.'));
   }
   async function load(){
-    refresh.disabled=true;status.textContent='Loading private documents…';
-    try{const token=await operationsToken();const batches=await Promise.all(roots.map(root=>listPrivateFolderDocuments(root,token,signal)));signal.throwIfAborted();files=[...new Map(batches.flat().map(file=>[file.id,file])).values()].sort((a,b)=>a.name.localeCompare(b.name));status.textContent=files.length+' private PDFs';draw();}
+    refresh.disabled=true;status.hidden=false;status.textContent=certificates?'Loading certificates…':'Loading private documents…';
+    try{const token=await operationsToken();const batches=await Promise.all(roots.map(root=>listPrivateFolderDocuments(root,token,signal)));signal.throwIfAborted();files=[...new Map(batches.flat().map(file=>[file.id,file])).values()].sort((a,b)=>a.name.localeCompare(b.name));status.textContent=certificates?'':files.length+' private PDFs';status.hidden=certificates;draw();}
     catch(error){if(!signal.aborted)status.textContent=error.message;}
     finally{refresh.disabled=false;}
   }
@@ -1576,7 +1587,9 @@ function render() {
       back.onclick = () => go('Files - Todd');
       view.append(back);
       if (current === 'My Certificates') {
-        operationHero(view, 'My Certificates', 'View and download your training certificates.');
+        const title = node('header', '', 'records-hub-heading certificate-page-title');
+        title.append(node('h1', 'My Certificates'));
+        view.append(title);
         void appendModuleDocuments(view, current, resourceRequest.signal);
       } else {
         operationHero(view, 'Documents', 'Open files from your private OneDrive collection.');
