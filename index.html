@@ -611,7 +611,12 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-back{margin-bottom:10px}
 .certificate-page-title{margin-bottom:14px}
 .certificate-page-title h1{margin:0}
-.certificate-preview .document-thumbnail{align-items:end;padding-bottom:0}
+.certificate-documents .module-documents-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),300px));gap:16px}
+.certificate-documents .module-document-row{border-radius:10px;background:#2a3037}
+.certificate-preview .document-thumbnail{box-sizing:border-box;height:auto;aspect-ratio:4 / 3;padding:8px;background:#e6e9ec}
+.certificate-preview .document-thumbnail img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);max-width:none;max-height:none;object-fit:contain;box-shadow:none}
+.certificate-documents .module-document-row>div:last-child{padding:12px 14px 14px}
+.certificate-documents .module-document-row h3{margin:0;font-size:15px;line-height:1.35}
 .certificate-preview .document-thumbnail-action{color:#fff}
 .module-documents-heading.certificates-toolbar{gap:8px;margin-bottom:12px}
 .module-documents-heading.certificates-toolbar input{flex:1 1 240px;width:100%;max-width:440px;margin:0}
@@ -776,7 +781,7 @@ function certificateTitle(filename) {
 async function appendModuleDocuments(view,name,signal) {
   const certificates = name === 'My Certificates';
   const roots=moduleDocumentFolders[name];if(!roots)return;
-  const panel=node('section','','module-documents');
+  const panel=node('section','',certificates?'module-documents certificate-documents':'module-documents');
   const heading=node('div','','module-documents-heading');const refresh=node('button',certificates?'Refresh':'Refresh documents');
   if (!certificates) heading.append(node('h2',name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
   const search=document.createElement('input');search.type='search';search.placeholder=certificates?'Search certificates':'Search documents';search.setAttribute('aria-label',search.placeholder);
