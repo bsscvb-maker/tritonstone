@@ -611,6 +611,8 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-back{margin-bottom:10px}
 .certificate-page-title{margin-bottom:14px}
 .certificate-page-title h1{margin:0}
+.document-thumbnail.certificate-thumbnail-dated{padding-bottom:32px}
+.certificate-thumbnail-date{position:absolute;bottom:7px;left:4px;right:4px;color:#000;font-size:13px;line-height:1.25;text-align:center;font-weight:750}
 .module-documents-heading.certificates-toolbar{gap:8px;margin-bottom:12px}
 .module-documents-heading.certificates-toolbar input{flex:1 1 240px;width:100%;max-width:440px;margin:0}
 .module-documents-heading.certificates-toolbar button{margin-left:auto}
@@ -708,13 +710,39 @@ async function listPrivateFolderDocuments(segments,token,signal,depth=0,extensio
   return files;
 }
 
-async function privateDocumentThumbnail(file,signal){
+function certificateDate(content) {
+  const months = 'January February March April May June July August September October November December'.split(' ');
+  const source = content.items.map(item => item.str || '').join(' ').replace(/\s+/g, ' ');
+  const month = months.map(name => name + '|' + name.slice(0,3)).join('|');
+  const expression = new RegExp('\\b(?:((' + month + ')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,\\s*|\\s+)(20\\d{2}))|((\\d{1,2})\\s+(' + month + ')\\.?\\s+(20\\d{2}))|((\\d{1,2})[/-](\\d{1,2})[/-](20\\d{2}))|((20\\d{2})-(\\d{2})-(\\d{2})))\\b','gi');
+  const dates = new Map();
+  const monthIndex = value => months.findIndex(name => name.toLowerCase().startsWith(value.toLowerCase())) + 1;
+  for (const match of source.matchAll(expression)) {
+    const [, monthFirst, m1, d1, y1, dayFirst, d2, m2, y2, numeric, m3, d3, y3, , y4, m4, d4] = match;
+    const year = Number(y1 || y2 || y3 || y4);
+    const monthNumber = monthFirst ? monthIndex(m1) : dayFirst ? monthIndex(m2) : Number(m3 || m4);
+    const day = Number(d1 || d2 || d3 || d4);
+    const date = new Date(Date.UTC(year, monthNumber - 1, day));
+    if (date.getUTCMonth() !== monthNumber - 1 || date.getUTCDate() !== day) continue;
+    const iso = date.toISOString().slice(0,10);
+    const prefix = source.slice(Math.max(0, match.index - 48), match.index);
+    const explicit = /(?:issued(?: on)?|completed(?: on)?|completion date|date of completion|date)\s*[:–—-]?\s*$/i.test(prefix);
+    dates.set(iso, Boolean(dates.get(iso) || explicit));
+  }
+  const preferred = [...dates].filter(([,explicit]) => explicit);
+  const chosen = preferred.length ? preferred : [...dates];
+  return chosen.length === 1 ? chosen[0][0] : '';
+}
+
+async function privateDocumentThumbnail(file,signal,readCertificateDate=false){
   const token=await operationsToken();
   const base='https://graph.microsoft.com/v1.0/me/drive/items/'+encodeURIComponent(file.id);
-  const response=await fetch(base+'/thumbnails',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
-  if(response.ok){
-    const data=await response.json();const set=data.value?.[0];const url=set?.large?.url||set?.medium?.url;
-    if(url && new URL(url).protocol==='https:')return url;
+  if (!readCertificateDate) {
+    const response=await fetch(base+'/thumbnails',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+    if(response.ok){
+      const data=await response.json();const set=data.value?.[0];const url=set?.large?.url||set?.medium?.url;
+      if(url && new URL(url).protocol==='https:')return {url,date:''};
+    }
   }
   // OneDrive sometimes needs time to generate a thumbnail. Render page one privately instead.
   const metadataResponse=await fetch(base,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
@@ -731,9 +759,10 @@ async function privateDocumentThumbnail(file,signal){
     signal.throwIfAborted();const page=await pdf.getPage(1);const original=page.getViewport({scale:1});
     const viewport=page.getViewport({scale:Math.min(1,640/original.width)});
     const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;
+    const date = readCertificateDate ? page.getTextContent().then(certificateDate).catch(()=> '') : '';
     const task=page.render({canvasContext:canvas.getContext('2d'),viewport});
     const abort=()=>task.cancel();signal.addEventListener('abort',abort,{once:true});
-    try{await task.promise;signal.throwIfAborted();return canvas.toDataURL('image/jpeg',.85);}
+    try{await task.promise;const certificateDay=await date;signal.throwIfAborted();return {url:canvas.toDataURL('image/jpeg',.85),date:certificateDay};}
     finally{signal.removeEventListener('abort',abort);}
   }finally{await pdf.destroy();}
 }
@@ -765,7 +794,10 @@ async function appendModuleDocuments(view,name,signal) {
   function startThumbnails(){
     while(thumbnailWorkers<3 && thumbnailQueue.length && !signal.aborted){
       const job=thumbnailQueue.shift();thumbnailWorkers++;
-      void privateDocumentThumbnail(job.file,signal).then(job.resolve,job.reject).finally(()=>{thumbnailWorkers--;startThumbnails();});
+      void privateDocumentThumbnail(job.file,signal,certificates).catch(error=>{
+        if (!certificates || signal.aborted) throw error;
+        return privateDocumentThumbnail(job.file,signal);
+      }).then(job.resolve,job.reject).finally(()=>{thumbnailWorkers--;startThumbnails();});
     }
   }
   function thumbnailFor(file){
@@ -790,12 +822,19 @@ async function appendModuleDocuments(view,name,signal) {
       thumbnail.append(thumbnailStatus);preview.append(thumbnail,node('span','View PDF','document-thumbnail-action'));
       preview.onclick=()=>void previewPrivateDocument(file,signal,title);
       row.append(preview,label);list.append(row);
-      void thumbnailFor(file).then(url=>{
+      void thumbnailFor(file).then(({url,date})=>{
         if(signal.aborted||!row.isConnected)return;
         const image=document.createElement('img');image.alt='First page of '+title;image.referrerPolicy='no-referrer';image.decoding='async';
         image.onload=()=>thumbnailStatus.remove();
         image.onerror=()=>{image.remove();thumbnailStatus.textContent='Open PDF to preview';};
         image.src=url;thumbnail.prepend(image);
+        if (certificates && date) {
+          thumbnail.classList.add('certificate-thumbnail-dated');
+          const formatted = new Intl.DateTimeFormat('en-US', {dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+          const stamp = node('time', formatted, 'certificate-thumbnail-date');
+          stamp.dateTime = date;
+          thumbnail.append(stamp);
+        }
       }).catch(()=>{if(!signal.aborted)thumbnailStatus.textContent='Open PDF to preview';});
     }
     if(!filtered.length)list.append(node('p',files.length?'No matching documents.':'No PDFs filed in this module yet.'));
