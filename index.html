@@ -683,18 +683,32 @@ main.portal-workspace{position:relative;isolation:isolate}
   height:min(100%,820px);
   z-index:-1;
   pointer-events:none;
-  background-image:linear-gradient(to bottom,#d9dcdfb8 0%,#d9dcdfc9 58%,var(--canvas) 100%),var(--workspace-photo,none);
+  background-image:linear-gradient(to bottom,#c3c7cbb0 0%,#c9cdd1c2 58%,var(--canvas) 100%),var(--workspace-photo,none);
   background-size:cover;
   background-position:center;
   background-repeat:no-repeat;
+}
+.workspace-photo-label{
+  position:fixed;
+  bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  left:calc(var(--rail) + 12px + env(safe-area-inset-left,0px));
+  z-index:1;
+  max-width:calc(100vw - var(--rail) - 40px);
+  padding:4px 9px;
+  border-radius:5px;
+  background:#25292d;
+  color:#fff;
+  font-size:.75rem;
+  line-height:1.4;
+  pointer-events:none;
 }
 @media (max-width:690px){
   .portal-workspace::before{height:min(100%,580px)}
 }
 @media print{
-  .portal-workspace::before{display:none}
+  .portal-workspace::before,.workspace-photo-label{display:none}
 }
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div></main><script>const el = id => document.getElementById(id);
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -1391,34 +1405,48 @@ const routes = new Map([
   ['Onboarding','employee-resources/onboarding/'],
   ['Triton 360','employee-resources/triton-360/']
 ]);
-// One quiet background per section, using product photos shipped with the portal.
-const workspacePhotos = new Map([
-  ['Dashboard','quartzite'],
-  ['Daily Work','granite'],
-  ['People & Training','limestone'],
-  ['Records & Resources','marble'],
-  ['Inventory','tile'],
-  ['Purchasing','kitchen-sink'],
-  ['Shipment Tracker','porcelain'],
-  ['Shipping ETA','onyx'],
-  ['Task Tracker','quartz'],
-  ['Device Inventory','fabrication-tools'],
-  ['Device Setup Queue','polishing-tools'],
-  ['Employee Onboarding & Offboarding','ceramic'],
-  ['Branch Directory','travertine'],
-  ['Outbound Mail','soapstone'],
-  ['Accounts','soapstone'],
-  ['Club Records','precious-stone'],
-  ['Standard Operating Procedures','fabrication-tools'],
-  ['KnowBe4','ceramic'],
-  ['Employee Resources','bar-sink'],
-  ['Handbook','limestone'],
-  ['Onboarding','ceramic'],
-  ['Triton 360','porcelain'],
-  ['Files - Todd','marble'],
-  ['Todd Documents','quartz'],
-  ['My Certificates','quartzite']
-]);
+const workspacePhotos = [
+  ['quartzite', 'Quartzite'],
+  ['kitchen-sink', 'Undermount kitchen sink'],
+  ['granite', 'Granite'],
+  ['polishing-tools', 'Diamond core bits and stone polisher'],
+  ['marble', 'Marble'],
+  ['ceramic', 'Ceramic tile'],
+  ['bar-sink', 'Stainless steel bar sink'],
+  ['soapstone', 'Soapstone'],
+  ['travertine', 'Travertine'],
+  ['fabrication-tools', 'Diamond saw blade and polishing discs'],
+  ['onyx', 'Onyx'],
+  ['porcelain', 'Porcelain slab'],
+  ['precious-stone', 'Precious stone · Agate'],
+  ['quartz', 'Engineered quartz'],
+  ['limestone', 'Limestone'],
+  ['tile', 'Square tile']
+];
+const workspacePhotoKey = 'triton.workspace-photo.next';
+let workspacePhotoPath;
+let nextWorkspacePhoto = 0;
+try {
+  const saved = Number(sessionStorage.getItem(workspacePhotoKey));
+  if (Number.isInteger(saved) && saved >= 0 && saved < workspacePhotos.length) nextWorkspacePhoto = saved;
+} catch {
+  // Rotation still works during navigation when storage is unavailable.
+}
+
+function rotateWorkspacePhoto(path) {
+  if (path === workspacePhotoPath) return;
+  workspacePhotoPath = path;
+  const [file, label] = workspacePhotos[nextWorkspacePhoto];
+  const url = new URL('assets/backgrounds/' + file + '.webp', portalRoot);
+  document.querySelector('.portal-workspace').style.setProperty('--workspace-photo', 'url("' + url.href + '")');
+  el('workspacePhotoLabel').textContent = label;
+  nextWorkspacePhoto = (nextWorkspacePhoto + 1) % workspacePhotos.length;
+  try {
+    sessionStorage.setItem(workspacePhotoKey, String(nextWorkspacePhoto));
+  } catch {
+    // Keep the next image in memory.
+  }
+}
 
 const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
@@ -1437,9 +1465,7 @@ let newsletterActive;
 
 function selectRoute() {
   const route = routeNames.get(location.pathname) ?? 'Dashboard';
-  const photo = workspacePhotos.get(route) ?? workspacePhotos.get('Dashboard');
-  const photoUrl = new URL('assets/backgrounds/' + photo + '.webp', portalRoot);
-  document.querySelector('.portal-workspace').style.setProperty('--workspace-photo', 'url("' + photoUrl.href + '")');
+  rotateWorkspacePhoto(location.pathname);
   newsletterActive = route === 'Triton 360';
   current = newsletterActive || route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
   resourceIndex = route === 'Onboarding' ? 1 : 0;
