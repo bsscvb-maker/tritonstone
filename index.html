@@ -609,6 +609,7 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-copy{display:grid;gap:5px;padding:9px 10px 10px;font-size:.89rem;color:#38444d}
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
 .records-hub-back{margin-bottom:10px}
+.todd-document-link{color:inherit;font-weight:650;text-decoration:underline;padding:6px 0;overflow-wrap:anywhere}
 
 .speedship-alerts{position:fixed;z-index:1000;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:75vh;overflow:auto;color:#f6f2eb}
 .speedship-alert{margin:8px 0;padding:16px;border:1px solid #f3a447;border-radius:10px;background:#201b17;box-shadow:0 5px 18px #0008}
@@ -1304,6 +1305,7 @@ const routes = new Map([
   ['People & Training','people-training/'],
   ['Records & Resources','records/'],
   ['Files - Todd','files-todd/'],
+  ['Todd Documents','files-todd/documents/'],
   ['My Certificates','certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
@@ -1392,8 +1394,7 @@ const collectionHubs = {
   }
 };
 
-function renderCollectionHub(view, title) {
-  const {description, folders} = collectionHubs[title];
+function renderCollectionHub(view, title, {description, folders} = collectionHubs[title]) {
   const page = node('section', '', 'records-hub');
   const hero = node('header', '', 'records-hub-heading');
   hero.append(node('h1', title), node('p', description));
@@ -1429,6 +1430,45 @@ function renderCollectionHub(view, title) {
   view.append(page);
 }
 
+
+const toddFilesHub = {
+  description: 'Your certificates and personal work documents.',
+  folders: [
+    ['My Certificates', 'My Certificates', 'View and download your training certificates.', 'training'],
+    ['Documents', 'Todd Documents', 'Open your other saved work files.', 'reference']
+  ]
+};
+
+async function renderToddDocuments(view, signal) {
+  const panel = node('section', '', 'module-documents');
+  const status = node('p', 'Loading private documents…');
+  status.setAttribute('role', 'status');
+  const list = node('div', '', 'module-documents-list');
+  panel.append(status, list);
+  view.append(panel);
+  try {
+    const token = await operationsToken();
+    const files = await listPrivateFolderDocuments(['Files - Todd','Documents'], token, signal, 0, /./);
+    signal.throwIfAborted();
+    let count = 0;
+    for (const file of files.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!/^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(file.webUrl || '')) continue;
+      const link = node('a', file.name, 'todd-document-link');
+      link.href = file.webUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const row = node('article', '', 'module-document-row');
+      row.append(link);
+      list.append(row);
+      count++;
+    }
+    status.textContent = count
+      ? count + (count === 1 ? ' private document' : ' private documents')
+      : 'No documents filed yet. Save work files in your private OneDrive under Triton Management Portal / Files - Todd / Documents.';
+  } catch (error) {
+    if (!signal.aborted) status.textContent = error.message;
+  }
+}
 
 function renderReferenceLibrary(view, signal) {
   operationHero(view, 'Reference Library', 'Equipment manuals, setup guides, and work procedures.');
@@ -1472,11 +1512,11 @@ function render() {
   const parentHub = Object.keys(collectionHubs).find(name =>
     collectionHubs[name].folders.some(([, route]) => route === collectionRoute)
   );
-  const personalFiles = current === 'Files - Todd' || current === 'My Certificates';
+  const personalFiles = current === 'Files - Todd' || toddFilesHub.folders.some(([, route]) => route === current);
   const canViewToddFiles = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com';
   const activeModule = personalFiles ? 'Files - Todd' : parentHub || current;
   function navButton(name) {
-    const label = name === 'Standard Operating Procedures' ? 'Reference Library' : name;
+    const label = {'Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
     const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph, 'nav-icon');
@@ -1529,20 +1569,20 @@ function render() {
       go('Dashboard');
       return;
     }
-    operationHero(view, 'Files - Todd', 'Private files and training certificates.');
-    const tabs = node('nav', '', 'reference-tabs');
-    tabs.setAttribute('aria-label','Files - Todd');
-    const link = node('a','My Certificates');
-    link.href = new URL(routes.get('My Certificates'),portalRoot).href;
-    if (current === 'My Certificates') link.setAttribute('aria-current','page');
-    link.onclick = event => {
-      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      go('My Certificates');
-    };
-    tabs.append(link);
-    view.append(tabs);
-    if (current === 'My Certificates') void appendModuleDocuments(view, current, resourceRequest.signal);
+    if (current === 'Files - Todd') {
+      renderCollectionHub(view, 'Todd Files', toddFilesHub);
+    } else {
+      const back = node('button', 'Todd Files', 'records-hub-back');
+      back.onclick = () => go('Files - Todd');
+      view.append(back);
+      if (current === 'My Certificates') {
+        operationHero(view, 'My Certificates', 'View and download your training certificates.');
+        void appendModuleDocuments(view, current, resourceRequest.signal);
+      } else {
+        operationHero(view, 'Documents', 'Open files from your private OneDrive collection.');
+        void renderToddDocuments(view, resourceRequest.signal);
+      }
+    }
   }
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') {
@@ -3033,7 +3073,7 @@ updateTritonActivity();
     "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials.",
     "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
     "People & Training": "Open employee transition checklists and security training reports.",
-    "Files - Todd": "Open your private files and training certificates."
+    "Todd Files": "Open your private documents and training certificates."
   };
   const selector = "button:not(.brand)";
   const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
