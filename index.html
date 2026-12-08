@@ -611,8 +611,8 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-back{margin-bottom:10px}
 .certificate-page-title{margin-bottom:14px}
 .certificate-page-title h1{margin:0}
-.document-thumbnail.certificate-thumbnail-dated{padding-bottom:32px}
-.certificate-thumbnail-date{position:absolute;bottom:7px;left:4px;right:4px;color:#000;font-size:13px;line-height:1.25;text-align:center;font-weight:750}
+.certificate-preview .document-thumbnail{align-items:end;padding-bottom:0}
+.certificate-preview .document-thumbnail-action{color:#fff}
 .module-documents-heading.certificates-toolbar{gap:8px;margin-bottom:12px}
 .module-documents-heading.certificates-toolbar input{flex:1 1 240px;width:100%;max-width:440px;margin:0}
 .module-documents-heading.certificates-toolbar button{margin-left:auto}
@@ -815,11 +815,12 @@ async function appendModuleDocuments(view,name,signal) {
       const title=certificates?certificateTitle(file.name):file.name.replace(/\.pdf$/i,'');
       label.append(node('h3',title));
       if(!certificates)label.append(node('small',file.category));
-      const preview=node('button','','document-thumbnail-button');
+      const preview=node('button','',certificates?'document-thumbnail-button certificate-preview':'document-thumbnail-button');
       preview.setAttribute('aria-label','View PDF: '+title);
       const thumbnail=node('div','','document-thumbnail');
       const thumbnailStatus=node('span','Loading preview…','document-thumbnail-status');thumbnailStatus.setAttribute('role','status');
-      thumbnail.append(thumbnailStatus);preview.append(thumbnail,node('span','View PDF','document-thumbnail-action'));
+      const action = node('span', certificates ? 'Date unavailable' : 'View PDF', 'document-thumbnail-action');
+      thumbnail.append(thumbnailStatus);preview.append(thumbnail,action);
       preview.onclick=()=>void previewPrivateDocument(file,signal,title);
       row.append(preview,label);list.append(row);
       void thumbnailFor(file).then(({url,date})=>{
@@ -829,11 +830,10 @@ async function appendModuleDocuments(view,name,signal) {
         image.onerror=()=>{image.remove();thumbnailStatus.textContent='Open PDF to preview';};
         image.src=url;thumbnail.prepend(image);
         if (certificates && date) {
-          thumbnail.classList.add('certificate-thumbnail-dated');
           const formatted = new Intl.DateTimeFormat('en-US', {dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
-          const stamp = node('time', formatted, 'certificate-thumbnail-date');
+          const stamp = node('time', formatted);
           stamp.dateTime = date;
-          thumbnail.append(stamp);
+          action.replaceChildren(stamp);
         }
       }).catch(()=>{if(!signal.aborted)thumbnailStatus.textContent='Open PDF to preview';});
     }
