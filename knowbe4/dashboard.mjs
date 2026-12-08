@@ -749,7 +749,7 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   if (getToken) {
     const switcher = text('div', undefined, 'kb-controls kb-no-print');
     const historyButton = text('button', 'Monthly history');
-    const manualButton = text('button', 'Match Training to Roster');
+    const manualButton = text('button', 'Roster Match');
     const historyPanel = text('div', undefined, 'kb-history');
     const manualPanel = text('div', undefined, 'kb-history');
     let started = false;
