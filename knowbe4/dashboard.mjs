@@ -303,19 +303,40 @@ function printOverview(entry, winners, locations) {
   return page;
 }
 
+function whenNear(element, callback) {
+  if (typeof IntersectionObserver === 'undefined') {
+    const timer = setTimeout(() => { if (element.isConnected) callback(); }, 0);
+    return () => clearTimeout(timer);
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    if (element.isConnected) callback();
+  }, {rootMargin: '160px'});
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
+const overviewObservers = new WeakMap();
+
 function monthOverview(output, entry) {
+  overviewObservers.get(output)?.();
   const counts = entry.detail?.report.summary ?? entry.counts ?? (!entry.file && !entry.checking ? emptyCounts : null);
   const banner = text('header', undefined, 'kb-month-banner');
   const heading = text('h2', labelMonth(entry.key) + ' overview');
   banner.append(heading);
   if (entry.detail) {
     const locations = entry.detail.report.locations.filter(location => location.winner).length;
-    const rate = counts.total ? Math.round(counts.Completed * 100 / counts.total) : 0;
-    banner.append(text('p', rate + '% complete · ' + locations + (locations === 1 ? ' location at 100%' : ' locations at 100%')));
+    const rate = rateLabel(counts.Completed, counts.total);
+    const reportDate = entry.day ? ' · Export ' + new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', timeZone: 'UTC'
+    }).format(entry.day) : '';
+    banner.append(text('p', rate + ' complete · ' + locations +
+      (locations === 1 ? ' location at 100%' : ' locations at 100%') + reportDate));
   }
   const stats = overviewMetrics(counts);
   if (!entry.detail) {
-    const message = entry.error || (entry.checking ? 'Checking SharePoint for the latest report…'
+    const message = entry.error || (entry.checking ? (entry.counts ? 'Last checked totals. Checking SharePoint for updates…' : 'Checking SharePoint for the latest report…')
       : !entry.file ? 'No SharePoint workbook is available for this month.' : 'Loading winners and roster details…');
     output.replaceChildren(banner, stats, text('p', message));
     return;
@@ -346,29 +367,47 @@ function monthOverview(output, entry) {
   deltas.append(deltasHeading);
   const deltasBody = text('div', undefined, 'kb-card kb-deltas-body');
   deltas.append(deltasBody);
-  if (hasRoster) {
-    const focus = report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
-      .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
-    if (focus.length) deltasBody.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
-      focus.map(row => [row.name, row.activeName, row.status, row.campaignEmail, row.activeEmail,
-        row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review])));
-    else deltasBody.append(text('p', 'No roster differences requiring review.'));
-  } else deltasBody.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
   const controls = text('div', undefined, 'kb-controls kb-no-print');
   const print = text('button', 'Print overview');
-  print.onclick = () => window.print();
+  print.onclick = () => {
+    printable.dispatchEvent(new Event('kb-prepare-print'));
+    window.print();
+  };
   controls.append(print);
   const awards = text('section', undefined, 'kb-awards');
   awards.append(text('h2', 'Campaign winners', 'kb-section-banner kb-awards-heading'), spotlight);
-  const locations = locationPerformance(report);
+  let locations;
+  const getLocations = () => locations ??= locationPerformance(report);
   const performance = text('section', undefined, 'kb-performance');
   performance.append(text('h2', 'Location performance', 'kb-section-banner'));
   const performanceBody = text('div', undefined, 'kb-card');
-  performanceBody.append(text('p', 'Compared with the company completion rate of ' +
-    rateLabel(report.summary.Completed, report.summary.total) + ' for this month.'));
-  performanceBody.append(locations.length ? performanceTable(locations) : text('p', 'No location-level results are available.'));
   performance.append(performanceBody);
-  output.replaceChildren(banner, stats, awards, deltas, performance, controls, printOverview(entry, winners, locations));
+  const printable = text('div', undefined, 'kb-print-overview');
+  printable.addEventListener('kb-prepare-print', () => {
+    printable.replaceChildren(printOverview(entry, winners, getLocations()));
+  }, {once: true});
+  deltasBody.append(text('p', 'Loading roster deltas when you scroll here…'));
+  performanceBody.append(text('p', 'Loading location results when you scroll here…'));
+  output.replaceChildren(banner, stats, awards, deltas, performance, controls, printable);
+
+  const stopDeltas = whenNear(deltas, () => {
+    deltasBody.replaceChildren();
+    if (hasRoster) {
+      const focus = report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
+        .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
+      if (focus.length) deltasBody.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
+        focus.map(row => [row.name, row.activeName, row.status, row.campaignEmail, row.activeEmail,
+          row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review])));
+      else deltasBody.append(text('p', 'No roster differences requiring review.'));
+    } else deltasBody.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
+  });
+  const stopPerformance = whenNear(performance, () => {
+    performanceBody.replaceChildren(text('p', 'Compared with the company completion rate of ' +
+      rateLabel(report.summary.Completed, report.summary.total) + ' for this month.'));
+    const rows = getLocations();
+    performanceBody.append(rows.length ? performanceTable(rows) : text('p', 'No location-level results are available.'));
+  });
+  overviewObservers.set(output, () => { stopDeltas(); stopPerformance(); });
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
@@ -393,6 +432,13 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const table = text('div', undefined, 'kb-table-scroll');
   table.hidden = true;
   const output = text('div', undefined, 'kb-output');
+  const preparePrint = () => output.querySelector(':scope > .kb-print-overview')?.dispatchEvent(new Event('kb-prepare-print'));
+  window.addEventListener('beforeprint', preparePrint, {signal});
+  let stopHistory;
+  signal.addEventListener('abort', () => {
+    overviewObservers.get(output)?.();
+    stopHistory?.();
+  }, {once: true});
   const period = text('div', undefined, 'kb-period kb-no-print');
   const monthSelect = text('select');
   const yearSelect = text('select');
@@ -410,6 +456,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   panel.append(period, output, card);
   const archive = sharePointArchive(signal, cacheScope);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
+  const previewKey = key + '.latest';
   function cacheFromSession() {
     try { return new Map(JSON.parse(sessionStorage.getItem(key) || '[]')); }
     catch { return new Map(); }
@@ -554,7 +601,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     await entry.pending;
     entry.pending = null;
     if (signal.aborted) return;
-    if (detail && overviewReady) draw();
+    if (detail && overviewReady && !table.hidden) draw();
     if (selected === entry.key) {
       if (entry.detail) {
         overviewCache.set(detailKey(entry.file), entry.detail);
@@ -565,19 +612,43 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     }
   }
 
+  async function loadHistory(exports, initial) {
+    table.hidden = false;
+    draw();
+    const pending = exports.filter(entry => !entry.counts && entry !== initial);
+    if (pending.length) status.textContent = 'Checking older months…';
+    for (let i = 0; i < pending.length; i++) {
+      await fetchEntry(pending[i]);
+      if (signal.aborted) return;
+      draw();
+    }
+    try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
+    const loaded = exports.filter(entry => entry.counts).length;
+    const missing = timeline.length - exports.length;
+    const unavailable = exports.filter(entry => entry.error).length;
+    status.textContent = loaded + ' monthly reports loaded' +
+      (missing ? ' · ' + missing + ' months without an export' : '') +
+      (unavailable ? ' · ' + unavailable + ' exports could not be read' : '') + '.';
+  }
+
   async function load(interactive = false) {
     refresh.disabled = connect.disabled = true;
     refresh.hidden = true;
     connect.hidden = true;
     status.textContent = 'Checking SharePoint for monthly exports…';
     table.hidden = true;
+    stopHistory?.();
     overviewReady = false;
     monthSelect.disabled = yearSelect.disabled = true;
     const current = currentMonth();
     const recent = recentMonths.get(cacheScope);
     const cached = timeline.find(entry => entry.key === selected && entry.detail) ||
       (recent?.key === current ? recent : undefined);
-    monthOverview(output, cached || {key: selected || current, checking: true});
+    let preview;
+    try { preview = JSON.parse(sessionStorage.getItem(previewKey) || 'null'); } catch {}
+    const previewMonth = selected || preview?.key || current;
+    monthOverview(output, cached || {key: previewMonth, checking: true,
+      counts: preview?.key === previewMonth ? preview.counts : undefined});
     try {
       library = import(parserUrl);
       void library.catch(() => {});
@@ -594,6 +665,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
       for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
       for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
+      const selectedWasSet = Boolean(selected);
       const initial = timeline.find(entry => entry.key === selected) || exports.find(entry => entry.key <= current) || exports[0];
       if (initial.file) initial.detail = overviewCache.get(detailKey(initial.file));
       show(initial);
@@ -603,21 +675,12 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 
       overviewReady = true;
       syncPeriod();
-      table.hidden = false;
-      draw();
-      const pending = exports.filter(entry => !entry.counts && entry !== initial);
-      if (pending.length) status.textContent = 'Checking older months…';
-      for (let i = 0; i < pending.length; i += 3) {
-        await Promise.all(pending.slice(i, i + 3).map(entry => fetchEntry(entry)));
-        signal.throwIfAborted();
-        draw();
+      if (!initial.error && initial.counts && !selectedWasSet) {
+        try { sessionStorage.setItem(previewKey, JSON.stringify({key: initial.key, counts: initial.counts})); } catch {}
       }
       try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
-      const loaded = exports.filter(entry => entry.counts).length;
-      const missing = timeline.length - exports.length;
-      status.textContent = loaded + ' monthly reports loaded' +
-        (missing ? ' · ' + missing + ' months without an export' : '') +
-        (loaded < exports.length ? ' · ' + (exports.length - loaded) + ' exports could not be read' : '') + '.';
+      status.textContent = 'Older months load when you scroll to Monthly history.';
+      stopHistory = whenNear(card, () => { void loadHistory(exports, initial); });
     } catch (error) {
       if (signal.aborted) return;
       const needsAccess = error.name === 'InteractionRequiredAuthError' ||
