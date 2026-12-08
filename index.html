@@ -667,19 +667,22 @@ function node(tag,text,cls) {
 const portalRoot = new URL('/tritonstone/',location.origin);
 
 
+const toddFiles = "Todd’s Files";
+const toddFolder = "Todd's Files";
+const trainingFolder = ['Employee Resources','Training'];
+
 const moduleDocumentFolders = {
   'Branch Directory':[['Branch Directory']],
   'Club Records':[['Computer Inventory']],
   'Employee Onboarding & Offboarding':[['Employee Onboarding & Offboarding']],
-  'My Certificates':[['Employee Resources','Training']],
   'Standard Operating Procedures':[['Standard Operating Procedures'],['AT&T Device Management']],
   'Purchasing':[['Purchasing']],
   'Shipment Tracker':[['Shipment Tracker']],
   'Task Tracker':[['Task Tracker']]
 };
-async function listPrivateFolderDocuments(segments,token,signal,depth=0,extensions=/\.pdf$/i) {
+async function listPrivateFolderDocuments(segments,token,signal,depth=0,extensions=/\.pdf$/i,driveFolder='Triton Management Portal') {
   if(depth>5)return [];
-  const path=['Triton Management Portal',...segments].map(encodeURIComponent).join('/');
+  const path=[driveFolder,...segments].map(encodeURIComponent).join('/');
   let url='https://graph.microsoft.com/v1.0/me/drive/root:/'+path+':/children?$select=id,name,file,folder,size,webUrl,createdDateTime';
   const files=[];
   while(url){
@@ -688,8 +691,8 @@ async function listPrivateFolderDocuments(segments,token,signal,depth=0,extensio
     if(!response.ok)throw Error('OneDrive documents could not load ('+response.status+').');
     const data=await response.json();
     for(const item of data.value||[]){
-      if(item.folder && !/^[_\.]/.test(item.name))files.push(...await listPrivateFolderDocuments([...segments,item.name],token,signal,depth+1,extensions));
-      else if(item.file && extensions.test(item.name))files.push({...item,category:segments.join(' / ')});
+      if(item.folder && !/^[_\.]/.test(item.name))files.push(...await listPrivateFolderDocuments([...segments,item.name],token,signal,depth+1,extensions,driveFolder));
+      else if(item.file && extensions.test(item.name))files.push({...item,category:segments.join(' / ') || driveFolder});
     }
     url=data['@odata.nextLink']||null;
     if(url && !url.startsWith('https://graph.microsoft.com/v1.0/'))throw Error('Unexpected document pagination address.');
@@ -727,13 +730,18 @@ async function privateDocumentThumbnail(file,signal){
   }finally{await pdf.destroy();}
 }
 async function appendModuleDocuments(view,name,signal) {
-  const roots=moduleDocumentFolders[name];if(!roots)return;
+  const isToddFiles = name === toddFiles;
+  if (isToddFiles && !canOpenToddFiles()) return;
+  const roots = isToddFiles ? [trainingFolder] : moduleDocumentFolders[name];
+  if (!roots) return;
+  const validateOwner = isToddFiles ? canOpenToddFiles : undefined;
   const panel=node('section','','module-documents');
   const heading=node('div','','module-documents-heading');const refresh=node('button','Refresh documents');
-  heading.append(node('h2',name==='My Certificates'?'Training certificates':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
-  const search=document.createElement('input');search.type='search';search.placeholder='Search documents';search.setAttribute('aria-label','Search reference documents');
+  heading.append(node('h2',isToddFiles?'Saved files':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
+  const search=document.createElement('input');search.type='search';search.placeholder='Search documents';search.setAttribute('aria-label','Search documents');
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
   const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
+  if (isToddFiles) addToddFolderControl(panel, heading, signal);
   let files=[];
   const thumbnailCache=new Map();
   const thumbnailQueue=[];let thumbnailWorkers=0;
@@ -756,6 +764,13 @@ async function appendModuleDocuments(view,name,signal) {
     for(const file of filtered){
       const row=node('article','','module-document-row');const label=node('div');
       label.append(node('h3',file.name.replace(/\.pdf$/i,'')),node('small',file.category));
+      if (!/\.pdf$/i.test(file.name)) {
+        const open = oneDriveLink('Open in OneDrive', file.webUrl);
+        if (open) label.append(open);
+        row.append(label);
+        list.append(row);
+        continue;
+      }
       const preview=node('button','','document-thumbnail-button');
       preview.setAttribute('aria-label','View PDF: '+file.name.replace(/\.pdf$/i,''));
       const thumbnail=node('div','','document-thumbnail');
@@ -771,16 +786,76 @@ async function appendModuleDocuments(view,name,signal) {
         image.src=url;thumbnail.prepend(image);
       }).catch(()=>{if(!signal.aborted)thumbnailStatus.textContent='Open PDF to preview';});
     }
-    if(!filtered.length)list.append(node('p',files.length?'No matching documents.':'No PDFs filed in this module yet.'));
+    if(!filtered.length)list.append(node('p',files.length?'No matching documents.':isToddFiles?'No files saved yet.':'No PDFs filed in this module yet.'));
   }
   async function load(){
     refresh.disabled=true;status.textContent='Loading private documents…';
-    try{const token=await operationsToken();const batches=await Promise.all(roots.map(root=>listPrivateFolderDocuments(root,token,signal)));signal.throwIfAborted();files=[...new Map(batches.flat().map(file=>[file.id,file])).values()].sort((a,b)=>a.name.localeCompare(b.name));status.textContent=files.length+' private PDFs';draw();}
+    try {
+      const token = await operationsToken(false, validateOwner);
+      signal.throwIfAborted();
+      const requests = roots.map(root => listPrivateFolderDocuments(root,token,signal));
+      if (isToddFiles) requests.push(listPrivateFolderDocuments([],token,signal,0,/./,toddFolder));
+      const batches = await Promise.all(requests);
+      signal.throwIfAborted();
+      files = [...new Map(batches.flat().map(file => [file.id,file])).values()].sort((a,b) => a.name.localeCompare(b.name));
+      status.textContent = files.length + (isToddFiles ? ' files' : ' private PDFs');
+      draw();
+    }
     catch(error){if(!signal.aborted)status.textContent=error.message;}
     finally{refresh.disabled=false;}
   }
   search.oninput=draw;refresh.onclick=load;await load();
 }
+function oneDriveLink(label, url) {
+  if (!url || new URL(url).protocol !== 'https:') return;
+  const link = node('a', label);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function addToddFolderControl(panel, heading, signal) {
+  const button = node('button', 'Add files with OneDrive');
+  const feedback = node('p', '');
+  feedback.setAttribute('role', 'status');
+  heading.append(button);
+  panel.append(feedback);
+  button.onclick = async () => {
+    button.disabled = true;
+    feedback.textContent = 'Opening your OneDrive folder…';
+    try {
+      const path = 'root:/' + encodeURIComponent(toddFolder);
+      const readToken = await operationsToken(false, canOpenToddFiles);
+      let response = await fetch('https://graph.microsoft.com/v1.0/me/drive/' + path, {
+        headers: {Authorization: 'Bearer ' + readToken}, cache: 'no-store', signal
+      });
+      if (response.status === 404) {
+        const writeToken = await operationsToken(true, canOpenToddFiles);
+        response = await fetch('https://graph.microsoft.com/v1.0/me/drive/root/children', {
+          method: 'POST',
+          headers: {Authorization: 'Bearer ' + writeToken, 'Content-Type': 'application/json'},
+          body: JSON.stringify({name: toddFolder, folder: {}, '@microsoft.graph.conflictBehavior': 'fail'}),
+          signal
+        });
+        if (response.status === 409) response = await fetch('https://graph.microsoft.com/v1.0/me/drive/' + path, {
+          headers: {Authorization: 'Bearer ' + readToken}, cache: 'no-store', signal
+        });
+      }
+      if (!response.ok) throw Error('OneDrive could not open your folder (' + response.status + ').');
+      const folder = await response.json();
+      const link = folder.folder && oneDriveLink('Open your OneDrive folder', folder.webUrl);
+      if (!link) throw Error('OneDrive did not return a folder. Check the OneDrive item named ' + toddFolder + '.');
+      signal.throwIfAborted();
+      feedback.replaceChildren(link, ' and upload your files. Then return here and select Refresh documents.');
+    } catch (error) {
+      if (!signal.aborted) feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 async function previewPrivateDocument(file,signal){
   const dialog=document.createElement('dialog');dialog.className='private-pdf-dialog';
   const controls=node('div','','private-pdf-controls');const title=node('h2',file.name.replace(/\.pdf$/i,''));
@@ -837,10 +912,20 @@ const operationModules = {
   'Standard Operating Procedures': {path:'procedures/',icon:'▤',description:'Searchable instructions for recurring work.',fields:['Procedure','Category','Owner','Review date','Instructions'],statuses:[]}
 };
 const operationsEndpoint = (name, fileName = 'operations-'+operationModules[name].path.replace('/','')+'.json') => 'https://graph.microsoft.com/v1.0/me/drive/root:/' + ['Triton Management Portal','_System Administration',fileName].map(encodeURIComponent).join('/');
-async function operationsToken(write=false) {
-  const request={scopes:write?['Files.ReadWrite']:graphScope,account:microsoftAccount};
-  try {return (await microsoft.acquireTokenSilent(request)).accessToken;}
-  catch(error) {if(write && error.name==='InteractionRequiredAuthError') return (await microsoft.acquireTokenPopup(request)).accessToken;throw error;}
+async function operationsToken(write=false, authorize) {
+  const account = microsoftAccount;
+  if (authorize && !authorize()) throw Error('This folder is available only to its owner.');
+  const request = {scopes:write?['Files.ReadWrite']:graphScope, account};
+  let result;
+  try { result = await microsoft.acquireTokenSilent(request); }
+  catch (error) {
+    if (!write || error.name !== 'InteractionRequiredAuthError') throw error;
+    result = await microsoft.acquireTokenPopup(request);
+  }
+  if (authorize && (!authorize() || result.account?.homeAccountId !== account.homeAccountId)) {
+    throw Error('Choose the same Triton work account you used to sign in.');
+  }
+  return result.accessToken;
 }
 async function readOperations(name,token,signal,fileName) {
   const response=await fetch(operationsEndpoint(name,fileName),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
@@ -1148,7 +1233,7 @@ const routes = new Map([
   ['Daily Work','daily-work/'],
   ['People & Training','people-training/'],
   ['Records & Resources','records/'],
-  ['My Certificates','certificates/'],
+  [toddFiles,'certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
   ['Accounts','accounts/'],
@@ -1161,7 +1246,7 @@ const routes = new Map([
 const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
 const requestedRoute = initialUrl.searchParams.get('portal-section');
-const entryRoute = new Map([['Computer & Device Inventory','Device Inventory'],['User Manuals','Club Records']]).get(requestedRoute) ?? requestedRoute;
+const entryRoute = new Map([['My Certificates',toddFiles],['Computer & Device Inventory','Device Inventory'],['User Manuals','Club Records']]).get(requestedRoute) ?? requestedRoute;
 if (entryRoute !== null && routes.has(entryRoute)) {
   initialUrl.pathname = new URL(routes.get(entryRoute),portalRoot).pathname;
   initialUrl.searchParams.delete('portal-section');
@@ -1319,7 +1404,7 @@ function render() {
   const activeModule = parentHub || current;
   function navButton(name) {
     const label = name === 'Standard Operating Procedures' ? 'Reference Library' : name;
-    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'My Certificates':'▧'}[name] || operationModules[name]?.icon;
+    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', [toddFiles]:'▧'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph, 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -1328,7 +1413,7 @@ function render() {
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),navButton('My Certificates'));
+  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),...(canOpenToddFiles() ? [navButton(toddFiles)] : []));
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
@@ -1366,8 +1451,15 @@ function render() {
   }
   if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
   else if (current === 'Dashboard') renderDashboard(view);
-  else if (current === 'My Certificates') {
-    operationHero(view, 'My Certificates', 'View and download your saved training certificates.');
+  else if (current === toddFiles) {
+    if (!canOpenToddFiles()) {
+      const home = new URL(routes.get('Dashboard'), portalRoot);
+      history.replaceState(history.state, '', home);
+      selectRoute();
+      render();
+      return;
+    }
+    operationHero(view, toddFiles, 'Open your saved files and training certificates from your work OneDrive.');
     void appendModuleDocuments(view, current, resourceRequest.signal);
   }
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
@@ -1953,6 +2045,10 @@ const resources = [
 let resourceRequest;
 let microsoft;
 let microsoftAccount;
+let toddFilesOwnerId;
+function canOpenToddFiles() {
+  return !!toddFilesOwnerId && microsoftAccount?.homeAccountId === toddFilesOwnerId;
+}
 const resourceCache = new Map();
 const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const oneDriveReady = guid.test(oneDriveConfig.tenantId) && guid.test(oneDriveConfig.clientId);
@@ -1962,7 +2058,7 @@ function clearResources() {
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
-  if (current === 'Employee Resources' || current === 'Accounts') el('view').replaceChildren();
+  toddFilesOwnerId = undefined;
 }
 
 class OneDriveFileError extends Error {}
@@ -2685,6 +2781,10 @@ function setLocked(locked) {
 }
 
 async function approvedAccount(account) {
+  return isToddAccount(account);
+}
+
+async function isToddAccount(account) {
   const tenant = oneDriveConfig.tenantId.toLowerCase();
   if (account?.tenantId?.toLowerCase() !== tenant || !account.username) return false;
   const input = new TextEncoder().encode(tenant + ':' + account.username.toLowerCase());
@@ -2701,14 +2801,21 @@ function endSession(message = '') {
   el('accountName').textContent = 'Account';
   el('authMessage').textContent = message;
   setLocked(true);
+  render();
   if (microsoft) {
     signIn.disabled = true;
     void microsoft.clearCache().catch(() => {}).finally(() => { signIn.disabled = false; });
   }
 }
 
-function startSession(account, expires) {
+async function startSession(account, expires) {
+  const isTodd = await isToddAccount(account);
+  if (expires <= Date.now()) {
+    endSession();
+    return;
+  }
   microsoftAccount = account;
+  toddFilesOwnerId = isTodd ? account.homeAccountId : undefined;
   sessionExpires = expires;
   el('accountName').textContent = account.username;
   el('authMessage').textContent = '';
@@ -2736,7 +2843,7 @@ signIn.onclick = async () => {
     }
     const expires = Date.now() + sessionDuration;
     sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
-    startSession(result.account,expires);
+    await startSession(result.account,expires);
   } catch {
     endSession('Microsoft sign-in did not complete. On iPhone, open the portal directly in Safari and try again.');
   } finally {
@@ -2768,7 +2875,7 @@ async function initializeMicrosoft() {
     if (await approvedAccount(account) && Number.isFinite(session.expires) && session.expires > Date.now()) {
       const auth = await microsoft.acquireTokenSilent({scopes:graphScope,account});
       if (await approvedAccount(auth.account) && auth.accessToken && session.expires > Date.now()) {
-        startSession(auth.account,session.expires);
+        await startSession(auth.account,session.expires);
         signIn.disabled = false;
         return;
       }
@@ -2857,7 +2964,7 @@ updateTritonActivity();
     "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials.",
     "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
     "People & Training": "Open employee transition checklists and security training reports.",
-    "My Certificates": "View and download your saved training certificates."
+    "Todd’s Files": "Open your saved files and training certificates from your work OneDrive."
   };
   const selector = "button:not(.brand)";
   const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
