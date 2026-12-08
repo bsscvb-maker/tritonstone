@@ -2521,4 +2521,102 @@ function updateTritonActivity(){
 new MutationObserver(updateTritonActivity).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled']});
 updateTritonActivity();
 
+</script><script>
+/* Sidebar module descriptions follow the BSSC portal tooltip style. */
+(() => {
+  const nav = document.querySelector("#nav");
+  if (!nav) return;
+  const descriptions = {
+    "Home": "Open the dashboard for module shortcuts and current follow-ups.",
+    "Accounts": "Find saved work accounts, copy sign-in details, and open system websites.",
+    "Employee Resources": "Find employee documents, guides, and other staff resources.",
+    "Club Records": "Find reference documents and user manuals in the records library.",
+    "KnowBe4": "Review security training completion, compare division progress, and look up past reports.",
+    "Inventory": "Compare annual branch inventory, count accuracy, and changes in inventory value.",
+    "Outbound Mail": "Review outbound packages, drop-off receipts, and carrier tracking numbers.",
+    "Purchasing": "Review purchase orders, supplier follow-ups, and approvals.",
+    "Shipment Tracker": "Track containers, arrival dates, and shipment follow-ups.",
+    "Task Tracker": "Review work priorities, deadlines, assignees, and completion status.",
+    "Device Inventory": "Find equipment by asset tag, assignment, branch, or deployment status.",
+    "Employee Onboarding & Offboarding": "Track employee transitions, equipment, access, and required documents.",
+    "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
+    "Standard Operating Procedures": "Search procedures and step-by-step instructions for recurring work."
+  };
+  const selector = "button:not(.brand)";
+  const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
+  const descriptionFor = control => Object.hasOwn(descriptions, keyFor(control))
+    ? descriptions[keyFor(control)] : '';
+  const tooltip = document.createElement('div');
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.hidden = true;
+  Object.assign(tooltip.style, {
+    position: 'fixed', zIndex: '10000', boxSizing: 'border-box',
+    width: 'min(320px, calc(100vw - 24px))', padding: '14px 16px',
+    border: '1px solid #4b5563', borderRadius: '6px', background: '#111827',
+    color: '#fff', boxShadow: '0 8px 24px #0005', font: '14px/1.5 Arial, sans-serif',
+    textAlign: 'left', pointerEvents: 'none'
+  });
+  const heading = document.createElement('strong');
+  heading.style.cssText = 'display:block;margin-bottom:4px;color:inherit';
+  const body = document.createElement('div');
+  tooltip.append(heading, body);
+  document.body.append(tooltip);
+
+  let hovered, focused, active;
+  function hide() {
+    tooltip.hidden = true;
+    active = null;
+  }
+  function show(control) {
+    if (!control || !nav.contains(control) || !descriptionFor(control)) return hide();
+    active = control;
+    const label = control.cloneNode(true);
+    label.querySelector(".nav-icon")?.remove();
+    heading.textContent = control.getAttribute('aria-label') || label.textContent.trim();
+    body.textContent = descriptionFor(control);
+    tooltip.hidden = false;
+    const bounds = control.getBoundingClientRect();
+    const {clientWidth, clientHeight} = document.documentElement;
+    tooltip.style.left = Math.max(12, Math.min(bounds.left, clientWidth - tooltip.offsetWidth - 12)) + 'px';
+    const below = bounds.bottom + 8;
+    const above = bounds.top - tooltip.offsetHeight - 8;
+    tooltip.style.top = (below + tooltip.offsetHeight <= clientHeight - 8 ? below : Math.max(8, above)) + 'px';
+  }
+  function prepare() {
+    for (const control of nav.querySelectorAll(selector)) {
+      const description = descriptionFor(control);
+      if (description) control.setAttribute('aria-description', description);
+    }
+    if (active && !nav.contains(active)) hide();
+  }
+  prepare();
+  new MutationObserver(prepare).observe(nav, {childList: true, subtree: true});
+  nav.addEventListener('pointerover', event => {
+    if (event.pointerType === 'touch') return;
+    const control = event.target.closest(selector);
+    if (!control || control.contains(event.relatedTarget)) return;
+    hovered = control;
+    show(control);
+  });
+  nav.addEventListener('pointerout', event => {
+    if (!hovered || !hovered.contains(event.target) || hovered.contains(event.relatedTarget)) return;
+    const wasActive = active === hovered;
+    hovered = null;
+    if (wasActive) show(focused);
+  });
+  nav.addEventListener('focusin', event => {
+    focused = event.target.closest(selector);
+    if (focused?.matches(':focus-visible')) show(focused);
+    else focused = null;
+  });
+  nav.addEventListener('focusout', () => {
+    const wasActive = active && active === focused;
+    focused = null;
+    if (wasActive) show(hovered);
+  });
+  document.addEventListener('click', hide, true);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+})();
 </script></html>
