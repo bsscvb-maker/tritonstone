@@ -21,6 +21,32 @@ export function summarizeTrends(timeline) {
   return {monthly, seasonal};
 }
 
+export function consistencyLeaders(timeline) {
+  const groups = new Map();
+  for (const entry of timeline) {
+    const seen = new Map();
+    for (const row of entry.locationCounts || []) {
+      const label = row.location.trim().replace(/\s+/g, ' ');
+      const key = label.toLowerCase();
+      if (!row.total || !label || key === 'location unavailable') continue;
+      const month = seen.get(key) ?? {location: label, completed: 0, total: 0};
+      month.completed += row.Completed;
+      month.total += row.total;
+      seen.set(key, month);
+    }
+    for (const [key, row] of seen) {
+      const group = groups.get(key) ?? {location: row.location, reported: 0, perfect: 0, assigned: 0};
+      group.reported++;
+      if (row.completed === row.total) group.perfect++;
+      group.assigned += row.total;
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()]
+    .filter(row => row.reported >= 2 && row.perfect === row.reported)
+    .sort((a, b) => b.reported - a.reported || b.assigned - a.assigned || a.location.localeCompare(b.location));
+}
+
 export async function printSection(title, subtitle, content, logoUrl) {
   const frame = document.createElement('iframe');
   frame.title = 'KnowBe4 print preview';
@@ -56,6 +82,10 @@ export async function printSection(title, subtitle, content, logoUrl) {
       .kb-season-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6pt;break-inside:avoid}
       .kb-season-cards>div{display:grid;padding:5pt;border:1px solid #bcc5cc}
       .kb-trend-note{font-size:8pt}
+      .kb-location-chart{display:grid;grid-template-columns:1fr 1fr;gap:10pt;break-inside:avoid}
+      .kb-location-chart h3{margin:5pt 0;font-size:10pt}
+      .kb-location-chart-row{display:grid;grid-template-columns:minmax(0,1fr) 47px 37px;align-items:center;gap:5pt;font-size:8pt;margin:2pt 0}
+      .kb-location-chart-row progress{width:100%;height:6px;accent-color:#38777e}
     `;
     printDocument.head.append(sheet);
     const header = printDocument.createElement('header');

@@ -179,3 +179,15 @@
 .kb-season-cards span{font-size:1.15rem;font-weight:750}
 .kb-season-cards small,.kb-trend-note{font-size:.78rem;color:#dee4ea}
 @media(max-width:540px){.kb-season-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.kb-section-banner.kb-section-heading{grid-template-columns:45px minmax(0,1fr) 45px}.kb-section-heading .kb-section-print{padding:4px 5px}}
+
+.kb-location-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:12px}
+.kb-location-layout>.kb-table-scroll{max-height:480px}
+.kb-location-layout thead{position:sticky;top:0;z-index:1}
+.kb-location-chart{display:grid;gap:10px;min-width:0}
+.kb-location-chart section{border:1px solid #56616a;border-radius:7px;background:#252d34;padding:8px}
+.kb-location-chart h3{font-size:.87rem;margin:0 0 6px;color:#edf2f5}
+.kb-location-chart-row{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(36px,1fr) 48px;align-items:center;gap:6px;padding:4px 0;font-size:.76rem}
+.kb-location-chart-row progress{width:100%;height:9px;accent-color:#71bba2}
+.kb-location-chart-row .kb-location-bar-low{accent-color:#e8a171}
+.kb-location-chart-row strong{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:850px){.kb-location-layout{grid-template-columns:minmax(0,1fr)}.kb-location-layout>.kb-table-scroll{max-height:360px}}

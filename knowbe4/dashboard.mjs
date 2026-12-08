@@ -1,4 +1,4 @@
-import {printSection, summarizeTrends} from './trends.mjs';
+import {consistencyLeaders, printSection, summarizeTrends} from './trends.mjs?v=2';
 import {compare, extractRows, findWorkbookWinner, matchLabels, statuses} from './report.mjs?v=4';
 import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs?v=2';
 
@@ -256,6 +256,30 @@ function performanceTable(locations) {
     }));
 }
 
+function locationChart(locations) {
+  const chart = text('div', undefined, 'kb-location-chart');
+  const maxPerGroup = Math.min(5, Math.ceil(locations.length / 2));
+  const top = locations.slice(-maxPerGroup).reverse();
+  const bottom = locations.slice(0, Math.min(5, locations.length - top.length));
+  for (const [label, rows, tone] of [['Highest completion', top, 'high'], ['Lowest completion', bottom, 'low']]) {
+    if (!rows.length) continue;
+    const group = text('section');
+    group.append(text('h3', label));
+    for (const location of rows) {
+      const line = text('div', undefined, 'kb-location-chart-row');
+      const name = text('span', location.location);
+      const bar = text('progress', undefined, 'kb-location-bar-' + tone);
+      bar.max = location.total;
+      bar.value = location.Completed;
+      bar.setAttribute('aria-label', location.location + ' completion');
+      line.append(name, bar, text('strong', rateLabel(location.Completed, location.total)));
+      group.append(line);
+    }
+    chart.append(group);
+  }
+  return chart;
+}
+
 const printLogo = new URL('./knowbe4-logo.webp', import.meta.url).href;
 
 function sectionPrintButton(label, title, subtitle, build) {
@@ -424,7 +448,8 @@ function monthOverview(output, entry) {
     const sheet = text('article');
     sheet.append(text('p', 'Company completion rate ' + rateLabel(report.summary.Completed, report.summary.total)));
     const rows = getLocations();
-    sheet.append(rows.length ? performanceTable(rows) : text('p', 'No location-level results are available.'));
+    if (rows.length) sheet.append(locationChart(rows), performanceTable(rows));
+    else sheet.append(text('p', 'No location-level results are available.'));
     return sheet;
   });
   const performanceBody = text('div', undefined, 'kb-card');
@@ -441,7 +466,11 @@ function monthOverview(output, entry) {
     performanceBody.replaceChildren(text('p', 'Compared with the company completion rate of ' +
       rateLabel(report.summary.Completed, report.summary.total) + ' for this month.'));
     const rows = getLocations();
-    performanceBody.append(rows.length ? performanceTable(rows) : text('p', 'No location-level results are available.'));
+    if (rows.length) {
+      const split = text('div', undefined, 'kb-location-layout');
+      split.append(performanceTable(rows), locationChart(rows));
+      performanceBody.append(split);
+    } else performanceBody.append(text('p', 'No location-level results are available.'));
   });
   overviewObservers.set(output, () => { stopDeltas(); stopPerformance(); });
 }
@@ -497,6 +526,19 @@ function trendContent(timeline, metric) {
     seasonCards.append(tile);
   }
   body.append(seasonCards, text('p', 'Season rates use completed entries divided by total entries across reported months. Gaps are excluded. Each export is a snapshot, so these figures show campaign results by report month.', 'kb-trend-note'));
+  body.append(text('h3', 'Never Missed a Beat'));
+  const available = timeline.filter(row => row.file && Array.isArray(row.locationCounts)).length;
+  const outstanding = timeline.some(row => row.file && !row.locationCounts && !row.error);
+  if (outstanding) {
+    body.append(text('p', 'Checking archived location results…', 'kb-trend-note'));
+    return body;
+  }
+  const leaders = consistencyLeaders(timeline);
+  body.append(text('p', 'Locations at 100% every month they appeared, with at least two reported months. Coverage is shown against ' +
+    available + ' archived ' + (available === 1 ? 'report' : 'reports') + '.', 'kb-trend-note'));
+  if (leaders.length) body.append(renderTable(['Location', 'Perfect months', 'Archive coverage', 'Assignments'],
+    leaders.map(row => [row.location, row.perfect + ' / ' + row.reported, row.reported + ' / ' + available, number.format(row.assigned)])));
+  else body.append(text('p', 'No locations meet that standard in the available reports.'));
   return body;
 }
 
@@ -566,6 +608,11 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const archive = sharePointArchive(signal, cacheScope);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
   const previewKey = key + '.latest';
+  const locationKey = key + '.locations';
+  const locationCache = new Map();
+  try {
+    for (const [version, rows] of JSON.parse(sessionStorage.getItem(locationKey) || '[]')) locationCache.set(version, rows);
+  } catch {}
   function cacheFromSession() {
     try { return new Map(JSON.parse(sessionStorage.getItem(key) || '[]')); }
     catch { return new Map(); }
@@ -696,7 +743,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   }
 
   async function fetchEntry(entry, detail = false) {
-    if (!entry.file || entry.detail || (entry.counts && !detail)) return;
+    if (!entry.file || entry.detail || (entry.counts && entry.locationCounts && !detail)) return;
     if (!entry.pending) {
       entry.pending = (async () => {
         try {
@@ -710,7 +757,9 @@ function mountHistory(panel, signal, getToken, cacheScope) {
           signal.throwIfAborted();
           entry.detail = monthlyReport(sheets);
           entry.counts = entry.detail.report.summary;
+          entry.locationCounts = locationPerformance(entry.detail.report).map(({location, Completed, total}) => ({location, Completed, total}));
           cache.set(saveKey(entry.file), entry.counts);
+          locationCache.set(saveKey(entry.file), entry.locationCounts);
           entry.error = '';
         } catch (error) {
           entry.error = 'Could not read export. ' + error.message;
@@ -736,7 +785,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     draw();
     drawTrend();
     historyPrint.disabled = false;
-    const pending = exports.filter(entry => !entry.counts && entry !== initial);
+    const pending = exports.filter(entry => !entry.locationCounts && entry !== initial);
     if (pending.length) status.textContent = 'Checking older months…';
     for (let i = 0; i < pending.length; i++) {
       await fetchEntry(pending[i]);
@@ -744,7 +793,10 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       draw();
       drawTrend();
     }
-    try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
+    try {
+      sessionStorage.setItem(key, JSON.stringify([...cache]));
+      sessionStorage.setItem(locationKey, JSON.stringify([...locationCache]));
+    } catch {}
     const loaded = exports.filter(entry => entry.counts).length;
     const missing = timeline.length - exports.length;
     const unavailable = exports.filter(entry => entry.error).length;
@@ -788,10 +840,19 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       timeline = monthTimeline(exports);
       const validKeys = new Set(exports.map(entry => saveKey(entry.file)));
       for (const version of cache.keys()) if (!validKeys.has(version)) cache.delete(version);
-      for (const entry of exports) entry.counts = cache.get(saveKey(entry.file));
+      for (const version of locationCache.keys()) if (!validKeys.has(version)) locationCache.delete(version);
+      for (const entry of exports) {
+        entry.counts = cache.get(saveKey(entry.file));
+        entry.locationCounts = locationCache.get(saveKey(entry.file));
+      }
       const selectedWasSet = Boolean(selected);
       const initial = timeline.find(entry => entry.key === selected) || exports.find(entry => entry.key <= current) || exports[0];
       if (initial.file) initial.detail = overviewCache.get(detailKey(initial.file));
+      if (initial.detail && !initial.locationCounts) {
+        initial.counts ??= initial.detail.report.summary;
+        initial.locationCounts = locationPerformance(initial.detail.report).map(({location, Completed, total}) => ({location, Completed, total}));
+        locationCache.set(saveKey(initial.file), initial.locationCounts);
+      }
       show(initial);
       status.textContent = 'Loading the selected month…';
       await fetchEntry(initial, true);
@@ -802,7 +863,10 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       if (!initial.error && initial.counts && !selectedWasSet) {
         try { sessionStorage.setItem(previewKey, JSON.stringify({key: initial.key, counts: initial.counts})); } catch {}
       }
-      try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
+      try {
+        sessionStorage.setItem(key, JSON.stringify([...cache]));
+        sessionStorage.setItem(locationKey, JSON.stringify([...locationCache]));
+      } catch {}
       drawTrend();
       status.textContent = 'Older exports load when you scroll to Completion trends.';
       stopHistory = whenNear(trend, () => { void loadHistory(exports, initial); });
@@ -826,7 +890,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=12', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=13', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
