@@ -1,3 +1,4 @@
+import {printSection, summarizeTrends} from './trends.mjs';
 import {compare, extractRows, findWorkbookWinner, matchLabels, statuses} from './report.mjs?v=4';
 import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs?v=2';
 
@@ -255,19 +256,41 @@ function performanceTable(locations) {
     }));
 }
 
-function printOverview(entry, winners, locations) {
+const printLogo = new URL('./knowbe4-logo.webp', import.meta.url).href;
+
+function sectionPrintButton(label, title, subtitle, build) {
+  const button = text('button', 'Print', 'kb-section-print kb-no-print');
+  button.type = 'button';
+  button.setAttribute('aria-label', label);
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await printSection(title, typeof subtitle === 'function' ? subtitle() : subtitle, build(), printLogo);
+    } catch {
+      button.textContent = 'Retry print';
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return button;
+}
+
+function sectionHeading(title, print, marker) {
+  const heading = text('div', undefined, 'kb-section-banner kb-section-heading');
+  const label = text('h2', title);
+  if (marker) {
+    const glyph = text('span', marker);
+    glyph.setAttribute('aria-hidden', 'true');
+    label.prepend(glyph);
+  }
+  heading.append(label, print);
+  return heading;
+}
+
+function printOverview(entry, winners) {
   const {report, winner} = entry.detail;
-  const page = text('article', undefined, 'kb-print-overview');
-  const head = text('header', undefined, 'kb-print-heading');
-  const logo = text('img');
-  logo.src = new URL('./knowbe4-logo.webp', import.meta.url).href;
-  logo.alt = 'KnowBe4';
-  logo.width = 140;
-  logo.height = 45;
-  const title = text('div');
-  title.append(text('h1', 'Security training overview'), text('p', labelMonth(entry.key) + ' · Triton Stone Group'));
-  head.append(title, logo);
-  page.append(head, overviewMetrics(report.summary));
+  const page = text('article');
+  page.append(overviewMetrics(report.summary));
   const completion = rateLabel(report.summary.Completed, report.summary.total);
   page.append(text('p', 'Company completion ' + completion + ' · ' + winners.length + ' at 100%', 'kb-print-completion'));
   const winnerBlock = text('section', undefined, 'kb-print-winners');
@@ -282,16 +305,6 @@ function printOverview(entry, winners, locations) {
   } else location.append(text('p', 'No locations reached 100%.'));
   winnerBlock.append(individual, location);
   page.append(winnerBlock);
-  const below = locations.filter(row => row.comparison < 0);
-  const exceptions = text('section');
-  exceptions.append(text('h2', 'Locations below the company rate'));
-  if (below.length) {
-    exceptions.append(text('p', 'Lowest ' + Math.min(below.length, 5) + ' of ' + below.length + ' below ' + completion + '.'));
-    exceptions.append(performanceTable(below.slice(0, 5)));
-  } else {
-    exceptions.append(text('p', locations.length ? 'All reported locations meet or exceed the company rate.' : 'No location-level results are available.'));
-  }
-  page.append(exceptions);
   const date = entry.file?.lastModifiedDateTime;
   if (date) {
     const updated = new Date(date);
@@ -371,46 +384,58 @@ function monthOverview(output, entry) {
   } else pizza.append(text('p', 'No locations reached 100% completion.'));
   spotlight.append(drawing, pizza);
   const deltas = text('section', undefined, 'kb-deltas');
-  const deltasHeading = text('h2', undefined, 'kb-section-banner kb-deltas-heading');
-  const delta = text('span', 'Δ', 'kb-delta-mark');
-  delta.setAttribute('aria-hidden', 'true');
-  deltasHeading.append(delta, text('span', 'Roster deltas'));
-  deltas.append(deltasHeading);
-  const deltasBody = text('div', undefined, 'kb-card kb-deltas-body');
-  deltas.append(deltasBody);
-  const controls = text('div', undefined, 'kb-controls kb-no-print');
-  const print = text('button', 'Print overview');
-  print.onclick = () => {
-    printable.dispatchEvent(new Event('kb-prepare-print'));
-    window.print();
+  const period = labelMonth(entry.key) + ' · Triton Stone Group';
+  let focusRows;
+  const getFocus = () => focusRows ??= report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
+    .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
+  const review = row => row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review;
+  const addDeltas = (container, withEmail) => {
+    if (!hasRoster) {
+      container.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
+      return;
+    }
+    const focus = getFocus();
+    if (!focus.length) {
+      container.append(text('p', 'No roster differences requiring review.'));
+      return;
+    }
+    const headers = ['Campaign name', 'Active List name', 'Training status'];
+    if (withEmail) headers.push('Campaign email', 'Active List email');
+    container.append(renderTable([...headers, 'Review'], focus.map(row => {
+      const cells = [row.name, row.activeName, row.status];
+      if (withEmail) cells.push(row.campaignEmail, row.activeEmail);
+      return [...cells, review(row)];
+    })));
   };
-  controls.append(print);
+  const deltasPrint = sectionPrintButton('Print overview and roster deltas', 'Security training overview', period, () => {
+    const sheet = printOverview(entry, winners);
+    sheet.append(text('h2', 'Roster deltas'));
+    addDeltas(sheet, false);
+    return sheet;
+  });
+  const deltasBody = text('div', undefined, 'kb-card kb-deltas-body');
+  deltas.append(sectionHeading('Roster deltas', deltasPrint, 'Δ'), deltasBody);
   const awards = text('section', undefined, 'kb-awards');
   awards.append(text('h2', 'Campaign winners', 'kb-section-banner kb-awards-heading'), spotlight);
   let locations;
   const getLocations = () => locations ??= locationPerformance(report);
   const performance = text('section', undefined, 'kb-performance');
-  performance.append(text('h2', 'Location performance', 'kb-section-banner'));
+  const performancePrint = sectionPrintButton('Print location performance', 'Location performance', period, () => {
+    const sheet = text('article');
+    sheet.append(text('p', 'Company completion rate ' + rateLabel(report.summary.Completed, report.summary.total)));
+    const rows = getLocations();
+    sheet.append(rows.length ? performanceTable(rows) : text('p', 'No location-level results are available.'));
+    return sheet;
+  });
   const performanceBody = text('div', undefined, 'kb-card');
-  performance.append(performanceBody);
-  const printable = text('div', undefined, 'kb-print-overview');
-  printable.addEventListener('kb-prepare-print', () => {
-    printable.replaceChildren(printOverview(entry, winners, getLocations()));
-  }, {once: true});
+  performance.append(sectionHeading('Location performance', performancePrint), performanceBody);
   deltasBody.append(text('p', 'Loading roster deltas when you scroll here…'));
   performanceBody.append(text('p', 'Loading location results when you scroll here…'));
-  output.replaceChildren(banner, stats, awards, deltas, performance, controls, printable);
+  output.replaceChildren(banner, stats, awards, deltas, performance);
 
   const stopDeltas = whenNear(deltas, () => {
     deltasBody.replaceChildren();
-    if (hasRoster) {
-      const focus = report.comparison.filter(row => row.method === 'campaign' || row.method === 'name')
-        .sort((a, b) => Number(b.method === 'name') - Number(a.method === 'name') || a.name.localeCompare(b.name));
-      if (focus.length) deltasBody.append(renderTable(['Campaign name', 'Active List name', 'Training status', 'Campaign email', 'Active List email', 'Review'],
-        focus.map(row => [row.name, row.activeName, row.status, row.campaignEmail, row.activeEmail,
-          row.method === 'campaign' ? row.review || 'Campaign only — review' : row.review])));
-      else deltasBody.append(text('p', 'No roster differences requiring review.'));
-    } else deltasBody.append(text('p', 'This workbook has no Active List for a same-month roster comparison.'));
+    addDeltas(deltasBody, true);
   });
   const stopPerformance = whenNear(performance, () => {
     performanceBody.replaceChildren(text('p', 'Compared with the company completion rate of ' +
@@ -419,6 +444,60 @@ function monthOverview(output, entry) {
     performanceBody.append(rows.length ? performanceTable(rows) : text('p', 'No location-level results are available.'));
   });
   overviewObservers.set(output, () => { stopDeltas(); stopPerformance(); });
+}
+
+const shortMonth = new Intl.DateTimeFormat('en-US', {month: 'short', year: '2-digit', timeZone: 'UTC'});
+const shortPeriod = key => shortMonth.format(new Date(key + '-01T00:00:00Z'));
+
+function historyRange(timeline) {
+  return timeline.length ? labelMonth(timeline.at(-1).key) + ' – ' + labelMonth(timeline[0].key) : 'Triton Stone Group';
+}
+
+function trendContent(timeline, metric) {
+  const {monthly, seasonal} = summarizeTrends(timeline);
+  const body = text('div', undefined, 'kb-trend-content');
+  const numeric = monthly.filter(row => row.rate !== null);
+  if (!numeric.length) {
+    body.append(text('p', 'No readable campaign totals are available yet.'));
+    return body;
+  }
+  const counts = metric === 'count';
+  const metricValue = row => counts ? row.completed : row.rate;
+  const describe = row => counts ? number.format(row.completed) + ' completed' : rateLabel(row.completed, row.total);
+  const best = numeric.reduce((top, row) => metricValue(row) >= metricValue(top) ? row : top);
+  body.append(text('p', 'Peak ' + (counts ? 'completed count' : 'completion rate') + ' · ' +
+    labelMonth(best.key) + ' · ' + describe(best), 'kb-trend-peak'));
+  const scroll = text('div', undefined, 'kb-trend-scroll');
+  const chart = text('div', undefined, 'kb-trend-chart');
+  chart.setAttribute('role', 'list');
+  chart.setAttribute('aria-label', counts ? 'Completed entries by month' : 'Completion rate by month');
+  const max = counts ? Math.max(1, ...numeric.map(metricValue)) : 1;
+  for (const row of monthly) {
+    const column = text('div', undefined, 'kb-trend-column');
+    column.setAttribute('role', 'listitem');
+    column.setAttribute('aria-label', labelMonth(row.key) + ', ' + (row.rate === null ? row.status : describe(row)));
+    const value = text('span', row.rate === null ? '—' : counts ? number.format(row.completed) : rateLabel(row.completed, row.total), 'kb-trend-value');
+    const track = text('span', undefined, 'kb-trend-track');
+    if (row.rate !== null) {
+      const bar = text('span', undefined, row === best ? 'kb-trend-bar kb-trend-bar-peak' : 'kb-trend-bar');
+      bar.style.height = (metricValue(row) * 100 / max) + '%';
+      track.append(bar);
+    } else track.classList.add('kb-trend-gap');
+    column.append(value, track, text('small', shortPeriod(row.key)));
+    chart.append(column);
+  }
+  scroll.append(chart);
+  body.append(scroll, text('h3', 'Completion by season'));
+  const seasonCards = text('div', undefined, 'kb-season-cards');
+  for (const season of seasonal) {
+    const tile = text('div');
+    tile.append(text('strong', season.name), text('span', rateLabel(season.completed, season.total)),
+      text('small', season.months ? number.format(season.completed) + ' of ' + number.format(season.total) +
+        ' · ' + season.months + (season.months === 1 ? ' month' : ' months') : 'No reported months'));
+    seasonCards.append(tile);
+  }
+  body.append(seasonCards, text('p', 'Season rates use completed entries divided by total entries across reported months. Gaps are excluded. Each export is a snapshot, so these figures show campaign results by report month.', 'kb-trend-note'));
+  return body;
 }
 
 function mountHistory(panel, signal, getToken, cacheScope) {
@@ -443,8 +522,6 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const table = text('div', undefined, 'kb-table-scroll');
   table.hidden = true;
   const output = text('div', undefined, 'kb-output');
-  const preparePrint = () => output.querySelector(':scope > .kb-print-overview')?.dispatchEvent(new Event('kb-prepare-print'));
-  window.addEventListener('beforeprint', preparePrint, {signal});
   let stopHistory;
   signal.addEventListener('abort', () => {
     overviewObservers.get(output)?.();
@@ -463,8 +540,29 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   }
   period.append(source);
   card.setAttribute('aria-label', 'Monthly history');
-  card.append(controls, status, table);
-  panel.append(period, output, card);
+  const trend = text('section', undefined, 'kb-trends kb-no-print');
+  const chartBody = text('div', undefined, 'kb-card');
+  const chartControls = text('div', undefined, 'kb-controls');
+  const metric = text('select');
+  metric.setAttribute('aria-label', 'Trend measure');
+  metric.append(new Option('Completion rate', 'rate'), new Option('Completed count', 'count'));
+  chartControls.append(metric);
+  const chartContent = text('div');
+  chartBody.append(chartControls, chartContent);
+  const chartPrint = sectionPrintButton('Print completion trends', 'Completion trends', () => historyRange(timeline),
+    () => trendContent(timeline, metric.value));
+  trend.append(sectionHeading('Completion trends', chartPrint), chartBody);
+  const historyPrint = sectionPrintButton('Print monthly history', 'Monthly history', () => historyRange(timeline), () =>
+    renderTable(['Month', 'Completed', 'In progress', 'Not started', 'Total', 'Completion', 'Source status'], timeline.map(entry => {
+      const totals = entry.counts;
+      return [labelMonth(entry.key), totals?.Completed ?? '—', totals?.['In Progress'] ?? '—', totals?.['Not Started'] ?? '—',
+        totals?.total ?? '—', totals ? rateLabel(totals.Completed, totals.total) : '—',
+        totals ? 'Reported' : !entry.file ? 'No export' : entry.error ? 'Unavailable' : 'Loading'];
+    })));
+  card.append(sectionHeading('Monthly history', historyPrint), controls, status, table);
+  panel.append(period, output, trend, card);
+  trend.hidden = true;
+  historyPrint.disabled = true;
   const archive = sharePointArchive(signal, cacheScope);
   const key = 'triton.knowbe4.counts.v1.' + cacheScope;
   const previewKey = key + '.latest';
@@ -476,6 +574,13 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const cache = summaryCache.get(key);
   let selected, token, library, timeline = [], overviewReady = false;
   const detailKey = file => cacheScope + '|' + saveKey(file);
+
+  function drawTrend() {
+    trend.hidden = false;
+    chartContent.replaceChildren(trendContent(timeline, metric.value));
+    chartPrint.disabled = !timeline.some(row => row.counts?.total > 0);
+  }
+  metric.onchange = drawTrend;
 
   function syncPeriod() {
     if (!selected) return;
@@ -629,12 +734,15 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   async function loadHistory(exports, initial) {
     table.hidden = false;
     draw();
+    drawTrend();
+    historyPrint.disabled = false;
     const pending = exports.filter(entry => !entry.counts && entry !== initial);
     if (pending.length) status.textContent = 'Checking older months…';
     for (let i = 0; i < pending.length; i++) {
       await fetchEntry(pending[i]);
       if (signal.aborted) return;
       draw();
+      drawTrend();
     }
     try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
     const loaded = exports.filter(entry => entry.counts).length;
@@ -651,6 +759,8 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     connect.hidden = true;
     status.textContent = 'Checking SharePoint for monthly exports…';
     table.hidden = true;
+    trend.hidden = true;
+    historyPrint.disabled = true;
     stopHistory?.();
     overviewReady = false;
     monthSelect.disabled = yearSelect.disabled = true;
@@ -693,8 +803,9 @@ function mountHistory(panel, signal, getToken, cacheScope) {
         try { sessionStorage.setItem(previewKey, JSON.stringify({key: initial.key, counts: initial.counts})); } catch {}
       }
       try { sessionStorage.setItem(key, JSON.stringify([...cache])); } catch {}
-      status.textContent = 'Older months load when you scroll to Monthly history.';
-      stopHistory = whenNear(card, () => { void loadHistory(exports, initial); });
+      drawTrend();
+      status.textContent = 'Older exports load when you scroll to Completion trends.';
+      stopHistory = whenNear(trend, () => { void loadHistory(exports, initial); });
     } catch (error) {
       if (signal.aborted) return;
       const needsAccess = error.name === 'InteractionRequiredAuthError' ||
@@ -715,7 +826,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=11', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=12', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');

@@ -158,3 +158,24 @@
 @keyframes kb-loading-slide{from{transform:translateX(0)}to{transform:translateX(233%)}}
 @media(prefers-reduced-motion:reduce){.kb-loading-bar::before{animation:none}}
 @media print{.kb-loading-overview{display:none}}
+
+.kb-section-banner.kb-section-heading{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:6px;align-items:center}
+.kb-section-heading h2{grid-column:2;margin:0;font-size:inherit;line-height:1.18}
+.kb-section-heading h2 span{margin-right:8px}
+.kb-section-heading .kb-section-print{grid-column:3;justify-self:end;padding:4px 9px;background:#4b2317;border:1px solid #d6835a;color:#fff;font-size:.78rem}
+.kb-section-print:disabled{opacity:.6}
+.kb-trends{min-width:0}
+.kb-trend-scroll{overflow-x:auto}
+.kb-trend-chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(50px,1fr);gap:4px;min-width:max-content;padding-bottom:7px}
+.kb-trend-column{display:grid;align-items:end;grid-template-rows:20px 110px 22px;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;min-width:50px}
+.kb-trend-value,.kb-trend-column small{font-size:.71rem;white-space:nowrap;color:#e1e9f0}
+.kb-trend-track{position:relative;display:flex;align-items:end;height:100%;width:72%;border-bottom:1px solid #7d8993;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#ffffff20 25%)}
+.kb-trend-bar{display:block;width:100%;min-height:2px;background:#639ba2;border-radius:3px 3px 0 0}
+.kb-trend-bar-peak{background:#ffac74}
+.kb-trend-gap{background:transparent;border-bottom:1px dashed #7d8993}
+.kb-trend-peak{font-weight:700;color:#ffd1af}
+.kb-season-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kb-season-cards>div{display:grid;gap:2px;background:#21272d;border:1px solid #53606b;border-radius:6px;padding:8px}
+.kb-season-cards span{font-size:1.15rem;font-weight:750}
+.kb-season-cards small,.kb-trend-note{font-size:.78rem;color:#dee4ea}
+@media(max-width:540px){.kb-season-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.kb-section-banner.kb-section-heading{grid-template-columns:45px minmax(0,1fr) 45px}.kb-section-heading .kb-section-print{padding:4px 5px}}

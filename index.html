@@ -610,6 +610,10 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
 .records-hub-back{margin-bottom:10px}
 
+.module-construction{display:flex;align-items:center;gap:9px;width:fit-content;max-width:100%;padding:6px 10px;margin:0 0 9px;border:1px solid #ad7938;border-radius:5px;background:#342813;color:#ffe1a7;font-size:12px}
+.module-construction-stripe{display:block;width:19px;height:14px;border-radius:2px;background:repeating-linear-gradient(125deg,#edaa47 0 4px,#423218 4px 8px)}
+
+
 .triton-home{max-width:1230px;margin:0 auto;display:grid;gap:14px;min-width:0}
 .triton-home-hero{position:relative;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 22px;border-radius:11px;border-left:5px solid #ed8850;background:linear-gradient(114deg,#1c232a 36%,#352b27 75%,#553623);color:#fff}
 .triton-home-hero h1{margin:0 0 5px;font-size:clamp(1.55rem,4vw,2.25rem);letter-spacing:-.025em}
@@ -652,7 +656,7 @@ const moduleDocumentFolders = {
   'Branch Directory':[['Branch Directory']],
   'Club Records':[['Computer Inventory']],
   'Employee Onboarding & Offboarding':[['Employee Onboarding & Offboarding']],
-  'Employee Resources':[['Employee Resources','Training']],
+  'My Certificates':[['Employee Resources','Training']],
   'Standard Operating Procedures':[['Standard Operating Procedures'],['AT&T Device Management']],
   'Purchasing':[['Purchasing']],
   'Shipment Tracker':[['Shipment Tracker']],
@@ -711,7 +715,7 @@ async function appendModuleDocuments(view,name,signal) {
   const roots=moduleDocumentFolders[name];if(!roots)return;
   const panel=node('section','','module-documents');
   const heading=node('div','','module-documents-heading');const refresh=node('button','Refresh documents');
-  heading.append(node('h2',name==='Employee Resources'?'Training certificates':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
+  heading.append(node('h2',name==='My Certificates'?'Training certificates':name==='Club Records'?'Manuals and reference guides':'Reference documents'),refresh);
   const search=document.createElement('input');search.type='search';search.placeholder='Search documents';search.setAttribute('aria-label','Search reference documents');
   const status=node('p','Loading private documents…');status.setAttribute('role','status');
   const list=node('div','','module-documents-list');panel.append(heading,search,status,list);view.append(panel);
@@ -1029,6 +1033,7 @@ const routes = new Map([
   ['Daily Work','daily-work/'],
   ['People & Training','people-training/'],
   ['Records & Resources','records/'],
+  ['My Certificates','certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
   ['Accounts','accounts/'],
@@ -1196,10 +1201,10 @@ function render() {
   const parentHub = Object.keys(collectionHubs).find(name =>
     collectionHubs[name].folders.some(([, route]) => route === collectionRoute)
   );
-  const activeModule = current === 'Task Tracker' ? current : parentHub || current;
+  const activeModule = parentHub || current;
   function navButton(name) {
     const label = name === 'Standard Operating Procedures' ? 'Reference Library' : name;
-    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤'}[name] || operationModules[name]?.icon;
+    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'My Certificates':'▧'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph, 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -1208,7 +1213,7 @@ function render() {
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...Object.keys(collectionHubs).map(navButton));
+  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),navButton('My Certificates'));
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
@@ -1220,8 +1225,23 @@ function render() {
     back.onclick = () => go(parentHub);
     view.append(back);
   }
+  const construction = new Set([
+    'Employee Onboarding & Offboarding', 'Device Inventory', 'Device Setup Queue', 'Inventory',
+    'Club Records', 'Standard Operating Procedures', 'Shipment Tracker', 'Shipping ETA'
+  ]);
+  if (construction.has(current)) {
+    const notice = node('div', '', 'module-construction');
+    const stripe = node('span', '', 'module-construction-stripe');
+    stripe.setAttribute('aria-hidden', 'true');
+    notice.append(stripe, node('strong', 'Under construction'));
+    view.append(notice);
+  }
   if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
   else if (current === 'Dashboard') renderDashboard(view);
+  else if (current === 'My Certificates') {
+    operationHero(view, 'My Certificates', 'View and download your saved training certificates.');
+    void appendModuleDocuments(view, current, resourceRequest.signal);
+  }
   else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') {
     const back = node('button','← Shipment Tracker');
@@ -1232,7 +1252,7 @@ function render() {
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=18', portalRoot))
+    import(new URL('knowbe4/dashboard.mjs?v=19', portalRoot))
       .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken, microsoftAccount.homeAccountId); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }
@@ -1265,7 +1285,6 @@ function render() {
   else {
     view.append(node('h1','Employee Resources'));
     renderResources(view);
-    if (!newsletterActive) void appendModuleDocuments(view,'Employee Resources',resourceRequest.signal);
   }
 }
 
@@ -2708,7 +2727,8 @@ updateTritonActivity();
     "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures.",
     "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials.",
     "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
-    "People & Training": "Open employee transition checklists and security training reports."
+    "People & Training": "Open employee transition checklists and security training reports.",
+    "My Certificates": "View and download your saved training certificates."
   };
   const selector = "button:not(.brand)";
   const keyFor = control => control.querySelector('span:last-child')?.textContent.trim();
