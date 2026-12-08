@@ -836,14 +836,14 @@ const operationModules = {
   'Branch Directory': {path:'branches/',icon:'⌂',description:'Locations, branch contacts, and delivery details.',fields:['Branch','Contact','Email','Phone','Address','Notes'],statuses:[]},
   'Standard Operating Procedures': {path:'procedures/',icon:'▤',description:'Searchable instructions for recurring work.',fields:['Procedure','Category','Owner','Review date','Instructions'],statuses:[]}
 };
-const operationsEndpoint = name => 'https://graph.microsoft.com/v1.0/me/drive/root:/' + ['Triton Management Portal','_System Administration','operations-'+operationModules[name].path.replace('/','')+'.json'].map(encodeURIComponent).join('/');
+const operationsEndpoint = (name, fileName = 'operations-'+operationModules[name].path.replace('/','')+'.json') => 'https://graph.microsoft.com/v1.0/me/drive/root:/' + ['Triton Management Portal','_System Administration',fileName].map(encodeURIComponent).join('/');
 async function operationsToken(write=false) {
   const request={scopes:write?['Files.ReadWrite']:graphScope,account:microsoftAccount};
   try {return (await microsoft.acquireTokenSilent(request)).accessToken;}
   catch(error) {if(write && error.name==='InteractionRequiredAuthError') return (await microsoft.acquireTokenPopup(request)).accessToken;throw error;}
 }
-async function readOperations(name,token,signal) {
-  const response=await fetch(operationsEndpoint(name),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+async function readOperations(name,token,signal,fileName) {
+  const response=await fetch(operationsEndpoint(name,fileName),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
   if(response.status===404) return {records:[],etag:null};
   if(!response.ok) throw Error('Could not read private OneDrive records ('+response.status+').');
   const metadata=await response.json();
@@ -895,6 +895,106 @@ const open=node('button','','branch-open');open.setAttribute('aria-label','Open 
  download.onclick=()=>{const lines=['<!doctype html><meta charset="utf-8"><title>Branch Directory</title><style>body{font:16px system-ui;max-width:900px;margin:40px auto}article{break-inside:avoid;border-bottom:1px solid #aaa;padding:20px}dt{font-weight:bold}dd{margin:0 0 8px;white-space:pre-wrap}</style><h1>Branch Directory</h1>'];const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));for(const r of filtered()){lines.push('<article><h2>'+esc(val(r,'Branch'))+'</h2><dl>'+branchFields.filter(k=>val(r,k)).map(k=>'<dt>'+esc(k)+'</dt><dd>'+esc(val(r,k))+'</dd>').join('')+'</dl></article>');}const url=URL.createObjectURL(new Blob(lines,{type:'text/html'})),a=document.createElement('a');a.href=url;a.download='Branch Directory.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  async function load(){try{const result=await readOperations('Branch Directory',await operationsToken(),signal);records=result.records;etag=result.etag;filters();draw();}catch(e){if(!signal.aborted)status.textContent=e.message;}}
  search.oninput=draw;region.onchange=draw;state.onchange=draw;type.onchange=draw;refresh.onclick=load;add.onclick=()=>editor(null);await load();if(!signal.aborted)void appendModuleDocuments(view,'Branch Directory',signal);
+}
+
+function renderShipmentTracker(view, signal) {
+  operationHero(view, 'Shipment Tracker', 'Track ocean containers and review incoming and outgoing SpeedShip activity.');
+  const controls = node('div', '', 'operations-controls');
+  const ocean = node('button', 'Ocean Containers', 'primary');
+  const speedship = node('button', 'SpeedShip');
+  const panel = node('section');
+  controls.append(ocean, speedship);
+  view.append(controls, panel);
+  let active;
+  function show(button) {
+    active?.abort();
+    active = new AbortController();
+    const panelSignal = AbortSignal.any([signal, active.signal]);
+    panel.replaceChildren();
+    for (const tab of [ocean, speedship]) {
+      tab.setAttribute('aria-pressed', String(tab === button));
+      tab.classList.toggle('primary', tab === button);
+    }
+    if (button === ocean) void renderOperations(panel, 'Shipment Tracker', panelSignal, {showHero: false});
+    else renderSpeedShip(panel, panelSignal);
+  }
+  ocean.onclick = () => show(ocean);
+  speedship.onclick = () => show(speedship);
+  show(ocean);
+}
+
+function renderSpeedShip(panel, signal) {
+  const controls = node('div', '', 'operations-controls');
+  const incoming = node('button', 'Incoming');
+  const outgoing = node('button', 'Outgoing');
+  const review = node('button', 'Needs direction');
+  const refresh = node('button', 'Refresh');
+  const website = node('a', 'Open SpeedShip');
+  website.href = 'https://speedship.com/';
+  website.target = '_blank';
+  website.rel = 'noopener noreferrer';
+  controls.append(incoming, outgoing, review, refresh, website);
+  const status = node('p', '', 'operations-status');
+  status.setAttribute('role', 'status');
+  const results = node('div', '', 'operations-records');
+  panel.append(controls, status, results);
+  let records = [];
+  let direction = 'Incoming';
+  let feedAvailable = false;
+  let lastRefresh = '';
+  const directions = [[incoming, 'Incoming'], [outgoing, 'Outgoing'], [review, 'Needs direction']];
+  const fields = ['Carrier', 'Origin', 'Destination', 'ETA', 'Last update'];
+  function draw() {
+    results.replaceChildren();
+    for (const [button, label] of directions) {
+      button.setAttribute('aria-pressed', String(label === direction));
+      button.classList.toggle('primary', label === direction);
+    }
+    if (!feedAvailable) {
+      status.textContent = 'Awaiting a SpeedShip shipment feed. Open SpeedShip to view your account activity.';
+      return;
+    }
+    const rows = records.filter(({values}) => {
+      const current = String(values.Direction || '').trim().toLowerCase();
+      return direction === 'Needs direction'
+        ? current !== 'incoming' && current !== 'outgoing'
+        : current === direction.toLowerCase();
+    });
+    status.textContent = rows.length + ' shipments · Portal checked ' + lastRefresh;
+    if (!rows.length) results.append(node('p', 'No shipments in this view.', 'operations-empty'));
+    for (const {values} of rows) {
+      const card = node('article', '', 'operation-record');
+      const heading = node('div', '', 'operation-record-heading');
+      heading.append(node('h2', values['Tracking / PRO'] || 'Tracking number unavailable'));
+      if (values.Status) heading.append(node('span', values.Status, 'operation-badge'));
+      const details = node('dl');
+      for (const field of fields) {
+        if (values[field]) details.append(node('dt', field), node('dd', values[field]));
+      }
+      card.append(heading, details);
+      results.append(card);
+    }
+  }
+  async function load() {
+    refresh.disabled = true;
+    status.textContent = 'Checking for the private SpeedShip feed…';
+    try {
+      const result = await readOperations('Shipment Tracker', await operationsToken(), signal, 'speedship-shipments.json');
+      signal.throwIfAborted();
+      records = result.records.filter(record => record?.values && typeof record.values === 'object');
+      feedAvailable = result.etag !== null;
+      lastRefresh = new Date().toLocaleString();
+      draw();
+    } catch (error) {
+      if (!signal.aborted) status.textContent = 'Could not load the SpeedShip feed. ' + error.message;
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  for (const [button, label] of directions) button.onclick = () => { direction = label; draw(); };
+  refresh.onclick = load;
+  draw();
+  void load();
 }
 
 async function renderOperations(view,name,signal,{showHero = true} = {}) {
@@ -1113,7 +1213,7 @@ const collectionHubs = {
     description: 'Open your work queue or check shipments and arrival dates.',
     folders: [
       ['Task Tracker', 'Task Tracker', 'Review priorities, due dates, and assigned work.', 'tasks'],
-      ['Shipment Tracker', 'Shipment Tracker', 'Track containers, review arrivals, and run ETA updates.', 'shipments']
+      ['Shipment Tracker', 'Shipment Tracker', 'Track ocean containers and incoming and outgoing SpeedShip shipments.', 'shipments']
     ]
   },
   'People & Training': {
@@ -1309,6 +1409,7 @@ function render() {
       .then(({renderMail}) => { if (!signal.aborted) return renderMail(view, signal, {node, hero: operationHero, getToken: operationsToken}); })
       .catch(error => { if (!signal.aborted) view.append(node('p', 'Outbound Mail could not load. ' + error.message)); });
   }
+  else if(current==='Shipment Tracker') renderShipmentTracker(view,resourceRequest.signal);
   else if(operationModules[current]) void renderOperations(view,current,resourceRequest.signal);
   else {
     view.append(node('h1','Employee Resources'));
