@@ -610,6 +610,11 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
 .records-hub-back{margin-bottom:10px}
 
+.speedship-alerts{position:fixed;z-index:1000;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));max-height:75vh;overflow:auto;color:#f6f2eb}
+.speedship-alert{margin:8px 0;padding:16px;border:1px solid #f3a447;border-radius:10px;background:#201b17;box-shadow:0 5px 18px #0008}
+.speedship-alert h2{margin:0;font-size:1rem;color:#ffd29b}
+.speedship-alert ul{margin:8px 0 12px;padding-left:20px;overflow-wrap:anywhere}
+.speedship-alert button+button{margin-left:8px}
 .module-construction{position:relative;display:flex;align-items:center;min-height:104px;margin:0 0 16px;overflow:hidden;border:2px solid #ffb62e;border-radius:10px;background:#171006;color:#ffcf72;box-shadow:0 0 16px #ffad4055}
 .module-construction::before,.module-construction::after{content:'';position:absolute;inset:0 0 auto;height:8px;background:repeating-linear-gradient(125deg,#ffc351 0 12px,#25180b 12px 24px)}
 .module-construction::after{inset:auto 0 0}
@@ -897,11 +902,77 @@ const open=node('button','','branch-open');open.setAttribute('aria-label','Open 
  search.oninput=draw;region.onchange=draw;state.onchange=draw;type.onchange=draw;refresh.onclick=load;add.onclick=()=>editor(null);await load();if(!signal.aborted)void appendModuleDocuments(view,'Branch Directory',signal);
 }
 
+const speedShipFile = 'speedship-shipments.json';
+let stopSpeedShipAlerts;
+
+function startSpeedShipAlerts(account) {
+  stopSpeedShipAlerts?.();
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const key = 'triton.speedship.alerts.' + account.homeAccountId;
+  let previous;
+  try { previous = JSON.parse(localStorage.getItem(key)); } catch {}
+  let checking = false;
+  const stack = node('aside', '', 'speedship-alerts');
+  stack.setAttribute('aria-label', 'Shipment updates');
+  stack.setAttribute('aria-live', 'polite');
+  document.body.append(stack);
+  const hash = async value => Array.from(new Uint8Array(await crypto.subtle.digest(
+    'SHA-256', new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, '0')).join('');
+  async function poll() {
+    if (checking || signal.aborted || document.hidden) return;
+    checking = true;
+    try {
+      const feed = await readOperations('Shipment Tracker', await operationsToken(), signal, speedShipFile);
+      if (feed.etag === null || signal.aborted) return;
+      const entries = await Promise.all(feed.records.flatMap(record => {
+        const values = record?.values || {};
+        const tracking = String(values['Tracking / PRO'] || '').trim();
+        if (!tracking) return [];
+        return [(async () => {
+          const id = await hash(record.id || tracking.toUpperCase());
+          const state = await hash(JSON.stringify([values.Status, values.ETA, values.Direction]));
+          return {id, state, tracking, values};
+        })()];
+      }));
+      if (signal.aborted) return;
+      const distinct = [...new Map(entries.map(entry => [entry.id, entry])).values()];
+      const updates = previous ? distinct.filter(entry => previous[entry.id] !== entry.state) : [];
+      previous = Object.fromEntries(distinct.map(({id, state}) => [id, state]));
+      try { localStorage.setItem(key, JSON.stringify(previous)); } catch {}
+      if (!updates.length) return;
+      const notice = node('section', '', 'speedship-alert');
+      notice.append(node('h2', updates.length === 1 ? 'SpeedShip shipment update' : updates.length + ' SpeedShip shipment updates'));
+      const list = node('ul');
+      for (const {tracking, values} of updates.slice(0, 5)) {
+        list.append(node('li', [values.Direction, tracking, values.Status, values.ETA && 'ETA ' + values.ETA].filter(Boolean).join(' · ')));
+      }
+      if (updates.length > 5) list.append(node('li', '+' + (updates.length - 5) + ' more in Shipment Tracker'));
+      const open = node('button', 'View shipments', 'primary');
+      const dismiss = node('button', 'Dismiss');
+      open.onclick = () => { go('Shipment Tracker'); el('speedShipTab')?.click(); notice.remove(); };
+      dismiss.onclick = () => notice.remove();
+      notice.append(list, open, dismiss);
+      stack.prepend(notice);
+      while (stack.children.length > 3) stack.lastElementChild.remove();
+    } catch {
+      // A later poll can recover from temporary OneDrive or authentication errors.
+    } finally {
+      checking = false;
+    }
+  }
+  const timer = setInterval(poll, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', poll, {signal});
+  stopSpeedShipAlerts = () => { controller.abort(); clearInterval(timer); stack.remove(); };
+  void poll();
+}
+
 function renderShipmentTracker(view, signal) {
   operationHero(view, 'Shipment Tracker', 'Track ocean containers and review incoming and outgoing SpeedShip activity.');
   const controls = node('div', '', 'operations-controls');
   const ocean = node('button', 'Ocean Containers', 'primary');
   const speedship = node('button', 'SpeedShip');
+  speedship.id = 'speedShipTab';
   const panel = node('section');
   controls.append(ocean, speedship);
   view.append(controls, panel);
@@ -929,11 +1000,12 @@ function renderSpeedShip(panel, signal) {
   const outgoing = node('button', 'Outgoing');
   const review = node('button', 'Needs direction');
   const refresh = node('button', 'Refresh');
+  const add = node('button', 'Log shipment', 'primary');
   const website = node('a', 'Open SpeedShip');
   website.href = 'https://speedship.com/';
   website.target = '_blank';
   website.rel = 'noopener noreferrer';
-  controls.append(incoming, outgoing, review, refresh, website);
+  controls.append(incoming, outgoing, review, refresh, add, website);
   const status = node('p', '', 'operations-status');
   status.setAttribute('role', 'status');
   const results = node('div', '', 'operations-records');
@@ -951,7 +1023,7 @@ function renderSpeedShip(panel, signal) {
       button.classList.toggle('primary', label === direction);
     }
     if (!feedAvailable) {
-      status.textContent = 'Awaiting a SpeedShip shipment feed. Open SpeedShip to view your account activity.';
+      status.textContent = 'No SpeedShip records yet. Log a tracking number or open SpeedShip to view your account activity.';
       return;
     }
     const rows = records.filter(({values}) => {
@@ -979,7 +1051,7 @@ function renderSpeedShip(panel, signal) {
     refresh.disabled = true;
     status.textContent = 'Checking for the private SpeedShip feed…';
     try {
-      const result = await readOperations('Shipment Tracker', await operationsToken(), signal, 'speedship-shipments.json');
+      const result = await readOperations('Shipment Tracker', await operationsToken(), signal, speedShipFile);
       signal.throwIfAborted();
       records = result.records.filter(record => record?.values && typeof record.values === 'object');
       feedAvailable = result.etag !== null;
@@ -991,6 +1063,79 @@ function renderSpeedShip(panel, signal) {
       refresh.disabled = false;
     }
   }
+  add.onclick = () => {
+    const dialog = node('dialog', '', 'branch-dialog');
+    const form = node('form');
+    const inputs = {};
+    for (const field of ['Tracking / PRO', 'Direction', 'Carrier', 'Status', 'Origin', 'Destination', 'ETA']) {
+      const label = node('label', field);
+      const input = document.createElement(field === 'Direction' ? 'select' : 'input');
+      if (field === 'Direction') {
+        input.add(new Option('Needs direction', ''));
+        input.add(new Option('Incoming'));
+        input.add(new Option('Outgoing'));
+      }
+      if (field === 'ETA') input.type = 'date';
+      if (field === 'Tracking / PRO') input.required = true;
+      inputs[field] = input;
+      label.append(input);
+      form.append(label);
+    }
+    const message = node('p');
+    message.setAttribute('role', 'status');
+    const save = node('button', 'Save to OneDrive', 'primary');
+    save.type = 'submit';
+    const cancel = node('button', 'Cancel');
+    cancel.type = 'button';
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const values = Object.fromEntries(Object.entries(inputs).map(([field, input]) => [field, input.value.trim()]));
+      if (!values['Tracking / PRO']) {
+        message.textContent = 'Enter a tracking or PRO number.';
+        return;
+      }
+      save.disabled = true;
+      cancel.disabled = true;
+      try {
+        const token = await operationsToken(true);
+        const latest = await readOperations('Shipment Tracker', token, signal, speedShipFile);
+        const tracking = values['Tracking / PRO'].toUpperCase();
+        const match = latest.records.find(record => String(record.values?.['Tracking / PRO'] || '').toUpperCase() === tracking);
+        const supplied = Object.fromEntries(Object.entries(values).filter(([, value]) => value));
+        const updated = {
+          id: match?.id || crypto.randomUUID(),
+          values: {...match?.values, ...supplied, 'Last update': new Date().toISOString()}
+        };
+        const next = match ? latest.records.map(record => record === match ? updated : record) : [...latest.records, updated];
+        const response = await fetch(operationsEndpoint('Shipment Tracker', speedShipFile) + ':/content', {
+          method: 'PUT', signal,
+          headers: {
+            Authorization: 'Bearer ' + token,
+            'Content-Type': 'application/json',
+            ...(latest.etag ? {'If-Match': latest.etag} : {'If-None-Match': '*'})
+          },
+          body: JSON.stringify({records: next})
+        });
+        if (!response.ok) throw Error(response.status === 412
+          ? 'The feed changed while saving. Try again.'
+          : 'OneDrive could not save the shipment (' + response.status + ').');
+        direction = updated.values.Direction || 'Needs direction';
+        dialog.close();
+        void load();
+      } catch (error) {
+        if (!signal.aborted) message.textContent = error.message;
+      } finally {
+        save.disabled = false;
+        cancel.disabled = false;
+      }
+    };
+    form.append(message, save, cancel);
+    dialog.append(node('h2', 'Log a SpeedShip shipment'), form);
+    panel.append(dialog);
+    dialog.showModal();
+  };
   for (const [button, label] of directions) button.onclick = () => { direction = label; draw(); };
   refresh.onclick = load;
   draw();
@@ -1958,6 +2103,7 @@ const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const oneDriveReady = guid.test(oneDriveConfig.tenantId) && guid.test(oneDriveConfig.clientId);
 
 function clearResources() {
+  stopSpeedShipAlerts?.();
   unlockedAccountVault = undefined;
   resourceRequest?.abort();
   resourceCache.clear();
@@ -2716,6 +2862,7 @@ function startSession(account, expires) {
   clearTimeout(sessionTimer);
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
+  startSpeedShipAlerts(account);
 }
 
 function checkExpiry() {
