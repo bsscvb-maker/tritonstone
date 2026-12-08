@@ -2563,7 +2563,10 @@ updateTritonActivity();
   document.body.append(tooltip);
 
   let hovered, focused, active;
+  const hoverDelayMs = 2000;
+  let hoverTimer;
   function hide() {
+    clearTimeout(hoverTimer);
     tooltip.hidden = true;
     active = null;
   }
@@ -2595,12 +2598,18 @@ updateTritonActivity();
     if (event.pointerType === 'touch') return;
     const control = event.target.closest(selector);
     if (!control || control.contains(event.relatedTarget)) return;
+    clearTimeout(hoverTimer);
     hovered = control;
-    show(control);
+    if (active !== control) {
+      hoverTimer = setTimeout(() => {
+        if (hovered === control && control.isConnected && control.matches(':hover')) show(control);
+      }, hoverDelayMs);
+    }
   });
   nav.addEventListener('pointerout', event => {
     if (!hovered || !hovered.contains(event.target) || hovered.contains(event.relatedTarget)) return;
     const wasActive = active === hovered;
+    clearTimeout(hoverTimer);
     hovered = null;
     if (wasActive) show(focused);
   });
@@ -2612,7 +2621,11 @@ updateTritonActivity();
   nav.addEventListener('focusout', () => {
     const wasActive = active && active === focused;
     focused = null;
-    if (wasActive) show(hovered);
+    if (wasActive) {
+      if (hovered === active) return;
+      tooltip.hidden = true;
+      active = null;
+    }
   });
   document.addEventListener('click', hide, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
