@@ -610,14 +610,23 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-copy strong{font-size:1rem;color:#1b232b}
 .records-hub-back{margin-bottom:10px}
 
-.module-construction{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;min-height:80px;padding:13px 46px;margin:0 0 14px;overflow:hidden;border:2px solid #ffc351;border-radius:9px;background:linear-gradient(120deg,#673400,#3c260d 44%,#673400);color:#fff3d6;text-align:center;animation:construction-glow 2.2s ease-in-out infinite}
-.module-construction strong{font-size:clamp(1.1rem,3.6vw,1.9rem);letter-spacing:.09em;line-height:1.15;text-transform:uppercase;text-shadow:0 2px 3px #2c190c}
-.module-construction-stripe,.module-construction::after{position:absolute;inset:0 auto 0 0;width:34px;background:repeating-linear-gradient(125deg,#ffc351 0 9px,#21170d 9px 18px);background-size:auto 44px;border-right:1px solid #ffdb92;animation:construction-stripes 2.2s linear infinite}
-.module-construction::after{content:'';inset:0 0 0 auto;border-right:0;border-left:1px solid #ffdb92}
-@keyframes construction-glow{0%,100%{box-shadow:0 0 0 0 #ffad4030,inset 0 0 12px #ffae2b18}50%{box-shadow:0 0 15px 2px #ffad4080,inset 0 0 25px #ffae2b38}}
-@keyframes construction-stripes{to{background-position:0 44px}}
-@media(max-width:520px){.module-construction{min-height:66px;padding:10px 27px}.module-construction-stripe,.module-construction::after{width:20px}}
-@media(prefers-reduced-motion:reduce),print{.module-construction,.module-construction-stripe,.module-construction::after{animation:none}}
+.module-construction{position:relative;display:flex;align-items:center;min-height:104px;margin:0 0 16px;overflow:hidden;border:2px solid #ffb62e;border-radius:10px;background:#171006;color:#ffcf72;box-shadow:0 0 16px #ffad4055}
+.module-construction::before,.module-construction::after{content:'';position:absolute;inset:0 0 auto;height:8px;background:repeating-linear-gradient(125deg,#ffc351 0 12px,#25180b 12px 24px)}
+.module-construction::after{inset:auto 0 0}
+.module-construction-display{container-type:inline-size;flex:1;min-width:0;overflow:hidden;padding:15px 0;background:radial-gradient(circle,#ffad4029 1px,transparent 1.5px) 0 0/5px 5px}
+.module-construction-display strong{display:block;text-align:center;font:900 clamp(1rem,4.4vw,2.55rem)/1.15 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 12px #ff9d22a0}
+.module-construction-ticker{display:none;width:max-content;min-width:100%;white-space:nowrap}
+.module-construction-ticker span{display:block;min-width:50cqw;padding:0 clamp(24px,6vw,95px)}
+.module-construction-toggle{display:none;flex:none;margin:0 12px;padding:6px 9px;border:1px solid #ffb62e;border-radius:5px;background:#241607;color:#ffdd9d;font:inherit;font-size:.75rem;cursor:pointer}
+@keyframes construction-scroll{to{transform:translateX(-50%)}}
+@media screen and (prefers-reduced-motion:no-preference){
+  .module-construction-display strong{display:none}
+  .module-construction-display .module-construction-ticker{display:flex;animation:construction-scroll 5s linear infinite}
+  .module-construction-toggle{display:block}
+  .module-construction.is-paused .module-construction-ticker{display:none}
+  .module-construction.is-paused .module-construction-display strong:first-child{display:block}
+}
+@media(max-width:520px){.module-construction{min-height:76px}.module-construction-toggle{margin-inline:7px}}
 
 
 .triton-home{max-width:1230px;margin:0 auto;display:grid;gap:14px;min-width:0}
@@ -1233,13 +1242,26 @@ function render() {
   }
   const construction = new Set([
     'Employee Onboarding & Offboarding', 'Device Inventory', 'Device Setup Queue', 'Inventory',
-    'Club Records', 'Standard Operating Procedures', 'Shipment Tracker', 'Shipping ETA'
+    'Club Records', 'Standard Operating Procedures', 'Shipment Tracker', 'Shipping ETA', 'KnowBe4'
   ]);
   if (construction.has(current)) {
     const notice = node('div', '', 'module-construction');
-    const stripe = node('span', '', 'module-construction-stripe');
-    stripe.setAttribute('aria-hidden', 'true');
-    notice.append(stripe, node('strong', 'Under construction'));
+    notice.setAttribute('role', 'group');
+    notice.setAttribute('aria-label', 'Under construction');
+    const display = node('div', '', 'module-construction-display');
+    display.setAttribute('aria-hidden', 'true');
+    const ticker = node('strong', '', 'module-construction-ticker');
+    ticker.append(node('span', '◆ Under construction'), node('span', '◆ Under construction'));
+    display.append(node('strong', 'Under construction'), ticker);
+    const toggle = node('button', 'Pause', 'module-construction-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', 'Pause banner scrolling');
+    toggle.onclick = () => {
+      const paused = notice.classList.toggle('is-paused');
+      toggle.textContent = paused ? 'Resume' : 'Pause';
+      toggle.setAttribute('aria-label', paused ? 'Resume banner scrolling' : 'Pause banner scrolling');
+    };
+    notice.append(display, toggle);
     view.append(notice);
   }
   if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
