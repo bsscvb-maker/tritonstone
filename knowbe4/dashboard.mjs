@@ -338,7 +338,18 @@ function monthOverview(output, entry) {
   if (!entry.detail) {
     const message = entry.error || (entry.checking ? (entry.counts ? 'Last checked totals. Checking SharePoint for updates…' : 'Checking SharePoint for the latest report…')
       : !entry.file ? 'No SharePoint workbook is available for this month.' : 'Loading winners and roster details…');
-    output.replaceChildren(banner, stats, text('p', message));
+    if (entry.error || (!entry.checking && !entry.file)) {
+      output.replaceChildren(banner, stats, text('p', message));
+      return;
+    }
+    const loading = text('div', undefined, 'kb-loading-overview');
+    const bar = text('div', undefined, 'kb-loading-bar');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', 'Loading the KnowBe4 overview');
+    const label = text('p', message, 'kb-loading-message');
+    label.setAttribute('role', 'status');
+    loading.append(label, bar);
+    output.replaceChildren(banner, stats, loading);
     return;
   }
   const {report, hasRoster, winner} = entry.detail;
@@ -585,8 +596,11 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       entry.pending = (async () => {
         try {
           if (entry.file.size > 25 * 1024 * 1024) throw Error('Workbook exceeds 25 MB.');
+          const loading = selected === entry.key ? output.querySelector('.kb-loading-message') : null;
+          if (loading) loading.textContent = 'Downloading the selected workbook from SharePoint…';
           const blob = await archive.download(entry.file, token);
           const file = new File([blob], entry.file.name);
+          if (loading?.isConnected) loading.textContent = 'Reading the workbook and preparing totals and winners…';
           const sheets = await readWorkbook(file, await library);
           signal.throwIfAborted();
           entry.detail = monthlyReport(sheets);
@@ -701,7 +715,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=10', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=11', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');
