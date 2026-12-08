@@ -600,6 +600,7 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 #nav .nav-group .nav-module{display:flex;align-items:center;gap:9px;width:100%;min-height:39px;padding:6px 10px 6px 13px;border:1px solid transparent;border-radius:6px;text-align:left;font-size:12px;line-height:1.25}
 #nav .nav-group .nav-module[aria-current=page]{background:#513021;border-color:#79503a}
 #nav .nav-group :is(summary,button):focus-visible{outline:2px solid #f18342;outline-offset:-2px}
+.dashboard-workspace h3{margin:12px 0 7px;font-size:14px;color:inherit}
 .dashboard-daily,.reference-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .reference-tabs a{border:1px solid #6d7680;border-radius:6px;background:#333941;color:#fff;padding:8px 14px;text-decoration:none}
 .reference-tabs a[aria-current=page]{border-color:#e49a6b;background:#5a3a2d}
@@ -920,27 +921,32 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
 }
 async function renderDashboard(view) {
   const signal=resourceRequest.signal;
-  operationHero(view,'Dashboard','Purchasing and IT at a glance');
+  operationHero(view,'Dashboard','Work queues, training, and records');
   const metrics=node('div','','dashboard-metrics');
-  const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Overdue purchase orders','Purchasing'],['Devices awaiting setup','Device Inventory']];
+  const metricDefinitions=[['Tasks due','Task Tracker'],['Arrivals this week','Shipment Tracker'],['Devices awaiting setup','Device Inventory']];
   const values=[];
   for(const [label,module] of metricDefinitions){const button=node('button','','dashboard-metric');const value=node('strong','—');button.append(node('span',label),value,node('small','Loading private records'));button.onclick=()=>go(module==='Device Inventory'?'Device Setup Queue':module);metrics.append(button);values.push([value,button.querySelector('small')]);}
   const attention=node('section','','operations-attention');attention.append(node('h2','Needs attention'));
   const attentionList=node('div');attentionList.append(node('p','Loading your follow-ups…'));attention.append(attentionList);
-  const modules=node('div','','dashboard-modules');
-  for (const name of ['Accounts', ...Object.keys(operationModules), 'Employee Resources'].filter(name=>name!=='Club Records').sort()) {
-    const button = node('button', name === 'Standard Operating Procedures' ? 'Reference Library' : name);
-    if (name === 'KnowBe4') {
-      const logo = document.createElement('img');
-      logo.src = new URL('knowbe4/knowbe4-logo.webp', portalRoot).href;
-      logo.alt = 'KnowBe4';
-      logo.width = 107;
-      logo.height = 35;
-      button.classList.add('knowbe4-shortcut');
-      button.replaceChildren(logo);
+  const workspace = node('section', '', 'dashboard-workspace');
+  workspace.append(node('h2', 'Workspace'));
+  for (const [group, names] of sidebarGroups) {
+    const modules = node('div', '', 'dashboard-modules');
+    workspace.append(node('h3', group), modules);
+    for (const name of names) {
+      const button = node('button', name === 'Standard Operating Procedures' ? 'Reference Library' : name);
+      if (name === 'KnowBe4') {
+        const logo = document.createElement('img');
+        logo.src = new URL('knowbe4/knowbe4-logo.webp', portalRoot).href;
+        logo.alt = 'KnowBe4';
+        logo.width = 107;
+        logo.height = 35;
+        button.classList.add('knowbe4-shortcut');
+        button.replaceChildren(logo);
+      }
+      button.onclick = () => go(name);
+      modules.append(button);
     }
-    button.onclick = () => go(name);
-    modules.append(button);
   }
   const shortcuts = node('div', '', 'dashboard-daily');
   for (const [label, destination] of [['Open tasks','Task Tracker'], ['Review arrivals','Shipment Tracker'], ['Current training report','KnowBe4']]) {
@@ -948,7 +954,7 @@ async function renderDashboard(view) {
     button.onclick = () => go(destination);
     shortcuts.append(button);
   }
-  view.append(shortcuts,metrics,attention,node('h2','Workspace'),modules);
+  view.append(shortcuts,metrics,attention,workspace);
   try{
     const token=await operationsToken();const result=await Promise.allSettled(metricDefinitions.map(([,name])=>readOperations(name,token,signal)));
     if(signal.aborted)return;attentionList.replaceChildren();
@@ -956,13 +962,14 @@ async function renderDashboard(view) {
     const closed=r=>['Completed','Closed','Received','Delivered','Retired'].includes(r.values.Status);
     let total=0,failures=0;
     result.forEach((entry,index)=>{
+      const [, module] = metricDefinitions[index];
       const [value,detail]=values[index];if(entry.status!=='fulfilled'){detail.textContent='Could not load';failures++;return;}
       const actionable=entry.value.records.filter(r=>{
         if(closed(r))return false;const due=r.values['Due date']?new Date(r.values['Due date']+'T00:00:00'):null;
-        return index===3?r.values.Status==='Awaiting setup':due && (index===1?due>=today&&due<end:index===2?due<today:due<=today);
+        return module==='Device Inventory' ? r.values.Status==='Awaiting setup' : due && (module==='Shipment Tracker' ? due>=today&&due<end : due<=today);
       });
       value.textContent=String(actionable.length);detail.textContent=entry.value.etag?'From private OneDrive':'No records added';
-      for(const record of actionable.slice(0,5)){total++;const button=node('button','','attention-row');button.append(node('strong',Object.values(record.values)[0]),node('span',metricDefinitions[index][1]),node('small',record.values['Due date']||record.values.Status));button.onclick=()=>go(index===3?'Device Setup Queue':metricDefinitions[index][1]);attentionList.append(button);}
+      for(const record of actionable.slice(0,5)){total++;const button=node('button','','attention-row');button.append(node('strong',Object.values(record.values)[0]),node('span',module),node('small',record.values['Due date']||record.values.Status));button.onclick=()=>go(module==='Device Inventory'?'Device Setup Queue':module);attentionList.append(button);}
     });
     if(!total)attentionList.append(node('p',failures?'Some modules could not load. Open the module to retry.':'No items need attention in your saved records.'));
   }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
@@ -1030,10 +1037,9 @@ async function getSharePointToken(interactive) {
         }
 
 const sidebarGroups = [
-  ['Purchasing & Logistics', ['Purchasing','Shipment Tracker','Outbound Mail']],
-  ['Inventory & Branches', ['Inventory','Branch Directory']],
-  ['IT & Security', ['Device Inventory','Accounts','KnowBe4']],
-  ['People & Resources', ['Employee Onboarding & Offboarding','Employee Resources','Standard Operating Procedures']]
+  ['Daily Work', ['Shipment Tracker']],
+  ['People & Training', ['Employee Onboarding & Offboarding','KnowBe4']],
+  ['Records & Resources', ['Accounts','Branch Directory','Device Inventory','Inventory','Employee Resources','Standard Operating Procedures']]
 ];
 const sidebarOpen = new Map();
 
