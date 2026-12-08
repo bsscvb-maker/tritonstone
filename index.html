@@ -352,18 +352,15 @@ body{color:#242424}
 :root{--rail:246px;--canvas:#d9dcdf;--surface:#f1f2f3;--ink:#25292d;--muted:#60676e;--line:#bdc3c8;--accent:#c85d20;--charcoal:#181b1f}
 body{background:var(--canvas);color:var(--ink);font-size:14px}
 #nav{padding:24px 16px 18px;background:#181b1f;border-right:1px solid #41454a;gap:5px}
-#nav .brand,#nav .brand[aria-current=page],#nav .brand:hover{display:block;width:100%;padding:0 4px 22px;margin:0 0 20px;background:transparent!important;border:0;border-bottom:1px solid #363b40;border-radius:0;box-shadow:none;text-align:left}
+#nav .brand,#nav .brand[aria-current=page],#nav .brand:hover{display:block;width:100%;padding:0 4px 12px;margin:0 0 10px;background:transparent!important;border:0;border-bottom:1px solid #363b40;border-radius:0;box-shadow:none;text-align:left}
 .brand-logo-frame{display:block;position:relative;height:51px;width:100%;overflow:hidden}
 #nav .brand img{position:absolute;width:100%;height:auto;max-width:none;left:0;top:50%;transform:translateY(-50%);mix-blend-mode:screen}
-#nav .brand small{font-size:11px;color:#b9bec4;margin:10px 0 0 1px;font-weight:400;letter-spacing:.04em}
 .nav-label{padding:0 12px 9px;color:#9ba2ab;font-size:10px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
 #nav>button:not(.brand){display:flex;align-items:center;gap:11px;border:1px solid transparent;border-radius:6px;padding:10px 12px;min-height:43px;font-size:13px;font-weight:500;line-height:1.3;color:#dce0e4;background:transparent;box-shadow:none}
 #nav>button:not(.brand):hover{background:#292e34;border-color:transparent}
 #nav>button:not(.brand)[aria-current=page]{background:#513021;border-color:#79503a;box-shadow:inset 3px 0 #f18342;color:#fff}
 .nav-icon{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border:1px solid #6f6259;border-radius:5px;background:#3c342e;color:#f1c3a5;font-size:16px;line-height:1}
 #nav .nav-home{display:none!important}
-.rail-footer{margin-top:auto;padding:20px 10px 0;border-top:1px solid #363b40;color:#939ba4;font-size:10px;line-height:1.7}
-.rail-footer strong,.rail-footer small{display:block;font-size:10px;color:inherit;font-weight:400}
 .app-header{min-height:70px;padding:12px 26px;background:#202429;border-bottom:2px solid #d86a2b;gap:20px}
 .header-title{margin-right:16px}
 .header-title strong{font-size:14px;color:#f4f5f6;letter-spacing:.01em}
@@ -397,7 +394,7 @@ button{border-radius:6px}
 .header-title::after{font-size:10px}
 .toolbar{order:3}
 #nav{padding:5px 6px calc(5px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid #484e55}
-#nav .brand,#nav .nav-label,#nav .rail-footer{display:none!important}
+#nav .brand,#nav .nav-label{display:none!important}
 #nav>button:not(.brand),#nav .nav-home{display:flex!important;flex-direction:column;justify-content:center;gap:4px;font-size:10px;padding:6px 2px;min-height:56px}
 .nav-icon{width:21px;height:21px;flex-basis:21px;font-size:14px}
 main{padding:22px 14px;min-height:calc(100dvh - 210px)}
@@ -408,8 +405,8 @@ footer{padding-bottom:96px}
 }
 
 
-#nav .brand{height:auto!important;min-height:102px;flex-shrink:0}
-#nav>.nav-label,#nav>button:not(.brand),#nav>.rail-footer{flex-shrink:0}
+#nav .brand{height:auto!important;min-height:0;flex-shrink:0}
+#nav>.nav-label,#nav>button:not(.brand){flex-shrink:0}
 @media(max-width:900px){#nav .brand{min-height:0}}
 
 /* Use the official high-resolution transparent artwork without edge clipping filters. */
@@ -443,7 +440,7 @@ footer{padding-bottom:96px}
 .operations-attention{background:#edf0f2;margin-bottom:28px;padding:24px}.operations-attention h2{margin:0 0 18px;font-size:22px}
 .attention-row{display:flex;gap:18px;align-items:center;width:100%;text-align:left;border-radius:0;border:0;border-top:1px solid #c3cad0;background:transparent;padding:14px 0;font-weight:400}.attention-row strong{flex:1}.attention-row span,.attention-row small{font-size:13px;color:#606972}
 .dashboard-modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.dashboard-modules button{text-align:left;padding:18px;background:#414850;border:1px solid #616b75;color:#f1f3f5;font-size:14px}.dashboard-modules button:hover{border-color:#dc8655;background:#49515a}
-#nav{overflow-y:auto}#nav .rail-footer{padding-top:16px;margin-top:24px}
+#nav{overflow-y:auto}
 @media(max-width:1100px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){#nav{grid-template-columns:repeat(9,minmax(100px,1fr));overflow-x:auto;overflow-y:hidden;gap:5px}#nav>button:not(.brand){min-width:100px;font-size:11px} .operations-hero{padding:24px}.dashboard-modules{grid-template-columns:repeat(2,minmax(0,1fr))}.attention-row{flex-wrap:wrap}}
 @media(max-width:480px){.dashboard-metrics{gap:10px}.dashboard-metric{padding:16px}.dashboard-modules{grid-template-columns:1fr}.operation-record dl{grid-template-columns:1fr;gap:4px}.operation-record dd{margin-bottom:9px}}
@@ -501,8 +498,7 @@ button,input,select,textarea{touch-action:manipulation}
 .app-header .account{margin-left:auto}.app-header #signout{min-height:44px;padding:8px 10px}
 #nav{position:fixed;inset:0 auto 0 0;width:min(330px,86vw);height:100dvh;max-height:none;z-index:30;display:flex;flex-direction:column;gap:5px;padding:24px 16px max(24px,env(safe-area-inset-bottom));overflow-y:auto;overflow-x:hidden;transform:translateX(-101%);transition:none;background:#181b1f;border-right:1px solid #555}
 body.mobile-nav-open #nav{transform:translateX(0)}
-#nav .brand,#nav .nav-label,#nav .rail-footer{display:block!important}
-#nav .brand{min-height:102px}
+#nav .brand,#nav .nav-label{display:block!important}
 #nav>button:not(.brand),#nav .nav-home{display:flex!important;flex-direction:row;justify-content:flex-start;gap:12px;min-width:0;min-height:48px;font-size:14px;padding:10px 12px;text-align:left}
 #nav .nav-icon{flex-basis:23px;width:23px;height:23px}
 .nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:29;border:0;border-radius:0;background:#0009}
@@ -620,7 +616,7 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .reference-tabs a[aria-current=page]{border-color:#e49a6b;background:#5a3a2d}
 
 .dashboard-modules button.knowbe4-shortcut{display:flex;align-items:center;padding-block:9px}.knowbe4-shortcut img,.kb-toolbar-logo{display:block;max-width:100%;height:auto;border-radius:5px}
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><footer>TRITON Management Portal</footer><script>const el = id => document.getElementById(id);
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main><div id="view"></div></main><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -1140,7 +1136,7 @@ function render() {
   const globe = logo.cloneNode(); globe.alt=''; globe.setAttribute('aria-hidden','true'); globe.className='brand-globe';
   logo.className='brand-wordmark';
   logoFrame.append(logo,globe);
-  brand.append(logoFrame,node('small','Management Portal'));
+  brand.append(logoFrame);
   brand.onclick = () => go('Dashboard');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
   const collectionRoute = {
@@ -1161,9 +1157,7 @@ function render() {
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  const railFooter = node('div','','rail-footer');
-  railFooter.append(node('strong','Triton Stone Group'),node('small','Management Portal'));
-  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...Object.keys(collectionHubs).map(navButton),railFooter);
+  nav.replaceChildren(brand,navButton('Dashboard'),navButton('Task Tracker'),...Object.keys(collectionHubs).map(navButton));
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
