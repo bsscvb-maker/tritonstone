@@ -86,6 +86,10 @@ body:has(.login:not([hidden])){overflow:hidden}
 .hr-content{min-width:0;padding:16px 20px 20px}
 .hr-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .hr-toolbar .hr-tabs{margin:0}
+.hr-page-jump{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.hr-page-jump input{width:6ch;min-height:40px;padding:6px 8px;font-size:16px}
+.hr-page-jump button{min-height:40px}
+.hr-page-jump-error{margin:0 0 12px;font-size:.875rem}
 .hr-toolbar button{padding:7px 10px;font-size:.86rem}
 .hr-toolbar p{font-size:.86rem;color:#646464;margin:0}
 .hr-sections{max-height:clamp(320px,67vh,820px);overflow:auto;overscroll-behavior:contain;padding:1px}
@@ -2754,7 +2758,12 @@ async function extractResource(file, signal, resource) {
       : readingSections(pages,headings);
     const metadata = await pdf.getMetadata().catch(() => null);
     const revisionDate = pdfjs.PDFDateString.toDateObject(metadata?.info?.ModDate);
-    return {sections,revisionDate,modified:file.modified};
+    return {
+      sections,
+      pages: pages.map(page => ({number:page.number,text:readParagraphs(page.lines)})),
+      revisionDate,
+      modified:file.modified
+    };
   } finally {
     signal.removeEventListener('abort', cancel);
     if (!signal.aborted) await task.destroy();
@@ -2961,7 +2970,25 @@ function renderResources(view) {
     count.setAttribute('role','status');
     toolbar.append(count,controls);
     const sections = node('div','','hr-sections');
-    content.append(toolbar,sections);
+    const jumpForm = node('form','','hr-page-jump');
+    jumpForm.noValidate = true;
+    const pageLabel = node('label','Go to PDF page');
+    pageLabel.htmlFor = 'hr-pdf-page';
+    const pageInput = document.createElement('input');
+    pageInput.id = 'hr-pdf-page';
+    pageInput.type = 'text';
+    pageInput.inputMode = 'numeric';
+    pageInput.setAttribute('aria-describedby','hr-pdf-page-range hr-pdf-page-error');
+    const pageRange = node('small',`1–${documentData.pages.length}`);
+    pageRange.id = 'hr-pdf-page-range';
+    const jumpButton = node('button','Go','primary');
+    jumpButton.type = 'submit';
+    jumpForm.append(pageLabel,pageInput,jumpButton,pageRange);
+    const jumpError = node('p','','hr-page-jump-error');
+    jumpError.id = 'hr-pdf-page-error';
+    jumpError.setAttribute('role','status');
+    jumpError.hidden = true;
+    content.append(jumpForm,jumpError,toolbar,sections);
     layout.append(sidebar,content);
     result.replaceChildren(layout);
 
@@ -2973,18 +3000,22 @@ function renderResources(view) {
     let collapsed = false;
     let entries = [];
     let matcher;
+    let jumpedPage;
 
     function drawSections() {
       for (const entry of entries) {
-        entry.button.setAttribute('aria-current',entry.index === selected ? 'true' : 'false');
+        entry.button.setAttribute('aria-current',!jumpedPage && entry.index === selected ? 'true' : 'false');
       }
       sections.replaceChildren();
       sections.scrollTop = 0;
-      const visible = readingAll ? entries : entries.filter(entry => entry.index === selected);
+      const visible = jumpedPage
+        ? [{section:{heading:'Page ' + jumpedPage.number},pages:[jumpedPage]}]
+        : readingAll ? entries : entries.filter(entry => entry.index === selected);
+      const highlights = jumpedPage ? null : matcher;
       for (const entry of visible) {
         const details = node('details','','hr-page');
         const summary = node('summary','');
-        appendHighlights(summary,entry.section.heading,matcher);
+        appendHighlights(summary,entry.section.heading,highlights);
         details.append(summary);
         details.open = !collapsed;
         for (const page of entry.pages) {
@@ -3004,7 +3035,7 @@ function renderResources(view) {
               for (const [index,part] of parts.entries()) {
                 if (index === 0) continue;
                 const line = node(index === 1 ? 'h4' : 'p','');
-                appendHighlights(line,part,matcher);
+                appendHighlights(line,part,highlights);
                 cover.append(line);
               }
               body.append(cover);
@@ -3014,7 +3045,7 @@ function renderResources(view) {
           }
           for (const paragraph of (page.text || 'No searchable text on this page.').split('\n\n')) {
             const line = node('p','');
-            appendHighlights(line,paragraph,matcher);
+            appendHighlights(line,paragraph,highlights);
             body.append(line);
           }
           details.append(body);
@@ -3025,8 +3056,45 @@ function renderResources(view) {
       expand.disabled = !visible.length;
       collapse.disabled = !visible.length;
     }
-    expand.onclick = () => { readingAll = true; collapsed = false; drawSections(); };
-    collapse.onclick = () => { readingAll = true; collapsed = true; drawSections(); };
+    expand.onclick = () => { jumpedPage = undefined; readingAll = true; collapsed = false; drawSections(); updateCount(); };
+    collapse.onclick = () => { jumpedPage = undefined; readingAll = true; collapsed = true; drawSections(); updateCount(); };
+
+    function clearJumpError() {
+      jumpError.hidden = true;
+      jumpError.textContent = '';
+      pageInput.removeAttribute('aria-invalid');
+    }
+
+    pageInput.oninput = clearJumpError;
+    jumpForm.onsubmit = event => {
+      event.preventDefault();
+      const value = pageInput.value.trim();
+      const page = /^\d+$/.test(value) ? documentData.pages[Number(value) - 1] : undefined;
+      if (!page) {
+        jumpError.hidden = false;
+        jumpError.textContent = `Enter a page from 1 to ${documentData.pages.length}.`;
+        pageInput.setAttribute('aria-invalid','true');
+        pageInput.focus();
+        return;
+      }
+      clearJumpError();
+      jumpedPage = page;
+      collapsed = false;
+      updateCount();
+      drawSections();
+      sections.querySelector('summary')?.focus();
+    };
+
+    function updateCount() {
+      if (jumpedPage) {
+        count.textContent = `Page ${jumpedPage.number} of ${documentData.pages.length}`;
+        return;
+      }
+      const total = new Set(entries.flatMap(entry => entry.pages.map(page => page.number))).size;
+      count.textContent = total + (total === 1 ? ' page' : ' pages') + (matcher ? ' matched' : '');
+    }
+
+
 
     function filter() {
       const terms = [...new Set(search.value.trim().toLowerCase().split(/\s+/).filter(Boolean))];
@@ -3035,19 +3103,19 @@ function renderResources(view) {
         : null;
       toc.replaceChildren();
       entries = [];
-      const matches = new Set();
       documentSections.forEach((section,index) => {
         const pages = section.pages.filter(page => terms.every(term => (section.heading + ' ' + page.text).toLowerCase().includes(term)));
         if (!pages.length) return;
-        pages.forEach(page => matches.add(page.number));
         const button = node('button',section.heading);
         if (section.showPageNumber) {
           button.append(node('small','Page ' + section.pages[0].number,'hr-toc-page'));
         }
         button.onclick = () => {
+          jumpedPage = undefined;
           selected = index;
           readingAll = false;
           collapsed = false;
+          updateCount();
           drawSections();
         };
         entries.push({index,section,pages,button});
@@ -3055,10 +3123,10 @@ function renderResources(view) {
       });
       if (!entries.some(entry => entry.index === selected)) selected = entries[0]?.index;
       if (terms.length) collapsed = false;
-      count.textContent = matches.size + (matches.size === 1 ? ' page' : ' pages') + (terms.length ? ' matched' : '');
+      updateCount();
       drawSections();
     }
-    search.oninput = filter;
+    search.oninput = () => { jumpedPage = undefined; filter(); };
     filter();
   }
 
