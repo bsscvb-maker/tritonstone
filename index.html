@@ -717,6 +717,20 @@ main.portal-workspace{position:relative;isolation:isolate}
 @media print{
   .portal-workspace::before,.workspace-photo-label{display:none}
 }
+
+.hr-reader .hr-manual-sections .hr-page{background:#fff;border-color:#c5d5e5;margin-bottom:16px;color:#25364a}
+.hr-reader .hr-manual-sections summary{background:#eaf3fc;color:#154b7c;border-radius:7px;padding:16px 18px;font-size:1.06rem;line-height:1.45}
+.hr-reader .hr-manual-sections details[open]>summary{border-radius:7px 7px 0 0;border-bottom:1px solid #c5d5e5}
+.hr-reader .hr-manual-sections .hr-page-body{padding-top:18px;padding-bottom:18px}
+.hr-reader .hr-manual-sections .hr-page-body+.hr-page-body{border-top:1px solid #dbe4ed}
+.hr-reader .hr-manual-sections .hr-document-page{color:#49647e;font-weight:600}
+.hr-reader .hr-manual-sections .hr-policy-heading{margin:24px 0 12px;padding:10px 12px;border-left:3px solid #367cb6;border-radius:0 5px 5px 0;background:#edf5fc;color:#154b7c;font-size:1.04rem;line-height:1.45;overflow-wrap:anywhere}
+.hr-reader .hr-manual-sections .hr-policy-heading:first-child{margin-top:0}
+.hr-policy-number{display:inline-block;padding:1px 7px;margin-right:4px;background:#d5e7f7;color:#123e65;border-radius:4px;font-size:.88em;font-weight:700;font-variant-numeric:tabular-nums}
+.hr-reader .hr-toc button{margin-bottom:3px;border-bottom:1px solid #d1d8df;padding-block:10px}
+.hr-reader .hr-toc button[aria-current=true]{background:#eaf3fc;color:#154b7c;border-left-color:#367cb6}
+.hr-reader .hr-toc .hr-policy-name{overflow-wrap:anywhere}
+.hr-reader .hr-manual-sections summary:focus-visible{outline:2px solid #17568c;outline-offset:-3px}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
@@ -2415,19 +2429,29 @@ function pdfPageLines(items, pageNumber) {
   });
 }
 
-function readParagraphs(lines) {
+const policyHeading = /^(\d+(?:\.\d+)+)\.?\s+(.+)$/;
+const pdfHeadingKey = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+
+function readPdfPage(number, lines, titleKeys = new Set()) {
   const blocks = [];
   let previous;
-  for (const line of lines) {
+  const hasLabelAndValue = line => /\s[-–]\s/.test(line?.text ?? '');
+  for (const [index,line] of lines.entries()) {
+    const isLabelRow = hasLabelAndValue(line)
+      && (hasLabelAndValue(lines[index - 1]) || hasLabelAndValue(lines[index + 1]));
     const isListItem = /^(?:[•●◦▪]|[-–]\s|\(?[a-z0-9]{1,3}[.)]\s)/i.test(line.text);
     const gap = previous ? previous.y - line.y : 0;
-    const newBlock = !previous || isListItem || gap < 0 || gap > Math.max(previous.height,line.height) * 1.5
+    const numberedHeading = line.text.match(policyHeading);
+    const hasDotLeader = /(?:\.\s*){3,}\d+\s*$/.test(line.text);
+    const isHeading = !hasDotLeader && (titleKeys.has(pdfHeadingKey(line.text))
+      || (numberedHeading && numberedHeading[2].length <= 100 && !/[.!?;:]$/.test(line.text)));
+    const newBlock = !previous || isHeading || blocks.at(-1)?.isHeading || isListItem || isLabelRow || gap < 0 || gap > Math.max(previous.height,line.height) * 1.5
       || Math.abs(previous.height-line.height) > 2.5 || line.x > previous.x + 8;
-    if (newBlock) blocks.push(line.text);
-    else blocks[blocks.length - 1] += ' ' + line.text;
+    if (newBlock) blocks.push({text:line.text,isHeading});
+    else blocks.at(-1).text += ' ' + line.text;
     previous = line;
   }
-  return blocks.join('\n\n');
+  return {number,blocks,text:blocks.map(block => block.text).join('\n\n')};
 }
 
 function printedContents(pages) {
@@ -2450,17 +2474,16 @@ function printedContents(pages) {
 
 function readingSections(pages, headings) {
   const sections = [];
-  const normalize = value => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   function open(heading) { sections.push({heading,pages:[]}); }
   for (const page of pages) {
     const titles = headings.get(page.number) || [];
-    const titleKeys = new Map(titles.map(title => [normalize(title),title]));
+    const titleKeys = new Map(titles.map(title => [pdfHeadingKey(title),title]));
     const anchors = page.lines.flatMap((line,index) => {
-      const title = titleKeys.get(normalize(line.text));
+      const title = titleKeys.get(pdfHeadingKey(line.text));
       return title ? [{title,index}] : [];
     });
     function add(lines) {
-      if (lines.length) sections.at(-1).pages.push({number:page.number,text:readParagraphs(lines)});
+      if (lines.length) sections.at(-1).pages.push(readPdfPage(page.number,lines));
     }
     if (!headings.size) open('Page ' + page.number);
     else if (titles.length && !anchors.length) open(titles[0]);
@@ -2704,12 +2727,26 @@ const onboardingPageTitles = [
   "Appendix"
 ];
 
+const telecommutingSubheadings = [
+  'Expectations', 'Productivity', 'Communication', 'Hours Worked', 'Tools and Resources',
+  'Performance Evaluation', 'Compliance', 'Conclusion'
+];
+
+function onboardingHeadings(pageNumber) {
+  const title = onboardingPageTitles[pageNumber - 1];
+  // Telecommuting continuation page in the November 30, 2026 onboarding packet.
+  return pageNumber === 49 ? [title,...telecommutingSubheadings] : [title];
+}
+
 function onboardingSections(pages) {
-  return pages.map((page, index) => ({
-    heading:onboardingPageTitles[index],
-    showPageNumber:true,
-    pages:[{number:page.number,text:readParagraphs(page.lines)}]
-  }));
+  return pages.map(page => {
+    const [title,...subheadings] = onboardingHeadings(page.number);
+    return {
+      heading:title,
+      showPageNumber:true,
+      pages:[readPdfPage(page.number,page.lines,new Set(subheadings.map(pdfHeadingKey)))]
+    };
+  });
 }
 
 async function extractResource(file, signal, resource) {
@@ -2760,7 +2797,11 @@ async function extractResource(file, signal, resource) {
     const revisionDate = pdfjs.PDFDateString.toDateObject(metadata?.info?.ModDate);
     return {
       sections,
-      pages: pages.map(page => ({number:page.number,text:readParagraphs(page.lines)})),
+      pages: pages.map(page => {
+        const titles = [...(headings.get(page.number) || [])];
+        if (isNovemberOnboarding) titles.push(...onboardingHeadings(page.number));
+        return readPdfPage(page.number,page.lines,new Set(titles.map(pdfHeadingKey)));
+      }),
       revisionDate,
       modified:file.modified
     };
@@ -2969,7 +3010,7 @@ function renderResources(view) {
     const count = node('p','');
     count.setAttribute('role','status');
     toolbar.append(count,controls);
-    const sections = node('div','','hr-sections');
+    const sections = node('div','','hr-sections hr-manual-sections');
     const jumpForm = node('form','','hr-page-jump');
     jumpForm.noValidate = true;
     const pageLabel = node('label','Go to PDF page');
@@ -3002,6 +3043,19 @@ function renderResources(view) {
     let matcher;
     let jumpedPage;
 
+    function appendPolicyTitle(target, title, highlights) {
+      const numbered = title.match(policyHeading);
+      if (!numbered) {
+        appendHighlights(target,title,highlights);
+        return;
+      }
+      const number = node('span','','hr-policy-number');
+      const name = node('span','','hr-policy-name');
+      appendHighlights(number,numbered[1],highlights);
+      appendHighlights(name,numbered[2],highlights);
+      target.append(number,' ',name);
+    }
+
     function drawSections() {
       for (const entry of entries) {
         entry.button.setAttribute('aria-current',!jumpedPage && entry.index === selected ? 'true' : 'false');
@@ -3015,7 +3069,9 @@ function renderResources(view) {
       for (const entry of visible) {
         const details = node('details','','hr-page');
         const summary = node('summary','');
-        appendHighlights(summary,entry.section.heading,highlights);
+        const title = node('span','','hr-policy-title');
+        appendPolicyTitle(title,entry.section.heading,highlights);
+        summary.append(title);
         details.append(summary);
         details.open = !collapsed;
         for (const page of entry.pages) {
@@ -3043,9 +3099,11 @@ function renderResources(view) {
               continue;
             }
           }
-          for (const paragraph of (page.text || 'No searchable text on this page.').split('\n\n')) {
-            const line = node('p','');
-            appendHighlights(line,paragraph,highlights);
+          const blocks = page.blocks?.length ? page.blocks : [{text:page.text || 'No searchable text on this page.'}];
+          for (const block of blocks) {
+            const line = node(block.isHeading ? 'h3' : 'p','',block.isHeading ? 'hr-policy-heading' : '');
+            if (block.isHeading) appendPolicyTitle(line,block.text,highlights);
+            else appendHighlights(line,block.text,highlights);
             body.append(line);
           }
           details.append(body);
@@ -3106,7 +3164,10 @@ function renderResources(view) {
       documentSections.forEach((section,index) => {
         const pages = section.pages.filter(page => terms.every(term => (section.heading + ' ' + page.text).toLowerCase().includes(term)));
         if (!pages.length) return;
-        const button = node('button',section.heading);
+        const button = node('button','');
+        const title = node('span','','hr-policy-title');
+        appendPolicyTitle(title,section.heading,null);
+        button.append(title);
         if (section.showPageNumber) {
           button.append(node('small','Page ' + section.pages[0].number,'hr-toc-page'));
         }
