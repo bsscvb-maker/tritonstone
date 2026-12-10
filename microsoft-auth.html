@@ -1,14 +1,64 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Microsoft work sign-in</title></head>
-<body>Returning to the Triton Management Portal…
-  <script>
-    // Pop-ups and silent frames leave the response for the tab that started sign-in.
-    if (window.top === window && !window.opener &&
-        sessionStorage.getItem('triton.microsoft.redirect.pending') === '1') {
-      const portal = new URL('./',location.href);
-      portal.hash = location.hash;
-      location.replace(portal.href);
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Microsoft work sign-in</title>
+</head>
+<body>
+  <p id="status" role="status">Returning to the Triton Management Portal…</p>
+  <p><a id="retry" href="./" hidden>Back to Triton Management Portal</a></p>
+  <script type="module">
+    const oneDriveConfig = Object.freeze({
+      tenantId: '55bb229b-0a24-496b-bc7d-cf904d95086a',
+      clientId: '24b7adfe-8225-4789-8449-67b5b0056f11'
+    });
+    const sessionKey = 'triton.microsoft.session.v1';
+    const sessionDuration = 15 * 60 * 1000;
+    const redirectPendingKey = 'triton.microsoft.redirect.pending';
+    const status = document.getElementById('status');
+    const retry = document.getElementById('retry');
+    function showFailure(message) {
+      status.textContent = message;
+      retry.hidden = false;
+    }
+    // Desktop pop-ups and silent frames leave the response to the originating tab.
+    if (window.top === window) {
+      try {
+        if (sessionStorage.getItem(redirectPendingKey) === '1') {
+          retry.addEventListener('click',() => sessionStorage.removeItem(redirectPendingKey));
+          const {PublicClientApplication} = await import('https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.25.0/+esm');
+          const client = new PublicClientApplication({
+            auth:{
+              clientId:oneDriveConfig.clientId,
+              authority:'https://login.microsoftonline.com/' + oneDriveConfig.tenantId,
+              redirectUri:new URL('microsoft-auth.html',location.href).href,
+              navigateToLoginRequestUrl:false
+            },
+            cache:{cacheLocation:'sessionStorage'}
+          });
+          await client.initialize();
+          const result = await client.handleRedirectPromise();
+          if (result?.account?.homeAccountId && result.accessToken) {
+            // The portal validates the cached work account before opening any resources.
+            sessionStorage.setItem(sessionKey,JSON.stringify({
+              accountId:result.account.homeAccountId,
+              expires:Date.now() + sessionDuration
+            }));
+            sessionStorage.removeItem(redirectPendingKey);
+            location.replace(new URL('./',location.href).href);
+          } else {
+            showFailure('Microsoft did not return a sign-in session. Go back to the portal and try again.');
+          }
+        } else if (!window.opener) {
+          showFailure('The Microsoft sign-in session could not be restored in this tab. Go back to the portal and try again.');
+        }
+      } catch (error) {
+        const entraCode = /\bAADSTS\d+\b/.exec(error?.message ?? '')?.[0];
+        const code = entraCode ?? (/^[a-zA-Z0-9_]{1,80}$/.test(error?.errorCode ?? '') ? error.errorCode : '');
+        showFailure('Microsoft sign-in did not complete.' + (code ? ' Error code: ' + code + '.' : '') + ' Go back to the portal and try again.');
+      }
     }
   </script>
 </body>
