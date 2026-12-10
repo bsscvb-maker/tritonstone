@@ -35,6 +35,11 @@ button,a.btn,.hero button{background:#ffad6d;color:#21150d}
 .pulse-library button span{color:var(--accent);margin-right:.7em}
 dialog{background:var(--ink);color:var(--cream);border:1px solid var(--line)}
 .present .foot{background:var(--panel)}
+body:not(.present) #main > section{display:block;animation:none;padding-bottom:clamp(26px,6vw,70px)}
+body:not(.present) #main > section + section{border-top:1px solid var(--line);padding-top:clamp(28px,6vw,72px)}
+.pulse-connection{max-width:66ch;color:#ecc9ae;font-size:clamp(1rem,2vw,1.2rem)}
+body:not(.present) .foot{display:none}
+@media print{body:not(.present) #main > section{break-inside:avoid}}
 @media(max-width:850px){.pulse-winners,#stars{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.pulse-winners,#stars{grid-template-columns:1fr}.hero p{font-size:1rem!important}}
 </style>
@@ -60,8 +65,10 @@ dialog{background:var(--ink);color:var(--cream);border:1px solid var(--line)}
   intro.querySelector('.hero').after(spotlight);
   const overviewStory = intro.querySelector('.card:not(#kpis .card)');
   if (overviewStory) overviewStory.hidden = true;
-  intro.querySelector('.hero p').textContent = 'Celebrating the teammates behind November’s wins.';
-  intro.querySelector('.hero button').textContent = 'Explore the Rockstar awards';
+  intro.querySelector('.hero h1').textContent = 'The people behind November’s wins';
+  intro.querySelector('.hero p').textContent = 'Six Rockstars earned the spotlight, Triton finished at 104.9% of budget, and 17 locations earned the Safety & Operations Bonus.';
+  intro.querySelector('.hero .eyebrow').textContent = 'November 2026 · The company update';
+  intro.querySelector('.hero button').textContent = 'Start with the Rockstar awards';
 
   const sales = document.getElementById('sales');
   if (sales) {
@@ -70,6 +77,61 @@ dialog{background:var(--ink);color:var(--cream);border:1px solid var(--line)}
   }
   const budget = document.getElementById('businessSources');
   if (budget) budget.parentElement.querySelector('h2').textContent = 'November finished above budget';
+
+  const chapters = [...main.querySelectorAll(':scope > section')];
+  const reportingLabels = [
+    'The headlines', 'People making news', 'Sales and President’s Club',
+    'The business report', 'Safety, training and security', 'Birthdays and service milestones', 'Coming up at Triton'
+  ];
+  const chapterLinks = [...document.querySelectorAll('#nav button')];
+  ['Headlines', 'Rockstars', 'Sales', 'Business', 'Operations', 'Milestones', 'Coming up']
+    .forEach((label, index) => { if (chapterLinks[index]) chapterLinks[index].textContent = label; });
+  const connections = [
+    'A customer order takes a whole team. Sales learns what the customer needs. Purchasing sources the stone. Warehouse teams receive, protect and stage it. IT keeps the systems connected so teams can see where things stand, and leadership sets the priorities those teams work toward.',
+    'These awards start with teammates noticing each other’s work. A careful handoff, a solved problem or help during a busy day can make a difference far beyond one department.',
+    'The standings show progress toward an annual sales goal. Every sale depends on someone finding the right material, keeping it available and getting it into the customer’s hands.',
+    'Revenue shows what customers bought. Gross profit shows what was left after the direct cost of those sales. Inventory shows what teams have available for the next order.',
+    'Equipment inspections protect the people moving stone. Training and secure systems help teams keep orders, inventory and customer information moving safely.',
+    'Experience carries across the handoffs. The people reaching these milestones have helped teammates learn the work and customers get what they need.',
+    'The December promotion, Rock-It updates and year-end reminders give each team concrete things to act on.'
+  ];
+  chapters.forEach((chapter, index) => {
+    const heading = chapter.querySelector('h2');
+    const kicker = chapter.querySelector(':scope > .eyebrow');
+    if (kicker) kicker.textContent = reportingLabels[index];
+    const summary = connections[index];
+    if (!summary) return;
+    const paragraph = document.createElement('p');
+    paragraph.className = 'pulse-connection';
+    paragraph.textContent = summary;
+    if (index === 0) spotlight.after(paragraph);
+    else heading?.after(paragraph);
+  });
+
+  const originalGo = go;
+  go = function (index) {
+    originalGo(index);
+    if (!document.body.classList.contains('present')) {
+      chapters[idx]?.scrollIntoView();
+    }
+  };
+  document.addEventListener('keydown', event => {
+    if (!document.body.classList.contains('present') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  const presentButton = document.querySelector('header button:not(#nav button)');
+  let readingChapter = 0;
+  presentButton?.addEventListener('click', () => {
+    readingChapter = chapters.findIndex(chapter => {
+      const rect = chapter.getBoundingClientRect();
+      return rect.bottom > 24;
+    });
+  }, true);
+  presentButton?.addEventListener('click', () => {
+    if (document.body.classList.contains('present')) originalGo(Math.max(0, readingChapter));
+    else go(idx);
+  });
 
   const slides = [
     'November T.E.A.M. update', 'Year-over-year revenue', 'Budget vs. actual by location',
