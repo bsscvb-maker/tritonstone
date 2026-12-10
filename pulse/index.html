@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Opening Triton Pulse</title>
+  <script>
+    const portal = new URL('../', location.href);
+    portal.search = location.search;
+    portal.searchParams.set('portal-section', 'Triton Pulse');
+    portal.hash = location.hash;
+    location.replace(portal.href);
+  </script>
+</head>
+<body>
+  <p>Opening Triton Pulse. <a href="../?portal-section=Triton+Pulse">Continue to Triton Pulse</a>.</p>
+</body>
+</html>
