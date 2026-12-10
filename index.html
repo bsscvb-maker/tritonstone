@@ -1696,6 +1696,30 @@ function renderReferenceLibrary(view, signal) {
 }
 
 
+function formatPulseStandings() {
+  const grid = document.getElementById('sales');
+  const section = grid?.closest('section');
+  const heading = section?.querySelector('h2');
+  if (!heading) return;
+
+  section.classList.add('pulse-standings');
+  heading.textContent = 'The Race to President’s Club';
+  const context = section.querySelector('.pulse-connection');
+  context?.remove();
+  const intro = grid.previousElementSibling;
+  if (intro?.tagName === 'P') {
+    intro.classList.add('pulse-standings-intro');
+    intro.textContent = 'Category leaders through November, shown as a percentage of their annual goal. Winners are confirmed after year-end.';
+  }
+
+  for (const card of grid.children) {
+    const category = card.querySelector('.eyebrow');
+    if (category) category.textContent = category.textContent.replace(/ category leader$/i, '');
+    const label = card.querySelector('.muted');
+    if (label?.textContent.trim() === 'Current goal attainment') label.remove();
+  }
+}
+
 function renderTritonPulse(view, signal) {
   const filename = 'Triton_Pulse_Ownership_Demo.html';
   const path = ['Triton Management Portal', filename];
@@ -1768,7 +1792,16 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .pulse-stops strong,.number,.gold,.eyebrow{color:#263e96}
 .bar,.progress{background:#dce5fc}
 .pulse-library button{background:#edf2ff;color:#172b75}
-</style></body>`);
+.pulse-standings > .eyebrow,.pulse-standings > h2,.pulse-standings-intro{text-align:center}
+.pulse-standings > h2{font-size:clamp(30px,5.6vw,62px);line-height:1.04;margin:8px auto 12px;text-wrap:balance}
+.pulse-standings-intro{max-width:62ch;margin:0 auto 24px;color:#404a60;font-size:clamp(.9rem,2vw,1rem);text-wrap:balance}
+#sales{width:100%;max-width:960px;margin:0 auto 28px;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#sales .award{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;text-align:center;gap:8px;padding:clamp(14px,2.6vw,24px);border-top:3px solid #263e96}
+#sales .eyebrow{letter-spacing:.08em;text-wrap:balance}
+#sales h3{margin:0;font-size:clamp(15px,2.3vw,21px);text-wrap:balance}
+#sales .number{font-size:clamp(25px,4vw,45px);line-height:1.1;font-variant-numeric:tabular-nums}
+@media(max-width:700px){#sales{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+</style><script>(${formatPulseStandings.toString()})();<\/script></body>`);
     issueUpdate.hidden = finishedEdition;
     frame.hidden = false;
     cover.hidden = true;
