@@ -644,16 +644,12 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .module-construction-display strong{display:block;text-align:center;font:900 clamp(1rem,4.4vw,2.55rem)/1.15 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 12px #ff9d22a0}
 .module-construction-ticker{display:none;width:max-content;min-width:100%;white-space:nowrap}
 .module-construction-ticker span{display:block;min-width:50cqw;padding:0 clamp(24px,6vw,95px)}
-.module-construction-toggle{display:none;flex:none;margin:0 12px;padding:6px 9px;border:1px solid #ffb62e;border-radius:5px;background:#241607;color:#ffdd9d;font:inherit;font-size:.75rem;cursor:pointer}
 @keyframes construction-scroll{to{transform:translateX(-50%)}}
 @media screen and (prefers-reduced-motion:no-preference){
   .module-construction-display strong{display:none}
   .module-construction-display .module-construction-ticker{display:flex;animation:construction-scroll 5s linear infinite}
-  .module-construction-toggle{display:block}
-  .module-construction.is-paused .module-construction-ticker{display:none}
-  .module-construction.is-paused .module-construction-display strong:first-child{display:block}
 }
-@media(max-width:520px){.module-construction{min-height:76px}.module-construction-toggle{margin-inline:7px}}
+@media(max-width:520px){.module-construction{min-height:76px}}
 
 
 .triton-home{max-width:1230px;margin:0 auto;display:grid;gap:14px;min-width:0}
@@ -2447,15 +2443,7 @@ function render() {
     const ticker = node('strong', '', 'module-construction-ticker');
     ticker.append(node('span', '◆ Under construction'), node('span', '◆ Under construction'));
     display.append(node('strong', 'Under construction'), ticker);
-    const toggle = node('button', 'Pause', 'module-construction-toggle');
-    toggle.type = 'button';
-    toggle.setAttribute('aria-label', 'Pause banner scrolling');
-    toggle.onclick = () => {
-      const paused = notice.classList.toggle('is-paused');
-      toggle.textContent = paused ? 'Resume' : 'Pause';
-      toggle.setAttribute('aria-label', paused ? 'Resume banner scrolling' : 'Pause banner scrolling');
-    };
-    notice.append(display, toggle);
+    notice.append(display);
     view.append(notice);
   }
   if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
