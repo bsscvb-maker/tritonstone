@@ -742,7 +742,8 @@ main.portal-workspace{position:relative;isolation:isolate}
 .pulse-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;background:#101114}
 .pulse-actions p{margin:0;flex-basis:100%;color:#e9edf0}
 .pulse-actions button{background:#263e96;color:#fff}
-.pulse-frame[hidden]{display:none}
+.pulse-frame[hidden],.pulse-opening-progress[hidden]{display:none}
+.pulse-opening-progress{display:block;width:100%;height:4px;margin:0;accent-color:#263e96}
 .pulse-frame{display:block;width:100%;height:85vh;height:85dvh;border:0;border-radius:14px;background:#dce3ee}
 @media(max-width:600px){.pulse-chapters{grid-template-columns:1fr 1fr}.pulse-chapters li{padding:10px 12px;font-size:.9rem}.pulse-frame{height:78dvh;border-radius:8px}}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
@@ -1751,9 +1752,39 @@ function formatPulseStandings() {
   }
 }
 
+const novemberPulsePath = ['Triton Management Portal', 'Triton_Pulse_Ownership_Demo.html'];
+let novemberPulseRequest;
+
+function validateNovemberPulse(html) {
+  if (!/<title>\s*Triton Pulse\s*\|\s*November 2026\s*<\/title>/i.test(html)) {
+    throw Error('Choose the November Triton Pulse presentation HTML file.');
+  }
+}
+
+function clearNovemberPulse() {
+  novemberPulseRequest?.controller.abort();
+  novemberPulseRequest = undefined;
+}
+
+function loadNovemberPulse() {
+  if (novemberPulseRequest) return novemberPulseRequest.promise;
+  const controller = new AbortController();
+  const request = {controller};
+  request.promise = (async () => {
+    const token = await operationsToken();
+    const {bytes} = await downloadDriveFile(novemberPulsePath, token, controller.signal);
+    const html = new TextDecoder().decode(bytes);
+    validateNovemberPulse(html);
+    return html;
+  })();
+  novemberPulseRequest = request;
+  void request.promise.catch(() => {
+    if (novemberPulseRequest === request) novemberPulseRequest = undefined;
+  });
+  return request.promise;
+}
+
 function renderTritonPulse(view, signal) {
-  const filename = 'Triton_Pulse_Ownership_Demo.html';
-  const path = ['Triton Management Portal', filename];
   const cover = node('section', '', 'pulse-cover');
   const hero = node('div', '', 'pulse-hero');
   hero.append(
@@ -1767,7 +1798,7 @@ function renderTritonPulse(view, signal) {
     chapters.append(node('li', name));
   }
   const actions = node('div', '', 'pulse-actions');
-  const status = node('p', 'Opening the November issue…');
+  const status = node('p', '');
   status.setAttribute('role', 'status');
   const retry = node('button', 'Try again');
   const setup = node('button', 'Upload November issue');
@@ -1788,13 +1819,11 @@ function renderTritonPulse(view, signal) {
   const issueUpdate = node('button', 'Replace November issue in OneDrive');
   issueUpdate.hidden = true;
   issueUpdate.onclick = () => picker.click();
-  view.append(cover, issueUpdate, frame);
-
-  function validateIssue(html) {
-    if (!/<title>\s*Triton Pulse\s*\|\s*November 2026\s*<\/title>/i.test(html)) {
-      throw Error('Choose the November Triton Pulse Ownership Demo HTML file.');
-    }
-  }
+  const progress = document.createElement('progress');
+  progress.className = 'pulse-opening-progress';
+  progress.setAttribute('aria-label', 'Loading Triton Pulse');
+  cover.hidden = true;
+  view.append(progress, cover, issueUpdate, frame);
 
   function showIssue(html) {
     if (signal.aborted) return;
@@ -1854,20 +1883,19 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 </style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();<\/script></body>`);
     issueUpdate.hidden = edition === 'november-2026-feature';
     frame.hidden = false;
-    cover.hidden = true;
+    progress.hidden = cover.hidden = true;
   }
 
   async function openIssue() {
-    status.textContent = 'Opening the November issue…';
+    cover.hidden = true;
+    progress.hidden = false;
     retry.hidden = setup.hidden = true;
     try {
-      const token = await operationsToken();
-      const {bytes} = await downloadDriveFile(path, token, signal);
-      const html = new TextDecoder().decode(bytes);
-      validateIssue(html);
-      showIssue(html);
+      showIssue(await loadNovemberPulse());
     } catch (error) {
       if (signal.aborted) return;
+      progress.hidden = true;
+      cover.hidden = false;
       if (error instanceof OneDriveFileError && error.message === 'This file is missing from its OneDrive folder.') {
         status.textContent = 'Add the November presentation to your work OneDrive once. Future visits will open it automatically.';
         setup.hidden = false;
@@ -1890,14 +1918,16 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
     frame.hidden = issueUpdate.hidden = true;
     try {
       const html = await file.text();
-      validateIssue(html);
+      validateNovemberPulse(html);
       status.textContent = 'Saving the November issue to your work OneDrive…';
       const token = await operationsToken(true);
-      const endpoint = 'https://graph.microsoft.com/v1.0/me/drive/root:/' + path.map(encodeURIComponent).join('/') + ':/content';
+      const endpoint = 'https://graph.microsoft.com/v1.0/me/drive/root:/' + novemberPulsePath.map(encodeURIComponent).join('/') + ':/content';
       const response = await fetch(endpoint, {
         method:'PUT', headers:{Authorization:'Bearer ' + token, 'Content-Type':'text/html; charset=utf-8'}, body:file, signal
       });
       if (!response.ok) throw Error('OneDrive could not save the issue (' + response.status + '). Try setup again.');
+      clearNovemberPulse();
+      novemberPulseRequest = {controller:new AbortController(),promise:Promise.resolve(html)};
       showIssue(html);
     } catch (error) {
       if (!signal.aborted) {
@@ -2597,12 +2627,13 @@ const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const oneDriveReady = guid.test(oneDriveConfig.tenantId) && guid.test(oneDriveConfig.clientId);
 
 function clearResources() {
+  clearNovemberPulse();
   stopSpeedShipAlerts?.();
   unlockedAccountVault = undefined;
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
-  if (current === 'Employee Resources' || current === 'Accounts') el('view').replaceChildren();
+  if (current === 'Employee Resources' || current === 'Accounts' || current === 'Triton Pulse') el('view').replaceChildren();
 }
 
 class OneDriveFileError extends Error {}
@@ -3511,6 +3542,7 @@ function startSession(account, expires) {
   clearTimeout(sessionTimer);
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
+  void loadNovemberPulse().catch(() => {});
   startSpeedShipAlerts(account);
 }
 
