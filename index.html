@@ -732,17 +732,18 @@ main.portal-workspace{position:relative;isolation:isolate}
 .hr-reader .hr-toc .hr-policy-name{overflow-wrap:anywhere}
 .hr-reader .hr-manual-sections summary:focus-visible{outline:2px solid #17568c;outline-offset:-3px}
 
-.pulse-cover{overflow:hidden;border-radius:20px;background:#142b3b;color:#fff;box-shadow:0 16px 42px #13232f38}
-.pulse-hero{padding:clamp(24px,6vw,76px);background:linear-gradient(110deg,#102436 28%,#102436cf 62%,#10243669),url('https://tritonstone.com/wp-content/uploads/2023/12/Calacatta-Lincoln-Marble.jpg') center/cover}
-.pulse-cover .pulse-edition{color:#ffd6ab;font-weight:750;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase}
+.pulse-cover{overflow:hidden;border-radius:20px;background:#101114;color:#fff;box-shadow:0 16px 42px #13232f38}
+.pulse-hero{padding:clamp(24px,6vw,76px);background:linear-gradient(110deg,#101114 28%,#263e96df 62%,#263e9680),url('https://tritonstone.com/wp-content/uploads/2023/12/Calacatta-Lincoln-Marble.jpg') center/cover}
+.pulse-cover .pulse-edition{color:#fff;font-weight:750;font-size:.82rem;letter-spacing:.12em;text-transform:uppercase}
 .pulse-cover h1{max-width:12ch;margin:14px 0;font-size:clamp(2.5rem,7vw,5.5rem);line-height:1;letter-spacing:-.065em}
 .pulse-cover .pulse-deck{max-width:35ch;margin-bottom:0;color:#e9edf0;font-size:clamp(1rem,2.4vw,1.3rem)}
-.pulse-chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:1px;list-style:none;margin:0;padding:0;background:#52616a}
-.pulse-chapters li{background:#192f40;padding:14px 18px;color:#f6e8d8;font-weight:650}
-.pulse-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;background:#142b3b}
+.pulse-chapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:1px;list-style:none;margin:0;padding:0;background:#cbd5eb}
+.pulse-chapters li{background:#fff;padding:14px 18px;color:#101114;font-weight:650}
+.pulse-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:16px 20px;background:#101114}
 .pulse-actions p{margin:0;flex-basis:100%;color:#e9edf0}
-.pulse-actions button{background:#ffd6ab;color:#142b3b}
-.pulse-frame{display:block;width:100%;height:85vh;height:85dvh;border:0;border-radius:14px;background:#f4f2ed}
+.pulse-actions button{background:#263e96;color:#fff}
+.pulse-frame[hidden]{display:none}
+.pulse-frame{display:block;width:100%;height:85vh;height:85dvh;border:0;border-radius:14px;background:#f5f7fb}
 @media(max-width:600px){.pulse-chapters{grid-template-columns:1fr 1fr}.pulse-chapters li{padding:10px 12px;font-size:.9rem}.pulse-frame{height:78dvh;border-radius:8px}}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
@@ -1744,7 +1745,27 @@ function renderTritonPulse(view, signal) {
     if (signal.aborted) return;
     if (typeof enhancePulseIssue !== 'function') throw Error('The Pulse presentation could not load. Reload the portal and try again.');
     const finishedEdition = /<body\s+data-pulse-edition="november-2026-newsroom">/i.test(html);
-    frame.srcdoc = finishedEdition ? html : enhancePulseIssue(html);
+    const markup = finishedEdition ? html : enhancePulseIssue(html);
+    frame.srcdoc = markup.replace(/<\/body\s*>/i, () => `<style>
+:root{color-scheme:light;--ink:#101114;--panel:#fff;--cream:#101114;--accent:#263e96;--line:#cbd5eb}
+body{background:#f5f7fb;color:var(--ink)}
+header,.present .foot{background:#101114;color:#fff}
+header strong{color:#fff}
+header button,#nav button{background:#263e96!important;color:#fff}
+#nav [aria-current="page"]{background:#fff!important;color:#263e96}
+.hero{background:linear-gradient(125deg,#101114,#263e96);color:#fff;border-color:#263e96}
+.hero h1,.hero h2,.hero p,.hero .eyebrow{color:#fff}
+button,a.btn,.hero button{background:#263e96;color:#fff}
+.hero button,.hero a.btn{background:#fff;color:#263e96}
+.card,details,.speaker,dialog{background:#fff;color:#101114}
+.muted,.source,.foot,.pulse-connection,.pulse-winners p{color:#404a60}
+.pulse-winners article,#stars .award,.pulse-feature{background:#fff;color:#101114;border-color:#cbd5eb;border-top-color:#263e96}
+.pulse-feature{border-inline-start-color:#263e96}
+.pulse-stops p,.pill,.avatar{background:#eaf0ff;color:#172b75}
+.pulse-stops strong,.number,.gold,.eyebrow{color:#263e96}
+.bar,.progress{background:#dce5fc}
+.pulse-library button{background:#edf2ff;color:#172b75}
+</style></body>`);
     issueUpdate.hidden = finishedEdition;
     frame.hidden = false;
     cover.hidden = true;
