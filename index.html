@@ -1718,6 +1718,8 @@ function polishPulsePresentation() {
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', 'pulse-tools-panel');
+    toggle.setAttribute('aria-label', 'Presenter controls');
+    toggle.title = 'Presenter controls';
     const panel = document.createElement('div');
     panel.id = 'pulse-tools-panel';
     panel.append(...tools);
@@ -1726,7 +1728,7 @@ function polishPulsePresentation() {
 
     function setOpen(open) {
       toggle.setAttribute('aria-expanded', String(open));
-      toggle.textContent = open ? 'Close ›' : '‹ Presenter';
+      toggle.textContent = open ? '›' : '‹';
       panel.hidden = !open;
     }
     setOpen(false);
@@ -2027,8 +2029,12 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .pulse-store-action summary{display:inline-block;padding:10px 18px;border-radius:9px;background:#263e96;color:#fff;cursor:pointer;font-weight:750}
 .pulse-store-action p{margin:10px auto 0;max-width:54ch;color:#283854}
 @media(max-width:650px){.pulse-store-cards{grid-template-columns:1fr}.pulse-store-card{grid-template-columns:auto 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;column-gap:14px}.pulse-store-icon{grid-row:span 2}}
-.pulse-tools{position:fixed;right:0;top:clamp(50px,14vh,120px);display:flex;align-items:flex-start;z-index:30}
-.pulse-tools-toggle{border-radius:9px 0 0 9px;padding:9px 12px;background:#263e96!important;color:#fff}
+.pulse-tools{position:fixed;right:0;top:clamp(50px,14vh,120px);display:flex;align-items:flex-start;z-index:30;opacity:.48;transition:opacity .16s ease}
+.pulse-tools:hover,.pulse-tools:has(:focus-visible),.pulse-tools:has([aria-expanded="true"]){opacity:1}
+.present .pulse-tools:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])){opacity:0}
+header .pulse-tools-toggle{display:grid;place-items:center;box-sizing:border-box;width:25px;min-width:0;height:36px;padding:0;border:1px solid #a3aec1;border-right:0;border-radius:8px 0 0 8px;background:#e6ebf3!important;color:#283449;font-size:18px;font-weight:600;line-height:1;box-shadow:none}
+@media(pointer:coarse){.present .pulse-tools:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])){opacity:.28}header .pulse-tools-toggle{height:44px}}
+@media(prefers-reduced-motion:reduce){.pulse-tools{transition:none}}
 #pulse-tools-panel{background:#101a38;padding:10px;border-radius:0 0 0 9px;box-shadow:0 8px 24px #101a3860}
 #pulse-tools-panel button{display:block;width:100%;text-align:left;margin:0;padding:10px 12px}
 #pulse-tools-panel button+button{margin-top:5px}
