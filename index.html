@@ -1707,6 +1707,11 @@ function polishPulsePresentation() {
   }
 
   const header = document.querySelector('header');
+  const existingToggle = header?.querySelector('.pulse-tools-toggle');
+  if (existingToggle) {
+    existingToggle.setAttribute('aria-label', 'Presenter controls');
+    existingToggle.title = 'Presenter controls';
+  }
   const tools = [...(header?.querySelectorAll('button') || [])]
     .filter(button => /^(Presentation mode|Presenter notes|Hide notes)$/i.test(button.textContent.trim()));
   if (tools.length && !document.querySelector('.pulse-tools')) {
@@ -2032,7 +2037,9 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .pulse-tools{position:fixed;right:0;top:clamp(50px,14vh,120px);display:flex;align-items:flex-start;z-index:30;opacity:.48;transition:opacity .16s ease}
 .pulse-tools:hover,.pulse-tools:has(:focus-visible),.pulse-tools:has([aria-expanded="true"]){opacity:1}
 .present .pulse-tools:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])){opacity:0}
-header .pulse-tools-toggle{display:grid;place-items:center;box-sizing:border-box;width:25px;min-width:0;height:36px;padding:0;border:1px solid #a3aec1;border-right:0;border-radius:8px 0 0 8px;background:#e6ebf3!important;color:#283449;font-size:18px;font-weight:600;line-height:1;box-shadow:none}
+header .pulse-tools-toggle{display:grid;place-items:center;box-sizing:border-box;width:25px;min-width:0;height:36px;padding:0;border:1px solid #a3aec1;border-right:0;border-radius:8px 0 0 8px;background:#e6ebf3!important;color:#283449;font-size:0;font-weight:600;line-height:1;box-shadow:none}
+header .pulse-tools-toggle::before{content:"‹";font-size:18px}
+header .pulse-tools-toggle[aria-expanded="true"]::before{content:"›"}
 @media(pointer:coarse){.present .pulse-tools:not(:hover):not(:has(:focus-visible)):not(:has([aria-expanded="true"])){opacity:.28}header .pulse-tools-toggle{height:44px}}
 @media(prefers-reduced-motion:reduce){.pulse-tools{transition:none}}
 #pulse-tools-panel{background:#101a38;padding:10px;border-radius:0 0 0 9px;box-shadow:0 8px 24px #101a3860}
