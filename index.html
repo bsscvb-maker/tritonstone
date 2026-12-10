@@ -1413,6 +1413,7 @@ async function renderDashboard(view) {
 
 const routes = new Map([
   ['Dashboard',''],
+  ['Triton Pulse','pulse/'],
   ['Daily Work','daily-work/'],
   ['People & Training','people-training/'],
   ['Records & Resources','records/'],
@@ -1707,7 +1708,7 @@ function render() {
   const activeModule = personalFiles ? 'Files - Todd' : parentHub || current;
   function navButton(name) {
     const label = {'Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
-    const glyph = {Dashboard:'⌂', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧'}[name] || operationModules[name]?.icon;
+    const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph, 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -1716,7 +1717,7 @@ function render() {
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),...(canViewToddFiles ? [navButton('Files - Todd')] : []));
+  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),navButton('Triton Pulse'),...(canViewToddFiles ? [navButton('Files - Todd')] : []));
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
@@ -1784,6 +1785,15 @@ function render() {
     renderShippingEta(view);
   }
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
+  else if(current==='Triton Pulse') {
+    const panel = node('section','');
+    panel.style.cssText='background:#102b49;color:white;padding:28px;border-radius:16px;';
+    panel.append(node('h1','TRITON PULSE'),node('p','Built to last. Powered by people.'),node('p','Open your private monthly interactive presentation here. Choose the downloaded Triton Pulse Ownership Demo HTML file. The file stays in your browser and is not uploaded to GitHub.'));
+    const picker=document.createElement('input'); picker.type='file'; picker.accept='.html,.htm,text/html'; picker.setAttribute('aria-label','Choose Triton Pulse presentation');
+    const frame=document.createElement('iframe'); frame.title='Triton Pulse monthly presentation'; frame.setAttribute('sandbox','allow-scripts allow-downloads'); frame.setAttribute('allow','fullscreen'); frame.style.cssText='width:100%;height:85vh;border:0;border-radius:12px;background:white;margin-top:16px;'; frame.hidden=true;
+    picker.onchange=async()=>{const file=picker.files?.[0];if(!file)return;frame.srcdoc=await file.text();frame.hidden=false;};
+    panel.append(picker,frame);view.append(panel);
+  }
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
     import(new URL('knowbe4/dashboard.mjs?v=20', portalRoot))
