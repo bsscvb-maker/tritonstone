@@ -2063,7 +2063,9 @@ header .pulse-tools-toggle{display:grid;place-items:center;box-sizing:border-box
 .pulse-store-preview img{display:block;width:100%;max-height:370px;object-fit:cover;object-position:center;border:1px solid #a6b9e7;border-radius:12px}
 .pulse-store-preview figcaption{margin-top:6px;color:#e5edff;font-size:.8rem}
 </style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();(${polishPulsePresentation.toString()})();(${chartPulseBusiness.toString()})();<\/script></body>`);
-    issueUpdate.hidden = edition === 'november-2026-showcase';
+    const managingIssue = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com' &&
+      new URL(location.href).searchParams.get('managePulse') === '1';
+    issueUpdate.hidden = !managingIssue;
     frame.hidden = false;
     progress.hidden = cover.hidden = true;
   }
