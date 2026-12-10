@@ -3295,26 +3295,49 @@ function checkExpiry() {
   if (sessionExpires && Date.now() >= sessionExpires) endSession();
 }
 
+const redirectPendingKey = 'triton.microsoft.redirect.pending';
+const mobileSignIn = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+async function completeMicrosoftSignIn(result) {
+  if (!result?.accessToken) {
+    endSession('Microsoft sign-in did not complete. Try signing in again.');
+    return;
+  }
+  if (!(await approvedAccount(result.account))) {
+    endSession('Choose your Triton work account to sign in.');
+    return;
+  }
+  const expires = Date.now() + sessionDuration;
+  sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
+  startSession(result.account,expires);
+  signIn.disabled = false;
+}
+
+function reportMicrosoftSignInError(error) {
+  const entraCode = /\bAADSTS\d+\b/.exec(error?.message ?? '')?.[0];
+  const code = entraCode ?? (/^[a-zA-Z0-9_]{1,80}$/.test(error?.errorCode ?? '') ? error.errorCode : '');
+  endSession('Microsoft sign-in did not complete.' + (code ? ' Error code: ' + code + '.' : '') + ' Try signing in again.');
+}
+
 signIn.onclick = async () => {
   signIn.disabled = true;
   el('authMessage').textContent = '';
-  el('authStatus').textContent = 'Complete verification in Microsoft, then return to this tab.';
+  el('authStatus').textContent = mobileSignIn ? 'Opening Microsoft sign-in…'
+    : 'Complete verification in Microsoft, then return to this tab.';
   try {
-    const result = await microsoft.acquireTokenPopup({
-      scopes:graphScope, prompt:'select_account'
-    });
-    if (!(await approvedAccount(result.account)) || !result.accessToken) {
-      endSession('Choose your Triton work account to sign in.');
-      return;
+    const request = {scopes:graphScope, prompt:'select_account'};
+    if (mobileSignIn) {
+      sessionStorage.setItem(redirectPendingKey,'1');
+      await microsoft.acquireTokenRedirect({...request,redirectStartPage:portalRoot.href});
+    } else {
+      await completeMicrosoftSignIn(await microsoft.acquireTokenPopup(request));
     }
-    const expires = Date.now() + sessionDuration;
-    sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
-    startSession(result.account,expires);
-  } catch {
-    endSession('Microsoft sign-in did not complete. On iPhone, open the portal directly in Safari and try again.');
+  } catch (error) {
+    sessionStorage.removeItem(redirectPendingKey);
+    reportMicrosoftSignInError(error);
   } finally {
     el('authStatus').textContent = '';
-    if (sessionExpires) signIn.disabled = false;
   }
 };
 
@@ -3335,6 +3358,15 @@ async function initializeMicrosoft() {
     });
     await client.initialize();
     microsoft = client;
+    if (sessionStorage.getItem(redirectPendingKey) === '1') {
+      sessionStorage.removeItem(redirectPendingKey);
+      try {
+        await completeMicrosoftSignIn(await client.handleRedirectPromise());
+      } catch (error) {
+        reportMicrosoftSignInError(error);
+      }
+      return;
+    }
     sessionStorage.removeItem('triton.session.v1');
     const session = JSON.parse(sessionStorage.getItem(sessionKey));
     const account = session && microsoft.getAccount({homeAccountId:session.accountId});
