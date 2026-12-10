@@ -1702,6 +1702,8 @@ function polishPulsePresentation() {
   if (!main) return;
   document.querySelectorAll('.source, .pulse-library, .pulse-spotlight').forEach(element => element.remove());
   const intro = main.querySelector(':scope > section');
+  const openingCopy = intro?.querySelector('.pulse-connection');
+  if (openingCopy) openingCopy.textContent = "Triton finished November at 104.9% of budget. Leadership credited strong inventory availability, which gave customers more options. That takes all of us, from the purchasing and warehouse teams who keep stone ready to the salespeople and design consultants who help customers find the right fit.";
   for (const button of intro?.querySelectorAll('.hero button') || []) {
     if (/^(start with the rockstar awards|explore the rockstar awards|explore the wins)\b/i.test(button.textContent.trim())) button.remove();
   }
