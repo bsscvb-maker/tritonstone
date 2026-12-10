@@ -1,5 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Microsoft work sign-in</title></head>
-<body>Returning to the Triton Management Portal…</body>
+<body>Returning to the Triton Management Portal…
+  <script>
+    // Pop-ups and silent frames leave the response for the tab that started sign-in.
+    if (window.top === window && !window.opener &&
+        sessionStorage.getItem('triton.microsoft.redirect.pending') === '1') {
+      const portal = new URL('./',location.href);
+      portal.hash = location.hash;
+      location.replace(portal.href);
+    }
+  </script>
+</body>
 </html>
