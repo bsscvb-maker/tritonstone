@@ -1589,7 +1589,6 @@ const collectionHubs = {
   'Records & Resources': {
     description: 'Browse Triton’s directories, inventories, and reference materials.',
     folders: [
-      ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
       ['Branch Directory', 'Branch Directory', 'Branch addresses, contacts, and directions.', 'branches'],
       ['Device Inventory', 'Device Inventory', 'Equipment records, assignments, and setup status.', 'devices'],
       ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
@@ -1637,8 +1636,9 @@ function renderCollectionHub(view, title, {description, folders} = collectionHub
 
 
 const toddFilesHub = {
-  description: 'Your certificates and personal work documents.',
+  description: 'Your private accounts, certificates, and work documents.',
   folders: [
+    ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
     ['My Certificates', 'My Certificates', 'View and download your training certificates.', 'training'],
     ['Documents', 'Todd Documents', 'Open your other saved work files.', 'reference']
   ]
@@ -1995,7 +1995,9 @@ function render() {
       const back = node('button', 'Todd Files', 'records-hub-back');
       back.onclick = () => go('Files - Todd');
       view.append(back);
-      if (current === 'My Certificates') {
+      if (current === 'Accounts') {
+        renderAccounts(view, resourceRequest.signal);
+      } else if (current === 'My Certificates') {
         const title = node('header', '', 'records-hub-heading certificate-page-title');
         title.append(node('h1', 'My Certificates'));
         view.append(title);
@@ -2006,7 +2008,6 @@ function render() {
       }
     }
   }
-  else if (current === 'Accounts') renderAccounts(view,resourceRequest.signal);
   else if (current === 'Shipping ETA') {
     const back = node('button','← Shipment Tracker');
     back.onclick = () => go('Shipment Tracker');
