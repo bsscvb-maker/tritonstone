@@ -52,7 +52,7 @@ body:not(.present) .foot{display:none}
   const intro = main.querySelector('section');
   const spotlight = document.createElement('div');
   spotlight.className = 'pulse-spotlight';
-  spotlight.innerHTML = '<h2>Meet the November Rockstars</h2><p>Six winners. Six regions. Chosen from 33 peer nominations.</p><div class="pulse-winners"></div>';
+  spotlight.innerHTML = '<h2>Meet the November Rockstars</h2><div class="pulse-winners"></div>';
   for (const award of awards) {
     const card = document.createElement('article');
     const name = document.createElement('h3');
@@ -66,7 +66,8 @@ body:not(.present) .foot{display:none}
   const overviewStory = intro.querySelector('.card:not(#kpis .card)');
   if (overviewStory) overviewStory.hidden = true;
   intro.querySelector('.hero h1').textContent = 'The people behind November’s wins';
-  intro.querySelector('.hero p').textContent = 'Six Rockstars earned the spotlight, Triton finished at 104.9% of budget, and 17 locations earned the Safety & Operations Bonus.';
+  const highlights = intro.querySelector('.card > p');
+  if (highlights) intro.querySelector('.hero p').textContent = highlights.textContent;
   intro.querySelector('.hero .eyebrow').textContent = 'November 2026 · The company update';
   intro.querySelector('.hero button').textContent = 'Start with the Rockstar awards';
 
