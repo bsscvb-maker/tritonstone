@@ -1714,7 +1714,7 @@ function renderTritonPulse(view, signal) {
   const status = node('p', 'Opening the November issue…');
   status.setAttribute('role', 'status');
   const retry = node('button', 'Try again');
-  const setup = node('button', 'Set up November issue');
+  const setup = node('button', 'Upload November issue');
   const picker = document.createElement('input');
   picker.type = 'file';
   picker.accept = '.html,.htm,text/html';
@@ -1729,7 +1729,10 @@ function renderTritonPulse(view, signal) {
   frame.hidden = true;
   actions.append(status, retry, setup, picker);
   cover.append(hero, chapters, actions);
-  view.append(cover, frame);
+  const issueUpdate = node('button', 'Replace November issue in OneDrive');
+  issueUpdate.hidden = true;
+  issueUpdate.onclick = () => picker.click();
+  view.append(cover, issueUpdate, frame);
 
   function validateIssue(html) {
     if (!/<title>\s*Triton Pulse\s*\|\s*November 2026\s*<\/title>/i.test(html)) {
@@ -1740,7 +1743,9 @@ function renderTritonPulse(view, signal) {
   function showIssue(html) {
     if (signal.aborted) return;
     if (typeof enhancePulseIssue !== 'function') throw Error('The Pulse presentation could not load. Reload the portal and try again.');
-    frame.srcdoc = enhancePulseIssue(html);
+    const finishedEdition = /<body\s+data-pulse-edition="november-2026-newsroom">/i.test(html);
+    frame.srcdoc = finishedEdition ? html : enhancePulseIssue(html);
+    issueUpdate.hidden = finishedEdition;
     frame.hidden = false;
     cover.hidden = true;
   }
@@ -1773,7 +1778,9 @@ function renderTritonPulse(view, signal) {
     const file = picker.files?.[0];
     picker.value = '';
     if (!file) return;
-    setup.disabled = true;
+    setup.disabled = issueUpdate.disabled = true;
+    cover.hidden = false;
+    frame.hidden = issueUpdate.hidden = true;
     try {
       const html = await file.text();
       validateIssue(html);
@@ -1786,9 +1793,12 @@ function renderTritonPulse(view, signal) {
       if (!response.ok) throw Error('OneDrive could not save the issue (' + response.status + '). Try setup again.');
       showIssue(html);
     } catch (error) {
-      if (!signal.aborted) status.textContent = error.message || 'The November issue could not be saved.';
+      if (!signal.aborted) {
+        status.textContent = error.message || 'The November issue could not be saved.';
+        setup.hidden = false;
+      }
     } finally {
-      setup.disabled = false;
+      setup.disabled = issueUpdate.disabled = false;
     }
   };
   void openIssue();
