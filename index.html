@@ -1696,6 +1696,37 @@ function renderReferenceLibrary(view, signal) {
 }
 
 
+function formatPulseStorefront() {
+  const recognition = document.getElementById('stars')?.closest('section');
+  if (!recognition) return;
+  const preview = [...recognition.querySelectorAll('.pulse-feature')].find(feature =>
+    feature.querySelector('h3')?.textContent.trim() === 'Recognition you can save up');
+  if (!preview) return;
+
+  const timing = preview.querySelector('.eyebrow')?.textContent.trim() || 'Coming soon';
+  const banner = document.createElement('div');
+  banner.className = 'pulse-store-banner';
+  banner.innerHTML = '<p class="pulse-store-launch"></p><h3>Triton Rewards Storefront</h3><p>Save up your Rockstar and birthday points, combine them, and redeem them for Triton merchandise.</p>';
+  banner.firstElementChild.textContent = timing;
+
+  const cards = document.createElement('div');
+  cards.className = 'pulse-store-cards';
+  cards.innerHTML = [
+    ['star', 'Rockstar points', 'Earn points when you’re recognized as a Rockstar.'],
+    ['gift', 'Birthday points', 'Add your birthday reward to your balance.'],
+    ['bag', 'Triton merchandise', 'Use your combined points to choose something from the storefront.']
+  ].map(([icon, name, description]) =>
+    '<div class="pulse-store-card"><span class="pulse-store-icon pulse-store-' + icon + '" aria-hidden="true"></span><h4>' + name + '</h4><p>' + description + '</p></div>'
+  ).join('');
+
+  const nominate = document.createElement('details');
+  nominate.className = 'pulse-store-action';
+  nominate.innerHTML = '<summary>Nominate a Teammate</summary><p>Know someone who made a difference? Find the Rockstar nomination link in ADP or My Triton Way.</p>';
+
+  preview.className = 'pulse-storefront';
+  preview.replaceChildren(banner, cards, nominate);
+}
+
 function formatPulseStandings() {
   const grid = document.getElementById('sales');
   const section = grid?.closest('section');
@@ -1801,7 +1832,25 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 #sales h3{margin:0;font-size:clamp(15px,2.3vw,21px);text-wrap:balance}
 #sales .number{font-size:clamp(25px,4vw,45px);line-height:1.1;font-variant-numeric:tabular-nums}
 @media(max-width:700px){#sales{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-</style><script>(${formatPulseStandings.toString()})();<\/script></body>`);
+.pulse-storefront{overflow:hidden;margin:28px 0 36px;border:1px solid #a6b9e7;border-radius:20px;background:#e6edfa;box-shadow:0 10px 26px #172b7520}
+.pulse-store-banner{padding:clamp(22px,4.5vw,54px);color:#fff;background:radial-gradient(ellipse at 92% 10%,#5074dc 0%,transparent 56%),linear-gradient(120deg,#101a38,#263e96)}
+.pulse-store-launch{display:inline-block;margin:0 0 12px;padding:6px 12px;border:1px solid #a6b9e7;border-radius:999px;color:#fff;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.pulse-store-banner h3{margin:0 0 10px;font:700 clamp(32px,6vw,68px)/1 Georgia,serif;color:#fff;text-wrap:balance}
+.pulse-store-banner p:last-child{max-width:58ch;margin:0;color:#f2f5ff}
+.pulse-store-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:clamp(12px,2.5vw,24px)}
+.pulse-store-card{display:grid;grid-template-rows:auto auto 1fr;justify-items:center;gap:8px;padding:18px 12px;text-align:center;background:#f1f4fa;border:1px solid #b9c9e8;border-radius:14px}
+.pulse-store-card h4{margin:0;color:#172b75;font-size:1rem}
+.pulse-store-card p{margin:0;color:#404a60;font-size:.9rem;line-height:1.4}
+.pulse-store-icon{display:grid;place-items:center;width:57px;height:57px;border-radius:15px;background:#d6e2ff;color:#263e96;position:relative}
+.pulse-store-star::before{content:"★";font-size:34px;line-height:1}
+.pulse-store-gift::before,.pulse-store-bag::before{content:"";width:24px;height:21px;border:3px solid currentColor;border-radius:3px;box-sizing:border-box;margin-top:7px}
+.pulse-store-gift::after{content:"";position:absolute;top:13px;width:26px;height:8px;border:3px solid currentColor;border-radius:3px}
+.pulse-store-bag::after{content:"";position:absolute;top:12px;width:10px;height:11px;border:3px solid currentColor;border-bottom:0;border-radius:8px 8px 0 0}
+.pulse-store-action{width:fit-content;max-width:calc(100% - 24px);margin:0 auto 20px;padding:0;background:transparent;border:0;text-align:center}
+.pulse-store-action summary{display:inline-block;padding:10px 18px;border-radius:9px;background:#263e96;color:#fff;cursor:pointer;font-weight:750}
+.pulse-store-action p{margin:10px auto 0;max-width:54ch;color:#283854}
+@media(max-width:650px){.pulse-store-cards{grid-template-columns:1fr}.pulse-store-card{grid-template-columns:auto 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;column-gap:14px}.pulse-store-icon{grid-row:span 2}}
+</style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();<\/script></body>`);
     issueUpdate.hidden = finishedEdition;
     frame.hidden = false;
     cover.hidden = true;
