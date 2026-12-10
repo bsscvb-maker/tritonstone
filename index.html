@@ -1701,10 +1701,17 @@ function polishPulsePresentation() {
   const openingCopy = intro?.querySelector('.pulse-connection');
   if (openingCopy) {
     const budget = main.querySelector('.pulse-budget strong, #kpis .number')?.textContent.trim();
-    const result = budget && /^\d+(?:\.\d+)?%$/.test(budget)
-      ? 'Triton finished November at ' + budget + ' of budget.'
-      : 'Triton finished November above budget.';
-    openingCopy.textContent = result + ' Leadership credited strong inventory availability, which gave customers more options. That takes all of us, from the purchasing and warehouse teams who keep stone ready to the salespeople and design consultants who help customers find the right fit.';
+    const summary = document.createElement('aside');
+    summary.className = 'pulse-opening-summary';
+    summary.setAttribute('aria-labelledby', 'pulse-opening-heading');
+    summary.innerHTML = '<p class="pulse-opening-metric"><strong></strong><span></span></p>' +
+      '<div><h2 id="pulse-opening-heading">It takes all of us</h2>' +
+      '<p>Leadership credited strong inventory availability with giving customers more options.</p>' +
+      '<p>Purchasing sources the stone, warehouse teams keep it ready, and salespeople and design consultants help customers find the right fit.</p></div>';
+    const hasBudget = /^\d+(?:\.\d+)?%$/.test(budget || '');
+    summary.querySelector('strong').textContent = hasBudget ? budget : 'Above budget';
+    summary.querySelector('span').textContent = hasBudget ? 'of November budget' : 'November results';
+    openingCopy.replaceWith(summary);
   }
   for (const button of intro?.querySelectorAll('.hero button') || []) {
     if (/^(start with the rockstar awards|explore the rockstar awards|explore the wins)\b/i.test(button.textContent.trim())) button.remove();
@@ -2207,6 +2214,13 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .hero button,.hero a.btn{background:#eef2f7;color:#263e96}
 .card,details,.speaker,dialog{background:#eef2f7;color:#101114}
 .muted,.source,.foot,.pulse-connection,.pulse-winners p{color:#404a60}
+.pulse-opening-summary{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(16px,3vw,32px);margin:clamp(16px,3vw,28px) 0 0;padding:clamp(16px,3vw,28px);background:#fff;color:#172033;border:1px solid #b9c7e0;border-inline-start:5px solid #263e96;border-radius:14px}
+.pulse-opening-summary .pulse-opening-metric{display:grid;gap:5px;margin:0;padding:14px 18px;background:#edf2fc;color:#172b75;border-radius:10px;font-size:1rem;line-height:1.35}
+.pulse-opening-metric strong{font-size:clamp(1.75rem,4vw,3.25rem);line-height:1.1;font-variant-numeric:tabular-nums}
+.pulse-opening-summary h2{margin:0 0 8px;color:#172033;font:750 clamp(1.35rem,3vw,1.9rem)/1.2 system-ui,sans-serif;letter-spacing:normal}
+.pulse-opening-summary div p{max-width:62ch;margin:0;color:#23314a;font-size:clamp(1.0625rem,2vw,1.25rem);line-height:1.55}
+.pulse-opening-summary div p+p{margin-top:.45em}
+@media(max-width:570px){.pulse-opening-summary{grid-template-columns:minmax(0,1fr)}.pulse-opening-summary .pulse-opening-metric{width:fit-content}}
 .pulse-winners article,#stars .award,.pulse-feature{background:#eef2f7;color:#101114;border-color:#cbd5eb;border-top-color:#263e96}
 .pulse-feature{border-inline-start-color:#263e96}
 .pulse-award-hero{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(16px,4vw,36px)}
