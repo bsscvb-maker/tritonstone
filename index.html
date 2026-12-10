@@ -1697,6 +1697,70 @@ function renderReferenceLibrary(view, signal) {
 }
 
 
+function polishPulsePresentation() {
+  const main = document.getElementById('main');
+  if (!main) return;
+  document.querySelectorAll('.source, .pulse-library').forEach(element => element.remove());
+  for (const note of main.querySelectorAll('p')) {
+    if (/^source\s*:/i.test(note.textContent.trim()) ||
+        /^individual nomination stories and portraits were not supplied\.?$/i.test(note.textContent.trim())) note.remove();
+  }
+
+  const header = document.querySelector('header');
+  const tools = [...(header?.querySelectorAll('button') || [])]
+    .filter(button => /^(Presentation mode|Presenter notes|Hide notes)$/i.test(button.textContent.trim()));
+  if (tools.length && !document.querySelector('.pulse-tools')) {
+    const drawer = document.createElement('aside');
+    drawer.className = 'pulse-tools';
+    drawer.setAttribute('aria-label', 'Presentation controls');
+    const toggle = document.createElement('button');
+    toggle.className = 'pulse-tools-toggle';
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', 'pulse-tools-panel');
+    const panel = document.createElement('div');
+    panel.id = 'pulse-tools-panel';
+    panel.append(...tools);
+    drawer.append(toggle, panel);
+    header.append(drawer);
+
+    function setOpen(open) {
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? 'Close ›' : '‹ Presenter';
+      panel.hidden = !open;
+    }
+    setOpen(false);
+    toggle.onclick = () => setOpen(panel.hidden);
+    panel.addEventListener('click', event => {
+      if (event.target.closest('button')) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!drawer.contains(event.target)) setOpen(false);
+    });
+    drawer.addEventListener('focusout', event => {
+      if (!drawer.contains(event.relatedTarget)) setOpen(false);
+    });
+    drawer.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { setOpen(false); toggle.focus(); }
+    });
+  }
+
+  const briefing = [...main.querySelectorAll('a[href]')].find(link =>
+    /watch the original briefing/i.test(link.textContent));
+  if (!briefing || briefing.classList.contains('pulse-briefing')) return;
+  briefing.classList.add('pulse-briefing');
+  briefing.removeAttribute('style');
+  briefing.innerHTML = '<span class="pulse-tv"><span aria-hidden="true">▶</span></span><span><strong>Watch the Original Briefing</strong><small>November Team Update · Microsoft Stream ↗</small></span>';
+  briefing.addEventListener('click', event => {
+    if (window.parent === window) return;
+    event.preventDefault();
+    window.parent.postMessage({type:'triton-pulse-briefing',url:briefing.href}, '*');
+  });
+}
+
 function formatPulseStorefront() {
   const recognition = document.getElementById('stars')?.closest('section');
   if (!recognition) return;
@@ -1824,6 +1888,15 @@ function renderTritonPulse(view, signal) {
   progress.setAttribute('aria-label', 'Loading Triton Pulse');
   cover.hidden = true;
   view.append(progress, cover, issueUpdate, frame);
+  window.addEventListener('message', event => {
+    if (event.source !== frame.contentWindow || event.data?.type !== 'triton-pulse-briefing') return;
+    let destination;
+    try { destination = new URL(event.data.url); } catch { return; }
+    if (destination.origin !== 'https://tritonstonela-my.sharepoint.com' ||
+        destination.pathname !== '/personal/kjensen_tritonstone_com/_layouts/15/stream.aspx' ||
+        !destination.searchParams.get('id')?.endsWith('November 2026 Team Update Filming-20261208_125658-Meeting Recording.mp4')) return;
+    window.open(destination.href, '_blank', 'noopener,noreferrer');
+  }, {signal});
 
   function showIssue(html) {
     if (signal.aborted) return;
@@ -1880,7 +1953,19 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .pulse-store-action summary{display:inline-block;padding:10px 18px;border-radius:9px;background:#263e96;color:#fff;cursor:pointer;font-weight:750}
 .pulse-store-action p{margin:10px auto 0;max-width:54ch;color:#283854}
 @media(max-width:650px){.pulse-store-cards{grid-template-columns:1fr}.pulse-store-card{grid-template-columns:auto 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;column-gap:14px}.pulse-store-icon{grid-row:span 2}}
-</style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();<\/script></body>`);
+.pulse-tools{position:fixed;right:0;top:clamp(50px,14vh,120px);display:flex;align-items:flex-start;z-index:30}
+.pulse-tools-toggle{border-radius:9px 0 0 9px;padding:9px 12px;background:#263e96!important;color:#fff}
+#pulse-tools-panel{background:#101a38;padding:10px;border-radius:0 0 0 9px;box-shadow:0 8px 24px #101a3860}
+#pulse-tools-panel button{display:block;width:100%;text-align:left;margin:0;padding:10px 12px}
+#pulse-tools-panel button+button{margin-top:5px}
+.hero a.pulse-briefing{display:flex;width:fit-content;max-width:100%;align-items:center;gap:12px;margin:16px 0 0;padding:8px 14px 8px 8px;background:#e5edff;color:#132768;text-align:left;text-decoration:none;border:2px solid #b6c9fb;border-radius:14px}
+.pulse-briefing:hover,.pulse-briefing:focus-visible{background:#fff;color:#132768;outline:2px solid #fff;outline-offset:3px}
+.pulse-briefing strong,.pulse-briefing small{display:block}
+.pulse-briefing small{margin-top:3px;color:#344477}
+.pulse-tv{position:relative;display:grid;place-items:center;min-width:96px;width:clamp(96px,18vw,170px);aspect-ratio:16/9;border:4px solid #101a38;border-radius:9px;background:radial-gradient(ellipse at 60% 30%,#4d72cc,#152954);overflow:hidden}
+.pulse-tv img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+.pulse-tv span{display:grid;place-items:center;grid-area:1/1;z-index:1;width:33px;aspect-ratio:1;border-radius:50%;background:#fff;color:#172b75;font-size:15px}
+</style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();(${polishPulsePresentation.toString()})();<\/script></body>`);
     issueUpdate.hidden = edition === 'november-2026-feature';
     frame.hidden = false;
     progress.hidden = cover.hidden = true;
