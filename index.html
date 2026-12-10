@@ -1799,7 +1799,8 @@ function renderTritonPulse(view, signal) {
   function showIssue(html) {
     if (signal.aborted) return;
     if (typeof enhancePulseIssue !== 'function') throw Error('The Pulse presentation could not load. Reload the portal and try again.');
-    const finishedEdition = /<body\s+data-pulse-edition="november-2026-newsroom">/i.test(html);
+    const edition = html.match(/<body\s+data-pulse-edition="(november-2026-(?:newsroom|feature))">/i)?.[1];
+    const finishedEdition = Boolean(edition);
     const markup = finishedEdition ? html : enhancePulseIssue(html);
     frame.srcdoc = markup.replace(/<\/body\s*>/i, () => `<style>
 :root{color-scheme:light;--ink:#101114;--panel:#eef2f7;--cream:#101114;--accent:#263e96;--line:#cbd5eb}
@@ -1851,7 +1852,7 @@ button,a.btn,.hero button{background:#263e96;color:#fff}
 .pulse-store-action p{margin:10px auto 0;max-width:54ch;color:#283854}
 @media(max-width:650px){.pulse-store-cards{grid-template-columns:1fr}.pulse-store-card{grid-template-columns:auto 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;column-gap:14px}.pulse-store-icon{grid-row:span 2}}
 </style><script>(${formatPulseStandings.toString()})();(${formatPulseStorefront.toString()})();<\/script></body>`);
-    issueUpdate.hidden = finishedEdition;
+    issueUpdate.hidden = edition === 'november-2026-feature';
     frame.hidden = false;
     cover.hidden = true;
   }
