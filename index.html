@@ -742,7 +742,10 @@ main.portal-workspace{position:relative;isolation:isolate}
 .pulse-opening-progress{display:block;width:100%;height:4px;margin:0;accent-color:#263e96}
 .pulse-frame{display:block;width:100%;height:85vh;height:85dvh;border:0;border-radius:14px;background:#dce3ee}
 @media(max-width:600px){.pulse-chapters{grid-template-columns:1fr 1fr}.pulse-chapters li{padding:10px 12px;font-size:.9rem}.pulse-frame{height:78dvh;border-radius:8px}}
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
+.app-header .toolbar #hrBackToGroup{background:#f0a26e;color:#21170f;border-color:#f0a26e;padding-inline:12px;font-size:13px;font-weight:750;white-space:nowrap}
+.app-header .toolbar #hrBackToGroup:hover{background:#ffc29b;border-color:#ffc29b}
+.app-header .toolbar #hrBackToGroup:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -2417,6 +2420,9 @@ function render() {
   logoFrame.append(logo,globe);
   brand.append(logoFrame);
   const hrSection = hrRoutes.get(current);
+  const hrBackToGroup = el('hrBackToGroup');
+  hrBackToGroup.hidden = !hrSection;
+  hrBackToGroup.onclick = () => go('Dashboard');
   const heading = document.querySelector('.header-title strong');
   heading.textContent = hrSection ? 'Triton Stone HR Management Portal' : 'Triton Management Portal';
   brand.onclick = () => go(hrSection ? 'HR: Overview' : 'Dashboard');
