@@ -1,4 +1,4 @@
-import {mountInsights, mountWorkflowInsights, demoPeople, demoBranches} from './insights.mjs?v=4';
+import {mountInsights, mountWorkflowInsights, demoPeople, demoBranches} from './insights.mjs?v=5';
 
 const activePeople = demoPeople.filter(person => person.status === 'Active');
 const samples = activePeople.filter((person,index) => index % 47 === 0).slice(0,6);
@@ -63,7 +63,7 @@ export function mountHR(view, section, go) {
   };
   const hero = add(workspace, 'header', '', 'hr-hero');
   add(hero, 'div', 'Triton Stone Group · HR Demo', 'hr-demo');
-  add(hero, 'h1', section === 'Overview' ? 'HR Management Portal' : section);
+  add(hero, 'h1', section === 'Performance & Development' ? 'Evaluations & Development' : section);
   add(hero, 'p', section === 'Overview' ? 'See what’s due and who owns the next step across your branches.' : workflows[section].context);
   const content = add(workspace, 'div', '');
   const matches = location => branch === 'All branches' || branch === location;
