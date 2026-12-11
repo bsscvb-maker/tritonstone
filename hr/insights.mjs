@@ -1,4 +1,4 @@
-const colors = ['#dd722d','#387e87','#736ab0','#4d8964','#bd8a39','#bb5971'];
+const colors = ['#ffad6d','#8ed1a3','#bba9e5','#f28c86','#e2c080','#84bec4'];
 const branches = ['Virginia Beach','Portsmouth','Richmond'];
 const titles = [
   ['Design Consultant','Showroom'],['Warehouse Associate','Warehouse'],
@@ -103,7 +103,7 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
   for (let step=0;step<=4;step++) {
     const value = max * step / 4;
     const label = percent ? Math.round(value) + '%' : currency ? '$' + Math.round(value / 1000) + 'k' : Math.round(value);
-    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#e8edf1'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#65727c','font-size':11},label));
+    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#493529'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#dfcbb9','font-size':11},label));
   }
   plotted.forEach((item,index) => {
     const color = colors[index];
@@ -111,12 +111,12 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
     if (index === 0) chart.append(svg('polygon',{points:'52,175 '+points+' 502,175',fill:color,opacity:.08}));
     chart.append(svg('polyline',{points,fill:'none',stroke:color,'stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
     item.values.forEach((value,i) => {
-      const dot = svg('circle',{cx:x(i),cy:y(value),r:4,fill:color,stroke:'#fff','stroke-width':2});
+      const dot = svg('circle',{cx:x(i),cy:y(value),r:4,fill:color,stroke:'#241e19','stroke-width':2});
       dot.append(svg('title',{},item.label + ' · ' + labels[i] + ' · ' + (currency ? money(value) : value + (percent ? '%' : ''))));
       chart.append(dot);
     });
   });
-  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#65727c','font-size':12},label)));
+  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#dfcbb9','font-size':12},label)));
   parent.append(chart);
   const legend = el(parent,'div','','ix-legend');
   plotted.forEach((item,index) => {
@@ -139,23 +139,25 @@ function bars(parent,items,handler,{format=value=>String(value)}={}) {
   });
 }
 function donut(parent,items,center,caption,handler) {
+  const tone = (item,index) => ['Complete','Matched','Employer'].includes(item.label) ? '#8ed1a3'
+    : ['Needs review','Not started','Over 14 days'].includes(item.label) ? '#f28c86' : colors[index % colors.length];
   const wrap = el(parent,'div','','ix-donut-wrap');
   const total = items.reduce((sum,item)=>sum+item.value,0);
   const chart = svg('svg',{viewBox:'0 0 200 200',class:'ix-donut',role:'img','aria-label':items.map(item=>item.label+' '+item.value).join(', ')});
-  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#edf0f3','stroke-width':22}));
+  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#493529','stroke-width':22}));
   let offset = 0;
   items.forEach((item,index) => {
     const part = total ? item.value / total * 100 : 0;
-    const arc = svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:colors[index % colors.length],'stroke-width':22,pathLength:100,'stroke-dasharray':part+' '+(100-part),'stroke-dashoffset':-offset,transform:'rotate(-90 100 100)'});
+    const arc = svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:tone(item,index),'stroke-width':22,pathLength:100,'stroke-dasharray':part+' '+(100-part),'stroke-dashoffset':-offset,transform:'rotate(-90 100 100)'});
     arc.append(svg('title',{},item.label+' · '+item.value));
     chart.append(arc);offset += part;
   });
-  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#22313d'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#65727c'},caption));
+  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#fff4e5'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#dfcbb9'},caption));
   wrap.append(chart);
   const legend = el(wrap,'div','','ix-donut-legend');
   items.forEach((item,index) => {
     const entry = handler ? button(legend,'',()=>handler(item),'ix-legend-button') : el(legend,'div','','ix-legend-button');
-    const dot = el(entry,'i');dot.style.background=colors[index % colors.length];dot.setAttribute('aria-hidden','true');
+    const dot = el(entry,'i');dot.style.background=tone(item,index);dot.setAttribute('aria-hidden','true');
     el(entry,'span',item.label);el(entry,'strong',String(item.value));
   });
 }
@@ -409,20 +411,176 @@ export function mountInsights(view,section,go) {
 }
 
 export function mountWorkflowInsights(parent,section,go) {
-  const summaries={
-    Hiring:['Hiring pipeline',[{label:'Warehouse applicants',value:32},{label:'Showroom applicants',value:24},{label:'Sales applicants',value:18}],'Applicants, interviews, and offers across the stone business.'],
-    Onboarding:['Day 1 readiness',[{label:'Showroom & Design',value:92},{label:'Slab Warehouse',value:87},{label:'Outside Sales',value:94}],'Illustrative readiness by team · percent'],
-    'Payroll & Job Changes':['Pending changes',[{label:'Promotions',value:4},{label:'Transfers',value:3},{label:'Pay changes',value:6}],'Sample changes awaiting the next handoff.'],
-    'Training & Compliance':['Training completion',[{label:'Forklift safety',value:88},{label:'Slab handling',value:94},{label:'Handbook acknowledgment',value:97}],'Illustrative completion by training topic · percent'],
-    'Performance & Development':['Review completion',[{label:'Showroom & Design',value:85},{label:'Slab Warehouse',value:78},{label:'Sales',value:92}],'Illustrative manager review completion · percent'],
-    'HR Requests':['Requests this month',[{label:'Policy questions',value:18},{label:'Benefits questions',value:27},{label:'Job changes',value:11}],'Sample request mix for management review.'],
-    'Employee Relations':['Case follow-up',[{label:'New',value:3},{label:'In review',value:5},{label:'Closed',value:12}],'Fictional aggregated case volumes.'],
-    Offboarding:['Departure handoffs',[{label:'Access removed',value:100},{label:'Equipment returned',value:88},{label:'Manager handoff',value:75}],'Illustrative completion by handoff · percent']
+  const reports = {
+    Hiring: hiringReport,
+    Onboarding: onboardingReport,
+    'HR Requests': serviceReport,
+    'Payroll & Job Changes': payrollReport,
+    'Training & Compliance': trainingReport,
+    'Performance & Development': performanceReport,
+    'Employee Relations': relationsReport,
+    Offboarding: offboardingReport
   };
-  const summary=summaries[section];if(!summary)return;
-  const wrapper=el(parent,'section','','hr-insights ix-workflow-overview');
-  const grid=el(wrapper,'div','','ix-grid');
-  bars(panel(grid,summary[0],summary[2]),summary[1]);
-  lineChart(panel(grid,'Six-month activity','Fictional monthly '+section.toLowerCase()+' volume'),[{label:section,values:[17,23,20,28,31,35]}]);
-  button(wrapper,'See the company-wide picture',()=>go('Overview'));
+  if (!reports[section]) return;
+  const root = el(parent,'section','','hr-insights ix-workflow-overview');
+  el(root,'p','Illustrative management scenario · fictional results','ix-muted');
+  const content = el(root,'div');
+  function outcome(parent,label,value,detail,tone) {
+    const tile = metric(parent,label,value,detail);
+    tile.classList.add('ix-outcome',tone === 'good' ? 'ix-positive' : 'ix-negative');
+  }
+  function banner(parent,title,detail,tone) {
+    const block = el(parent,'div','','ix-report-banner '+(tone === 'good' ? 'ix-positive' : 'ix-negative'));
+    el(block,'strong',title);el(block,'p',detail,'ix-muted');
+  }
+  function ring(parent,value,label,tone) {
+    const color = tone === 'good' ? '#8ed1a3' : '#f28c86';
+    const graphic = svg('svg',{viewBox:'0 0 180 130',class:'ix-gauge',role:'img','aria-label':label+' '+value+'%'});
+    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:'#493529','stroke-width':16,'stroke-linecap':'round'}));
+    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:color,'stroke-width':16,pathLength:100,'stroke-dasharray':value+' 100','stroke-linecap':'round'}));
+    graphic.append(svg('text',{x:90,y:90,'text-anchor':'middle',fill:'#fff4e5','font-size':29,'font-weight':700},value+'%'));
+    graphic.append(svg('text',{x:90,y:120,'text-anchor':'middle',fill:'#dfcbb9','font-size':11},label));
+    parent.append(graphic);
+  }
+  function showPeople(title,predicate) {
+    dialog(root,title,body=>roster(body,root,people.filter(predicate)));
+  }
+  function draw() {content.replaceChildren();reports[section](content);}
+  function hiringReport(host) {
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Offer acceptance','89%','↑ 7 pts vs. last quarter','good');
+    outcome(stats,'Days to fill · warehouse','46','↑ 12 days · target 30','bad');
+    outcome(stats,'Qualified applicants','74','↑ 18 vs. last quarter','good');
+    outcome(stats,'Aged openings','4','Open longer than 45 days','bad');
+    const layout=el(host,'div','','ix-report-asymmetric');
+    const funnel=panel(layout,'From application to offer','Select a stage for its sample hiring story');
+    const stages=[['Applicants',74,'All stone business applicants'],['Qualified',42,'Candidates passing initial review'],['Interview',19,'Candidates meeting branch managers'],['Offer',9,'Offers under review'],['Accepted',8,'Candidates accepting an offer']];
+    const funnelBody=el(funnel,'div','','ix-funnel');
+    stages.forEach(([label,value,detail],index)=>{
+      const row=button(funnelBody,'',()=>dialog(root,label,body=>{el(body,'p',detail);el(body,'p',value+' sample candidates at this stage.');button(body,'Open hiring work queue',()=>{body.close();parent.querySelector('details.hr-operational-queue')?.setAttribute('open','');});}),'ix-funnel-stage');
+      row.style.setProperty('--funnel-width',(100-index*14)+'%');
+      el(row,'span',label);el(row,'strong',String(value));
+    });
+    const delays=panel(layout,'Where hiring is slowing down','A branch-level view of hard-to-fill roles');
+    const jobs=[['Warehouse Associate','Portsmouth',52],['Delivery Driver','Richmond',47],['Design Consultant','Virginia Beach',24]];
+    for(const [title,location,days] of jobs){const row=el(delays,'div','','ix-age-row');el(row,'strong',title);el(row,'span',location,'ix-muted');el(row,'span',days+' days open · '+(days>30?'Over target':'Within target'),days>30?'ix-text-bad':'ix-text-good');}
+    banner(host,'Showroom offers are converting. Warehouse hiring needs attention.','Review compensation feedback and interview turnaround for slab handling and delivery roles.','bad');
+  }
+  function onboardingReport(host) {
+    const top=el(host,'div','','ix-onboarding-top');
+    const readiness=panel(top,'Ready for Monday','Eight sample employees start next week');
+    ring(readiness,75,'Day 1 ready','bad');
+    banner(readiness,'2 starts still have blockers','One equipment assignment and one required safety orientation remain open.','bad');
+    const milestones=panel(top,'The first-week journey','Choose a checkpoint to see the handoff');
+    const timeline=el(milestones,'div','','ix-journey');
+    for(const [day,title,status,tone] of [['Before Day 1','HR paperwork','8 of 8 complete','good'],['Day 1','Equipment & access','6 of 8 ready','bad'],['Day 2','Slab handling orientation','7 of 8 scheduled','bad'],['Week 1','Manager check-in','8 of 8 scheduled','good']]){
+      const step=button(timeline,'',()=>dialog(root,title,body=>{el(body,'p',day+' · '+status);el(body,'p',tone==='good'?'The sample handoff is on track.':'Follow up with the branch manager before the next checkpoint.');}),'ix-journey-step '+(tone==='good'?'ix-positive':'ix-negative'));
+      el(step,'span',day,'ix-muted');el(step,'strong',title);el(step,'span',status);
+    }
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Paperwork complete','100%','↑ 8 pts vs. prior intake','good');
+    outcome(stats,'Equipment ready','75%','↓ 13 pts vs. prior intake','bad');
+    outcome(stats,'Welcome feedback','4.8 / 5','↑ 0.4 from sample survey','good');
+    outcome(stats,'Safety orientation','88%','1 employee still needs scheduling','bad');
+  }
+  let requestView='All requests';
+  function serviceReport(host) {
+    const controls=el(host,'div','','ix-controls');
+    select(controls,'Service view',['All requests','Overdue only'],requestView,value=>{requestView=value;draw();});
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Within response target','84%','↓ 9 pts · target 95%','bad');
+    outcome(stats,'Average first response','3.2 hours','↓ 1.1 hours vs. prior month','good');
+    outcome(stats,'Employee satisfaction','4.6 / 5','↑ 0.3 from prior month','good');
+    outcome(stats,'Overdue requests','9','↑ 4 vs. prior month','bad');
+    const grid=el(host,'div','','ix-grid');
+    const bubbles=panel(grid,'Request pressure','Bubble size shows volume. Select a category.');
+    const cloud=el(bubbles,'div','','ix-bubble-cloud');
+    const categories=requestView==='All requests'?[['Benefits',27,true],['Policy',18,false],['Payroll',11,true],['Access',8,false]]:[['Benefits',5,true],['Payroll',3,true],['Policy',1,true]];
+    for(const [name,count,overdue] of categories){const bubble=button(cloud,'',()=>dialog(root,name+' requests',body=>{el(body,'p',count+' '+(requestView==='Overdue only'?'overdue':'total')+' sample requests.');el(body,'p',overdue?'Review owner workload and unresolved employee questions.':'Response performance is within the sample target.');}),'ix-bubble '+(overdue?'ix-negative':'ix-positive'));bubble.style.setProperty('--bubble-size',(88+count*2)+'px');el(bubble,'strong',String(count));el(bubble,'span',name);}
+    const aging=panel(grid,'Queue age','Aging bands reveal requests that need follow-up');
+    bars(aging,requestView==='All requests'?[{label:'Less than 1 day',value:24},{label:'1–2 days',value:18},{label:'3–5 days',value:13},{label:'Over 5 days',value:9}]:[{label:'3–5 days overdue',value:5},{label:'Over 5 days overdue',value:4}]);
+    banner(host,'Benefits questions account for most of the overdue queue.','The response time improved, while unresolved complex cases are aging.','bad');
+  }
+  let payrollPeriod='Current month';
+  function payrollReport(host) {
+    const controls=el(host,'div','','ix-controls');
+    select(controls,'Payroll comparison',['Current month','Prior month'],payrollPeriod,value=>{payrollPeriod=value;draw();});
+    const current=payrollPeriod==='Current month';
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Payroll change',current?'+$25k':'+$12k',current?'↑ 4.2% vs. prior month':'↑ 2.1% vs. prior month','bad');
+    outcome(stats,'Warehouse overtime',current?'+$11k':'+$4k','Coverage pressure in slab handling','bad');
+    outcome(stats,'Corrections before cutoff',current?'98%':'94%','↑ 4 pts in current month','good');
+    outcome(stats,'Pending approvals',current?'3':'7','↓ 4 approvals in current month','good');
+    const waterfall=panel(host,'What moved payroll?','Illustrative gross-pay bridge · thousands of dollars');
+    const graphic=svg('svg',{viewBox:'0 0 680 265',class:'ix-waterfall',role:'img','aria-label':'Prior payroll 600 thousand dollars, new hires plus 18, overtime plus 11, transfers zero, departures minus 4, current payroll 625 thousand dollars'});
+    const entries=current?[['Prior',0,600],['New hires',600,618],['Overtime',618,629],['Transfers',629,629],['Departures',629,625],['Current',0,625]]:[['Prior',0,588],['New hires',588,596],['Overtime',596,600],['Transfers',600,600],['Departures',600,600],['Current',0,600]];
+    graphic.setAttribute('aria-label',entries.map(([label,start,end],index)=>label+' '+(index===0||index===entries.length-1?end:end-start)+' thousand dollars').join(', '));
+    const baseline=210;const y=value=>baseline-value/680*175;
+    entries.forEach(([label,start,end],index)=>{
+      const x=45+index*105;const total=index===0||index===entries.length-1;const color=total?'#ffad6d':end<start?'#8ed1a3':end===start?'#bda18a':'#f28c86';
+      graphic.append(svg('rect',{x,y:y(Math.max(start,end)),width:62,height:Math.max(3,Math.abs(y(end)-y(start))),rx:3,fill:color}));
+      const amount=total?end:end-start;
+      graphic.append(svg('text',{x:x+31,y:y(Math.max(start,end))-10,'text-anchor':'middle',fill:'#fff4e5','font-size':14},(amount>0&&!total?'+':'')+'$'+amount+'k'),svg('text',{x:x+31,y:238,'text-anchor':'middle',fill:'#dfcbb9','font-size':11},label));
+    });waterfall.append(graphic);
+    banner(host,current?'Overtime is the main controllable payroll pressure.':'Prior-month payroll stayed closer to plan.','Review warehouse coverage before the next payroll cycle. Positive cost movements are shown in red, savings in green.',current?'bad':'good');
+  }
+  let trainingTopic='All topics';
+  function trainingReport(host) {
+    const controls=el(host,'div','','ix-controls');
+    select(controls,'Training topic',['All topics','Forklift','Slab handling','Handbook'],trainingTopic,value=>{trainingTopic=value;draw();});
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Slab handling completion','96%','↑ 6 pts vs. prior month','good');
+    outcome(stats,'Forklift renewals overdue','6','↑ 2 vs. prior month','bad');
+    outcome(stats,'Handbook acknowledgment','99%','↑ 4 pts vs. prior month','good');
+    outcome(stats,'Due in 30 days','14','Schedule renewals before expiry','bad');
+    const matrix=panel(host,'Training coverage by branch','Select a cell to inspect a fictional cohort. Green ≥95%, amber 85–94%, red <85%.');
+    const table=el(matrix,'div','','ix-heatmap');
+    const topics=['Forklift','Slab handling','Handbook'].filter(topic=>trainingTopic==='All topics'||trainingTopic===topic);
+    table.style.setProperty('--heat-columns',String(topics.length));
+    el(table,'strong','Location');topics.forEach(topic=>el(table,'strong',topic));
+    const values=[[100,96,99],[78,94,100],[84,98,98]];
+    branches.forEach((branch,index)=>{el(table,'strong',branch);topics.forEach(topic=>{const value=values[index][['Forklift','Slab handling','Handbook'].indexOf(topic)];const cell=button(table,'',()=>showPeople(branch+' · '+topic,person=>person.branch===branch),'ix-heat-cell '+(value>=95?'ix-positive':value<85?'ix-negative':'ix-caution'));el(cell,'strong',value+'%');el(cell,'span',value>=95?'On target':value<85?'Needs attention':'Near target');});});
+    banner(host,'Portsmouth forklift renewals are below target.','Slab handling and handbook results are strong. Prioritize renewal sessions for warehouse teams.','bad');
+  }
+  let performanceView='Current quarter';
+  function performanceReport(host) {
+    const controls=el(host,'div','','ix-controls');
+    select(controls,'Review cycle',['Current quarter','Prior quarter'],performanceView,value=>{performanceView=value;draw();});
+    const current=performanceView==='Current quarter';
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Reviews completed',current?'86%':'74%','↑ 12 pts in current quarter','good');
+    outcome(stats,'Warehouse reviews',current?'68%':'72%','↓ 4 pts · target 95%','bad');
+    outcome(stats,'Development plans',current?'21':'14','↑ 7 active growth plans','good');
+    outcome(stats,'Overdue manager reviews',current?'12':'9','↑ 3 in current quarter','bad');
+    const layout=el(host,'div','','ix-report-asymmetric');
+    const talent=panel(layout,'Growth & performance','Fictional talent calibration. Select a box to inspect a sample group.');
+    const grid=el(talent,'div','','ix-talent-grid');
+    const labels=['Emerging potential','Growing talent','Future leaders','Needs coaching','Core contributors','Strong performers','Needs support','Consistent delivery','Deep expertise'];
+    const counts=current?[3,12,9,5,34,22,4,18,11]:[2,10,7,6,30,18,7,20,12];
+    labels.forEach((label,index)=>{const cell=button(grid,'',()=>{const offset=counts.slice(0,index).reduce((total,count)=>total+count,0);showPeople(label,person=>{const id=Number(person.id.slice(-4));return id>offset&&id<=offset+counts[index];});},'ix-talent-cell '+([3,6].includes(index)?'ix-negative':[2,5,8].includes(index)?'ix-positive':'ix-caution'));el(cell,'strong',String(counts[index]));el(cell,'span',label);});
+    el(talent,'p','Columns move from developing to strong performance. Rows move from growth potential to established expertise.','ix-muted');
+    const followup=panel(layout,'Manager follow-up','A focused view of review completion');
+    ring(followup,current?68:72,'Warehouse reviews','bad');
+    banner(followup,'Warehouse review cycle is slipping','Invite managers to complete outstanding reviews and document the next development conversation.','bad');
+  }
+  function relationsReport(host) {
+    const stats=el(host,'div','','ix-stats');
+    outcome(stats,'Cases closed this month','12','↑ 4 vs. prior month','good');
+    outcome(stats,'Open longer than 14 days','3','↑ 2 vs. prior month','bad');
+    outcome(stats,'Follow-ups on time','94%','↑ 8 pts vs. prior month','good');
+    outcome(stats,'Unassigned cases','1','Assign an HR owner','bad');
+    const grid=el(host,'div','','ix-grid');
+    donut(panel(grid,'Case age','Fictional aggregate volumes'),[{label:'Under 7 days',value:5},{label:'7–14 days',value:3},{label:'Over 14 days',value:3}],'11','open cases');
+    const timeline=panel(grid,'Follow-up priorities','Fictional case references');
+    for(const [ref,title,tone] of [['ER-014','Owner assignment overdue','bad'],['ER-018','Manager follow-up today','bad'],['ER-021','Resolution documented','good']])banner(timeline,ref,title,tone);
+  }
+  function offboardingReport(host) {
+    const grid=el(host,'div','','ix-grid');
+    const handoffs=panel(grid,'Close the loop','Sample departure handoffs');
+    for(const [title,detail,tone] of [['Access removal','8 of 8 accounts closed on time','good'],['Device return','6 of 8 devices received','bad'],['Final payroll handoff','8 of 8 confirmed','good'],['Exit feedback','5 of 8 conversations recorded','bad']])banner(handoffs,title,detail,tone);
+    const recovery=panel(grid,'Equipment recovery','Devices returned against expected returns');ring(recovery,75,'Devices recovered','bad');
+    banner(recovery,'Two devices need branch follow-up','One company phone and one laptop remain on the sample recovery list.','bad');
+  }
+  draw();
+  button(root,'See the company-wide picture',()=>go('Overview'));
 }
