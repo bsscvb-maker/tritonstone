@@ -1,4 +1,4 @@
-import {mountInsights, mountWorkflowInsights} from './insights.mjs?v=1';
+import {mountInsights, mountWorkflowInsights} from './insights.mjs?v=2';
 
 const records = {
   'Hiring': ['Showroom Design Consultant|Virginia Beach|Interview feedback due|Branch Manager','Warehouse Associate|Portsmouth|Interviews scheduled|Talent Acquisition','Outside Sales Representative|Richmond|Offer review|HR'],
@@ -73,13 +73,13 @@ export function mountHR(view, section, go) {
   const matches = location => branch === 'All branches' || branch === location;
 
 
-  function drawWorkQueue() {
+  function drawWorkQueue(host) {
     const workflow = workflows[section];
     const items = records[section].map((item,index) => workRecord(section,item,index));
     const isJordan = record => section === 'Onboarding' && record.name.startsWith('Jordan Ellis');
     const stages = workflow.stages;
-    const stats = add(content,'div','','hr-grid');
-    const grid = add(content,'div','','hr-work-grid');
+    const stats = add(host,'div','','hr-grid');
+    const grid = add(host,'div','','hr-work-grid');
     const queue = add(grid,'section','','hr-panel');
     const detail = add(grid,'section','','hr-panel');
     add(queue,'h2','Work queue');
@@ -229,6 +229,8 @@ export function mountHR(view, section, go) {
   }
 
   mountWorkflowInsights(content, section, go);
-  drawWorkQueue();
+  const operational = add(content, 'details', '', 'hr-operational-queue');
+  add(operational, 'summary', 'Open ' + section.toLowerCase() + ' work queue');
+  drawWorkQueue(operational);
   view.append(workspace);
 }
