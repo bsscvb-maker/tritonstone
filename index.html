@@ -2552,7 +2552,7 @@ function render() {
   }
   if (hrSection) {
     const signal = resourceRequest.signal;
-    import(new URL('hr/workspace.mjs?v=9', portalRoot))
+    import(new URL('hr/workspace.mjs?v=10', portalRoot))
       .then(({mountHR}) => {
         if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
       })
