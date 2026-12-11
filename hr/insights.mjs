@@ -338,41 +338,83 @@ export function mountInsights(view,section,go) {
   function orgChart(rows) {
     const notice=el(live,'div','','ix-notice');
     el(notice,'strong','Illustrative reporting relationships');
-    el(notice,'span','The source roster supplies job titles and locations. Manager-to-employee reporting lines shown here are a demonstration.');
-    const stats=el(live,'div','','ix-stats');
-    metric(stats,'Active employees',rows.length,'Linked to the sample employee roster');
-    metric(stats,'Locations',new Set(rows.map(person=>person.branch)).size,'Select a location to explore');
-    metric(stats,'Leadership roles',rows.filter(person=>person.team==='Leadership').length,'Derived from supplied job titles');
-    const chart=panel(live,'Triton Stone Group','Select any person to open their fictional employee profile.');
-    const ceo=people.find(person=>person.status==='Active'&&person.title==='Chief Executive Officer');
-    const top=el(chart,'div','','ix-org-top');
-    if(ceo){const card=button(top,'',()=>profile(root,ceo),'ix-org-person');el(card,'strong',ceo.name);el(card,'span',ceo.title,'ix-muted');}
-    const leaders=rows.filter(person=>person.team==='Leadership'&&person!==ceo);
-    const leadership=el(chart,'details','','ix-org-leaders');
-    el(leadership,'summary','Explore leadership roles · '+leaders.length+' people');
-    const leaderGrid=el(leadership,'div','','ix-org-grid');
-    for(const person of leaders){const card=button(leaderGrid,'',()=>profile(root,person),'ix-org-person');el(card,'strong',person.name);el(card,'span',person.title+' · '+person.branch,'ix-muted');}
-    const searchLabel=el(chart,'label','Find a location or employee','ix-field');
-    const search=el(searchLabel,'input');search.type='search';search.placeholder='Location, employee name, or job title';
-    const locations=el(chart,'div','','ix-org-grid');
-    function drawLocations(){
-      locations.replaceChildren();
-      const query=search.value.trim().toLowerCase();
-      for(const location of [...new Set(rows.map(person=>person.branch))].sort()){
-        const members=rows.filter(person=>person.branch===location);
-        if(query&&!location.toLowerCase().includes(query)&&!members.some(person=>(person.name+' '+person.title).toLowerCase().includes(query)))continue;
-        const branch=el(locations,'article','','ix-org-location');
-        el(branch,'h3',location);el(branch,'span',members.length+' active sample employees','ix-muted');
-        const manager=members.find(person=>/branch manager|rdc manager|operations manager/i.test(person.title));
-        if(manager){const lead=button(branch,'',()=>profile(root,manager),'ix-org-person');el(lead,'strong',manager.name);el(lead,'span',manager.title,'ix-muted');}
-        const details=el(branch,'details');
-        el(details,'summary','Show location team');
-        for(const person of members.filter(person=>person!==manager).slice(0,6)){const link=button(details,person.name+' · '+person.title,()=>profile(root,person),'ix-small-button');link.style.display='block';link.style.marginTop='8px';}
-        button(branch,'Open location roster',()=>{selectedBranch=location;go('People Directory');});
-      }
-      if(!locations.children.length)el(locations,'p','No sample locations or employees match your search.');
+    el(notice,'span','The roster supplies job titles and locations. Reporting lines in this demo are illustrative.');
+    const chart=panel(live,'Organization chart','Follow the connecting lines from leadership down to locations and employees. Select a person to open their profile.');
+    const controls=el(chart,'div','','ix-controls');
+    let mode='Locations',page=0,query='';
+    const opened=new Set();
+    select(controls,'View',['Locations','Corporate leadership'],mode,value=>{mode=value;page=0;renderTree();});
+    const label=el(controls,'label','Find a location or employee','ix-field ix-search');
+    const search=el(label,'input');search.type='search';search.placeholder='Location, name, or title';
+    const result=el(chart,'p','','ix-muted');result.setAttribute('role','status');
+    const viewport=el(chart,'div','','ix-tree-viewport');viewport.tabIndex=0;
+    viewport.setAttribute('aria-label','Organization hierarchy. Scroll horizontally to explore branches.');
+    const pages=el(chart,'div','','ix-pagination');
+    const active=people.filter(person=>person.status==='Active');
+    const ceo=active.find(person=>person.title==='Chief Executive Officer');
+    const coo=active.find(person=>person.title==='Chief Operations Officer');
+    function personNode(parent,person) {
+      const card=button(parent,'',()=>profile(root,person),'ix-tree-card ix-tree-person');
+      el(card,'span',person.name.split(' ').map(part=>part[0]).join(''),'ix-avatar');
+      el(card,'strong',person.name);el(card,'span',person.title,'ix-muted');
+      return card;
     }
-    search.oninput=drawLocations;drawLocations();
+    function childList(parent){return el(parent,'ul','','ix-tree-children');}
+    function renderTree(){
+      viewport.replaceChildren();pages.replaceChildren();
+      const tree=el(viewport,'ul','','ix-tree');tree.setAttribute('aria-label','Illustrative reporting structure');
+      const company=el(tree,'li');
+      if(ceo)personNode(company,ceo);else el(company,'div','Triton Stone Group','ix-tree-card');
+      const leadership=childList(company);
+      const executive=el(leadership,'li');
+      if(mode==='Corporate leadership'){
+        el(executive,'div','Corporate leadership','ix-tree-card ix-tree-group');
+        const leaders=rows.filter(person=>person.team==='Leadership'&&person!==ceo&&(person.name+' '+person.title+' '+person.branch).toLowerCase().includes(query));
+        const shown=leaders.slice(page*4,page*4+4);
+        const children=childList(executive);
+        for(const person of shown){const item=el(children,'li');personNode(item,person);el(item,'p',person.branch,'ix-muted');}
+        result.textContent=leaders.length+' leadership roles · four branches per page';
+        if(!shown.length)el(executive,'p','No leadership roles match this search.','ix-muted');
+        pagination(leaders.length);
+        return;
+      }
+      if(coo)personNode(executive,coo);else el(executive,'div','Branch operations','ix-tree-card ix-tree-group');
+      const locations=[...new Set(rows.map(person=>person.branch))].sort().filter(location=>location.toLowerCase().includes(query)||rows.some(person=>person.branch===location&&(person.name+' '+person.title).toLowerCase().includes(query)));
+      page=Math.min(page,Math.max(0,Math.ceil(locations.length/4)-1));
+      const branches=childList(executive);
+      for(const location of locations.slice(page*4,page*4+4)){
+        const members=rows.filter(person=>person.branch===location);
+        const item=el(branches,'li');
+        const locationCard=el(item,'div','','ix-tree-card ix-tree-group');
+        el(locationCard,'strong',location);el(locationCard,'span',members.length+' employees','ix-muted');
+        const manager=members.find(person=>/branch manager|rdc manager|operations manager/i.test(person.title));
+        const managerList=childList(item);const managerItem=el(managerList,'li');
+        if(manager)personNode(managerItem,manager);
+        else el(managerItem,'div','Location team','ix-tree-card');
+        const staff=members.filter(person=>person!==manager);
+        const list=childList(managerItem);list.classList.add('ix-tree-staff');
+        const visible=opened.has(location)?staff:staff.slice(0,3);
+        for(const person of visible){const personItem=el(list,'li');personNode(personItem,person);}
+        if(staff.length>3){
+          const moreItem=el(list,'li');
+          const more=button(moreItem,opened.has(location)?'Show fewer employees':'Show all '+staff.length+' employees',()=>{opened.has(location)?opened.delete(location):opened.add(location);renderTree();},'ix-tree-card ix-tree-more');
+          more.setAttribute('aria-expanded',String(opened.has(location)));
+        }
+        const rosterItem=el(list,'li');
+        button(rosterItem,'Open location roster',()=>{selectedBranch=location;go('People Directory');},'ix-tree-card ix-tree-more');
+      }
+      result.textContent=locations.length+' locations · '+rows.length+' active sample employees · four location branches per page';
+      if(!locations.length)el(executive,'p','No locations or employees match this search.','ix-muted');
+      pagination(locations.length);
+    }
+    function pagination(total){
+      const count=Math.max(1,Math.ceil(total/4));
+      const previous=button(pages,'Previous branches',()=>{page--;renderTree();});previous.disabled=page===0;
+      el(pages,'span','Page '+(page+1)+' of '+count);
+      const next=button(pages,'Next branches',()=>{page++;renderTree();});next.disabled=page+1>=count;
+    }
+    search.oninput=()=>{query=search.value.trim().toLowerCase();page=0;renderTree();};
+    renderTree();
   }
 
   function adp(rows) {
