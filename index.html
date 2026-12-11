@@ -1550,13 +1550,15 @@ function selectRoute() {
   const route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
     ? hrRoute : routeNames.get(location.pathname) ?? 'Dashboard';
   rotateWorkspacePhoto(location.pathname);
-  current = hrResourceRoutes.get(route) ?? route;
-  newsletterActive = current === 'HR: Triton 360';
-  resourceIndex = current === 'HR: Employee Onboarding Resources' ? 1 : 0;
+  newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
+  current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
+    ? 'Employee Resources' : route;
+  resourceIndex = route === 'Onboarding' || route === 'HR: Employee Onboarding Resources' ? 1 : 0;
 }
 
 function go(name) {
-  const url = new URL(routes.get(hrResourceRoutes.get(name) ?? name),portalRoot);
+  const destination = hrRoutes.has(current) ? hrResourceRoutes.get(name) ?? name : name;
+  const url = new URL(routes.get(destination),portalRoot);
   if (location.pathname !== url.pathname || location.search !== url.search) {
     history.pushState({portalPosition:++position},'',url);
     furthestPosition = position;
@@ -1604,6 +1606,7 @@ const collectionHubs = {
       ['Branch Directory', 'Branch Directory', 'Branch addresses, contacts, and directions.', 'branches'],
       ['Device Inventory', 'Device Inventory', 'Equipment records, assignments, and setup status.', 'devices'],
       ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
+      ['Employee Resources', 'Employee Resources', 'Employee documents, guides, and training resources.', 'employees'],
       ['Reference Library', 'Standard Operating Procedures', 'Equipment manuals, setup guides, and work procedures.', 'reference']
     ]
   }
@@ -2460,7 +2463,7 @@ function render() {
     nav.replaceChildren(brand, navButton('Dashboard'), ...quickLinks.map(navButton));
   } else {
     nav.replaceChildren(brand, navButton('Dashboard'), ...Object.keys(collectionHubs).map(navButton),
-      ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
+      navButton('Triton Pulse'), ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
   }
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
@@ -2554,6 +2557,7 @@ function render() {
     renderShippingEta(view);
   }
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
+  else if(current==='Triton Pulse') renderTritonPulse(view, resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
     import(new URL('knowbe4/dashboard.mjs?v=20', portalRoot))
@@ -3140,7 +3144,7 @@ function clearResources() {
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
-  if (hrRoutes.has(current) || current === 'Accounts') el('view').replaceChildren();
+  if (hrRoutes.has(current) || ['Employee Resources','Triton Pulse','Accounts'].includes(current)) el('view').replaceChildren();
 }
 
 class OneDriveFileError extends Error {}
