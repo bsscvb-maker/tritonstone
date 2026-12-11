@@ -1,31 +1,23 @@
+import {rosterSeed} from './sample-roster.mjs?v=1';
 const colors = ['#263e96','#47896a','#7e6cb2','#c9615b','#c49b3f','#408ba2'];
-const branches = ['Virginia Beach','Portsmouth','Richmond'];
-const titles = [
-  ['Design Consultant','Showroom'],['Warehouse Associate','Warehouse'],
-  ['Outside Sales Representative','Sales'],['Branch Manager','Leadership'],
-  ['Purchasing Specialist','Operations'],['Delivery Driver','Warehouse'],
-  ['Showroom Coordinator','Showroom'],['Inventory Specialist','Operations']
-];
-const firstNames = ['Avery','Cameron','Riley','Quinn','Jamie','Taylor','Drew','Alex','Blair','Reese','Jordan','Casey','Morgan','Parker','Skyler','Rowan','Hayden','Emerson'];
-const lastNames = ['Bennett','Sullivan','Foster','Hayes','Cole','Palmer','Reed','Ellis'];
+const branches = [...new Set(rosterSeed.map(person => person.branch))].sort();
 const enrollmentStates = ['Complete','In progress','Not started'];
 const plans = ['HDHP','PPO','Waived'];
 const months = ['Jul','Aug','Sep','Oct','Nov','Dec'];
 const money = value => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
 const pct = (part,total) => total ? Math.round(part / total * 100) : 0;
 const sum = (rows, key) => rows.reduce((total,row) => total + row[key],0);
-const people = Array.from({length:144},(_,i) => {
-  const [title,team] = titles[i % titles.length];
-  const branch = branches[i % branches.length];
+const people = rosterSeed.map((seed,i) => {
+  const {name,title,team,branch,status} = seed;
   const medical = i % 10 < 6 ? 'HDHP' : i % 10 < 9 ? 'PPO' : 'Waived';
   const monthlyPay = 3200 + (i % 13) * 190 + (team === 'Leadership' ? 2100 : 0);
   const overtime = team === 'Warehouse' ? 120 + i % 5 * 38 : 0;
   return {
     id:'DEMO-' + String(i + 1).padStart(4,'0'),
-    name:firstNames[i % firstNames.length] + ' ' + lastNames[Math.floor(i / firstNames.length)],
+    name,status,
     title,team,branch,phone:'757-555-' + String(100 + i % 100).padStart(4,'0'),
     email:'employee' + (i + 1) + '@example.invalid',
-    address:(2700 + i * 7) + ' Sample Lane',zip:['23454','23701','23230'][i % 3],
+    address:(2700 + i * 7) + ' Sample Lane',zip:'ZIP unavailable in source',
     tenure:1 + i % 9,medical,dental:i % 8 !== 0,vision:i % 6 !== 0,
     retirement:i % 7 !== 0,employerCost:medical === 'Waived' ? 0 : medical === 'HDHP' ? 465 : 585,
     employeeCost:medical === 'Waived' ? 0 : medical === 'HDHP' ? 150 : 255,
@@ -73,7 +65,7 @@ function panel(parent,title,subtitle='') {
   return card;
 }
 function visiblePeople() {
-  return people.filter(person => selectedBranch === 'All branches' || person.branch === selectedBranch);
+  return people.filter(person => person.status === 'Active' && (selectedBranch === 'All branches' || person.branch === selectedBranch));
 }
 function group(rows,key,values) {
   return values.map(label => ({label,value:rows.filter(row => row[key] === label).length}));
@@ -125,6 +117,11 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
   });
 }
 function bars(parent,items,handler,{format=value=>String(value)}={}) {
+  if (items.length > 10) {
+    const allCount = items.length;
+    items = [...items].sort((a,b) => b.value-a.value).slice(0,10);
+    el(parent,'p','Top 10 of '+allCount+' locations · use the location filter to explore every branch.','ix-muted');
+  }
   const maximum = Math.max(...items.map(item => item.value),1);
   const wrap = el(parent,'div','','ix-bars');
   items.forEach((item,index) => {
@@ -178,14 +175,14 @@ function profile(root,person) {
     const avatar = el(body,'div',person.name.split(' ').map(part=>part[0]).join(''),'ix-avatar ix-avatar-large');
     avatar.setAttribute('aria-hidden','true');
     const grid = el(body,'dl','','ix-profile-grid');
-    for (const [label,value] of [['Employee ID',person.id],['Team',person.team],['Location',person.branch],['Tenure',person.tenure+' years'],['Phone',person.phone],['Email',person.email],['Sample address',person.address+', '+person.branch+' '+person.zip],['Medical election',person.medical],['Open enrollment',person.enrollment],['Dental / vision',(person.dental?'Dental':'Dental waived')+' · '+(person.vision?'Vision':'Vision waived')],['401(k)',person.retirement?'Participating':'Eligible'],['ADP review',person.check || 'Sample record matched']]) {
+    for (const [label,value] of [['Employment status',person.status],['Employee ID',person.id],['Team',person.team],['Location',person.branch],['Tenure',person.tenure+' years'],['Phone',person.phone],['Email',person.email],['Sample address',person.address+', '+person.branch+' '+person.zip],['Medical election',person.medical],['Open enrollment',person.enrollment],['Dental / vision',(person.dental?'Dental':'Dental waived')+' · '+(person.vision?'Vision':'Vision waived')],['401(k)',person.retirement?'Participating':'Eligible'],['ADP review',person.check || 'Sample record matched']]) {
       const pair=el(grid,'div');el(pair,'dt',label);el(pair,'dd',value);
     }
     el(body,'p','Fictional demonstration profile.','ix-muted');
   });
 }
 function csvDownload(rows) {
-  const fields = ['id','name','title','team','branch','zip','medical','enrollment'];
+  const fields = ['id','name','title','team','branch','status','medical','enrollment'];
   const quote = value => '"'+String(value).replaceAll('"','""')+'"';
   const text = 'Sample data only\r\n'+fields.map(quote).join(',')+'\r\n'+rows.map(row=>fields.map(field=>quote(row[field])).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
@@ -196,8 +193,9 @@ function roster(parent,root,rows,{enrollment=false,defaultSearch='',defaultState
   const controls=el(parent,'div','','ix-controls');
   const searchLabel=el(controls,'label','Search people','ix-field ix-search');
   const search=el(searchLabel,'input');search.type='search';search.placeholder='Name, role, team, or location';search.value=defaultSearch;
-  let state=defaultState,team='All teams',page=0,sort='Name A–Z';
+  let state=defaultState,team='All teams',employment='All employment statuses',page=0,sort='Name A–Z';
   select(controls,enrollment?'Election status':'Team',enrollment?['All statuses',...enrollmentStates]:['All teams',...new Set(people.map(person=>person.team))],enrollment?state:team,value=>{if(enrollment){state=value;onStateChange?.(value);}else team=value;page=0;draw();});
+  if (!enrollment) select(controls,'Employment status',['All employment statuses','Active','Terminated'],employment,value=>{employment=value;page=0;draw();});
   select(controls,'Sort',['Name A–Z','Name Z–A','Location'],sort,value=>{sort=value;draw();});
   button(controls,'Export sample CSV',()=>csvDownload(filtered()));
   const result=el(parent,'p','','ix-muted');result.setAttribute('role','status');
@@ -205,7 +203,7 @@ function roster(parent,root,rows,{enrollment=false,defaultSearch='',defaultState
   const pagination=el(parent,'div','','ix-pagination');
   function filtered() {
     const query=search.value.trim().toLowerCase();
-    return rows.filter(person=>(!enrollment || state==='All statuses' || person.enrollment===state)
+    return rows.filter(person=>(employment==='All employment statuses'||person.status===employment) && (!enrollment || state==='All statuses' || person.enrollment===state)
       && (team==='All teams' || person.team===team)
       && [person.name,person.title,person.branch,person.team,person.id].some(value=>value.toLowerCase().includes(query)))
       .sort((a,b)=>sort==='Location'?a.branch.localeCompare(b.branch)||a.name.localeCompare(b.name):sort==='Name Z–A'?b.name.localeCompare(a.name):a.name.localeCompare(b.name));
@@ -220,7 +218,7 @@ function roster(parent,root,rows,{enrollment=false,defaultSearch='',defaultState
       const identity=button(row,'',()=>profile(root,person),'ix-person-identity');
       el(identity,'span',person.name.split(' ').map(part=>part[0]).join(''),'ix-avatar');
       const text=el(identity,'span');el(text,'strong',person.name);el(text,'span',person.title,'ix-muted');
-      const location=el(row,'div','','ix-person-location');el(location,'strong',person.branch);el(location,'span',person.team+' · '+person.id,'ix-muted');
+      const location=el(row,'div','','ix-person-location');el(location,'strong',person.branch);el(location,'span',person.team+' · '+person.id+' · '+person.status,'ix-muted');
       const status=el(row,'div','','ix-person-status');
       el(status,'span',enrollment?person.enrollment:person.medical+' medical','ix-pill '+(person.enrollment==='Complete'?'ix-good':''));
       if(enrollment && person.enrollment!=='Complete') {
@@ -284,7 +282,7 @@ export function mountInsights(view,section,go) {
     live.replaceChildren();
     const rows=visiblePeople();
     if(section==='Overview')overview(rows);
-    else if(section==='People Directory')directory(rows);
+    else if(section==='People Directory')directory(people.filter(person=>selectedBranch==='All branches'||person.branch===selectedBranch));
     else if(section==='ADP')adp(rows);
     else if(section==='Benefits & Leave')benefits(rows);
     else enrollment(rows);
@@ -294,13 +292,13 @@ export function mountInsights(view,section,go) {
   }
   function historical(rows,key,offsets) {
     const current=key==='count'?rows.length:key==='pay'?sum(rows,'monthlyPay'):pct(rows.filter(person=>person.enrollment==='Complete').length,rows.length);
-    const scale=rows.length/144;
+    const scale=rows.length/people.filter(person=>person.status==='Active').length;
     return offsets.map(offset=>key==='count'?Math.max(0,Math.round(current+offset*scale)):key==='pay'?Math.max(0,Math.round(current*(1+offset/100))):Math.max(0,current+offset));
   }
   function overview(rows) {
     const complete=rows.filter(person=>person.enrollment==='Complete');
     const stats=el(live,'div','','ix-stats');
-    metric(stats,'Employees',rows.length,'Sample roster · 3 branches',()=>go('People Directory'));
+    metric(stats,'Employees',rows.length,'Sample roster · '+branches.length+' locations',()=>go('People Directory'));
     metric(stats,'Monthly gross pay',money(sum(rows,'monthlyPay')),'↑ 2.1% vs. Nov · sample trend',()=>go('ADP'));
     metric(stats,'Benefits participation',pct(rows.filter(person=>person.medical!=='Waived').length,rows.length)+'%','Medical plan elections',()=>go('Benefits & Leave'));
     metric(stats,'Enrollment complete',pct(complete.length,rows.length)+'%',(rows.length-complete.length)+' people to follow up',()=>go('Open Enrollment'));
@@ -322,14 +320,14 @@ export function mountInsights(view,section,go) {
   }
   function directory(rows) {
     const stats=el(live,'div','','ix-stats');
-    metric(stats,'Employees',rows.length,'Fully fictional demonstration roster');
+    metric(stats,'Roster records',rows.length,rows.filter(person=>person.status==='Active').length+' active · '+rows.filter(person=>person.status!=='Active').length+' terminated');
     metric(stats,'Locations',new Set(rows.map(person=>person.branch)).size,'Filter the location above');
     metric(stats,'Average tenure',(sum(rows,'tenure')/rows.length).toFixed(1)+' yrs','Sample service length');
     metric(stats,'Job titles',new Set(rows.map(person=>person.title)).size,'Showroom, warehouse, sales & support');
     const grid=el(live,'div','','ix-grid');
     bars(panel(grid,'Team distribution'),group(rows,'team',['Showroom','Warehouse','Sales','Leadership','Operations']),item=>drill(item.label,rows.filter(person=>person.team===item.label)));
     donut(panel(grid,'Years with Triton','Illustrative employee tenure'),[{label:'1–2 years',value:rows.filter(person=>person.tenure<=2).length},{label:'3–5 years',value:rows.filter(person=>person.tenure>=3&&person.tenure<=5).length},{label:'6+ years',value:rows.filter(person=>person.tenure>=6).length}],String(rows.length),'employees');
-    const directory=panel(live,'Employee roster','144 generated employees are placeholders until your roster is supplied. Select a name to open a profile.');
+    const directory=panel(live,'Employee roster','Fictional identities based on the supplied roster’s job titles and locations. Select a name to open a profile.');
     roster(directory,root,rows);
   }
   function adp(rows) {
@@ -390,7 +388,7 @@ export function mountInsights(view,section,go) {
   function enrollment(rows) {
     const complete=rows.filter(person=>person.enrollment==='Complete').length;
     const stats=el(live,'div','','ix-stats');
-    metric(stats,'Eligible employees',rows.length,'Sample enrollment campaign');
+    metric(stats,'Eligible employees',rows.length,'Active sample employees');
     metric(stats,'Elections complete',complete,pct(complete,rows.length)+'% of eligible employees');
     metric(stats,'In progress',rows.filter(person=>person.enrollment==='In progress').length,'Employee follow-up opportunity');
     metric(stats,'Not started',rows.filter(person=>person.enrollment==='Not started').length,'Prioritize branch outreach');
@@ -462,7 +460,7 @@ export function mountWorkflowInsights(parent,section,go) {
       el(row,'span',label);el(row,'strong',String(value));
     });
     const delays=panel(layout,'Where hiring is slowing down','A branch-level view of hard-to-fill roles');
-    const jobs=[['Warehouse Associate','Portsmouth',52],['Delivery Driver','Richmond',47],['Design Consultant','Virginia Beach',24]];
+    const jobs=[['Warehouse Associate','Portsmouth',52],['Driver','Richmond',47],['Design Sales Consultant','Portsmouth',24]];
     for(const [title,location,days] of jobs){const row=el(delays,'div','','ix-age-row');el(row,'strong',title);el(row,'span',location,'ix-muted');el(row,'span',days+' days open · '+(days>30?'Over target':'Within target'),days>30?'ix-text-bad':'ix-text-good');}
     banner(host,'Showroom offers are converting. Warehouse hiring needs attention.','Review compensation feedback and interview turnaround for slab handling and delivery roles.','bad');
   }
@@ -506,16 +504,18 @@ export function mountWorkflowInsights(parent,section,go) {
     const controls=el(host,'div','','ix-controls');
     select(controls,'Payroll comparison',['Current month','Prior month'],payrollPeriod,value=>{payrollPeriod=value;draw();});
     const current=payrollPeriod==='Current month';
+    const gross=Math.round(sum(people.filter(person=>person.status==='Active'),'monthlyPay')/1000);
+    const previous=gross-25;
     const stats=el(host,'div','','ix-stats');
-    outcome(stats,'Payroll change',current?'+$25k':'+$12k',current?'↑ 4.2% vs. prior month':'↑ 2.1% vs. prior month','bad');
+    outcome(stats,'Payroll change',current?'+$25k':'+$12k',current?'↑ '+(25/previous*100).toFixed(1)+'% vs. prior month':'↑ '+(12/(previous-12)*100).toFixed(1)+'% vs. prior month','bad');
     outcome(stats,'Warehouse overtime',current?'+$11k':'+$4k','Coverage pressure in slab handling','bad');
     outcome(stats,'Corrections before cutoff',current?'98%':'94%','↑ 4 pts in current month','good');
     outcome(stats,'Pending approvals',current?'3':'7','↓ 4 approvals in current month','good');
     const waterfall=panel(host,'What moved payroll?','Illustrative gross-pay bridge · thousands of dollars');
     const graphic=svg('svg',{viewBox:'0 0 680 265',class:'ix-waterfall',role:'img','aria-label':'Prior payroll 600 thousand dollars, new hires plus 18, overtime plus 11, transfers zero, departures minus 4, current payroll 625 thousand dollars'});
-    const entries=current?[['Prior',0,600],['New hires',600,618],['Overtime',618,629],['Transfers',629,629],['Departures',629,625],['Current',0,625]]:[['Prior',0,588],['New hires',588,596],['Overtime',596,600],['Transfers',600,600],['Departures',600,600],['Current',0,600]];
+    const entries=current?[['Prior',0,previous],['New hires',previous,previous+18],['Overtime',previous+18,previous+29],['Transfers',previous+29,previous+29],['Departures',previous+29,gross],['Current',0,gross]]:[['Prior',0,previous-12],['New hires',previous-12,previous-4],['Overtime',previous-4,previous],['Transfers',previous,previous],['Departures',previous,previous],['Current',0,previous]];
     graphic.setAttribute('aria-label',entries.map(([label,start,end],index)=>label+' '+(index===0||index===entries.length-1?end:end-start)+' thousand dollars').join(', '));
-    const baseline=210;const y=value=>baseline-value/680*175;
+    const baseline=210;const y=value=>baseline-value/(gross+55)*175;
     entries.forEach(([label,start,end],index)=>{
       const x=45+index*105;const total=index===0||index===entries.length-1;const color=total?'#263e96':end<start?'#47896a':end===start?'#bda18a':'#c9615b';
       graphic.append(svg('rect',{x,y:y(Math.max(start,end)),width:62,height:Math.max(3,Math.abs(y(end)-y(start))),rx:3,fill:color}));
@@ -538,9 +538,9 @@ export function mountWorkflowInsights(parent,section,go) {
     const topics=['Forklift','Slab handling','Handbook'].filter(topic=>trainingTopic==='All topics'||trainingTopic===topic);
     table.style.setProperty('--heat-columns',String(topics.length));
     el(table,'strong','Location');topics.forEach(topic=>el(table,'strong',topic));
-    const values=[[100,96,99],[78,94,100],[84,98,98]];
+    const values=branches.map((_,index)=>[index%3===0?100:index%3===1?78:84, index%3===1?94:96, index%3===2?98:99]);
     branches.forEach((branch,index)=>{el(table,'strong',branch);topics.forEach(topic=>{const value=values[index][['Forklift','Slab handling','Handbook'].indexOf(topic)];const cell=button(table,'',()=>showPeople(branch+' · '+topic,person=>person.branch===branch),'ix-heat-cell '+(value>=95?'ix-positive':value<85?'ix-negative':'ix-caution'));el(cell,'strong',value+'%');el(cell,'span',value>=95?'On target':value<85?'Needs attention':'Near target');});});
-    banner(host,'Portsmouth forklift renewals are below target.','Slab handling and handbook results are strong. Prioritize renewal sessions for warehouse teams.','bad');
+    banner(host,branches[1]+' forklift renewals are below target.','Slab handling and handbook results are strong. Prioritize renewal sessions for warehouse teams.','bad');
   }
   let performanceView='Current quarter';
   function performanceReport(host) {
@@ -556,8 +556,12 @@ export function mountWorkflowInsights(parent,section,go) {
     const talent=panel(layout,'Growth & performance','Fictional talent calibration. Select a box to inspect a sample group.');
     const grid=el(talent,'div','','ix-talent-grid');
     const labels=['Emerging potential','Growing talent','Future leaders','Needs coaching','Core contributors','Strong performers','Needs support','Consistent delivery','Deep expertise'];
-    const counts=current?[3,12,9,5,34,22,4,18,11]:[2,10,7,6,30,18,7,20,12];
-    labels.forEach((label,index)=>{const cell=button(grid,'',()=>{const offset=counts.slice(0,index).reduce((total,count)=>total+count,0);showPeople(label,person=>{const id=Number(person.id.slice(-4));return id>offset&&id<=offset+counts[index];});},'ix-talent-cell '+([3,6].includes(index)?'ix-negative':[2,5,8].includes(index)?'ix-positive':'ix-caution'));el(cell,'strong',String(counts[index]));el(cell,'span',label);});
+    const weights=current?[3,12,9,5,34,22,4,18,11]:[2,10,7,6,30,18,7,20,12];
+    const active=people.filter(person=>person.status==='Active');
+    const totalWeight=weights.reduce((total,value)=>total+value,0);
+    const counts=weights.map(value=>Math.floor(value/totalWeight*active.length));
+    counts[4]+=active.length-counts.reduce((total,value)=>total+value,0);
+    labels.forEach((label,index)=>{const cell=button(grid,'',()=>{const offset=counts.slice(0,index).reduce((total,count)=>total+count,0);const members=new Set(active.slice(offset,offset+counts[index]));showPeople(label,person=>members.has(person));},'ix-talent-cell '+([3,6].includes(index)?'ix-negative':[2,5,8].includes(index)?'ix-positive':'ix-caution'));el(cell,'strong',String(counts[index]));el(cell,'span',label);});
     el(talent,'p','Columns move from developing to strong performance. Rows move from growth potential to established expertise.','ix-muted');
     const followup=panel(layout,'Manager follow-up','A focused view of review completion');
     ring(followup,current?68:72,'Warehouse reviews','bad');
@@ -575,12 +579,16 @@ export function mountWorkflowInsights(parent,section,go) {
     for(const [ref,title,tone] of [['ER-014','Owner assignment overdue','bad'],['ER-018','Manager follow-up today','bad'],['ER-021','Resolution documented','good']])banner(timeline,ref,title,tone);
   }
   function offboardingReport(host) {
+    const departures=people.filter(person=>person.status==='Terminated').length;
+    const returned=Math.max(0,departures-1);
     const grid=el(host,'div','','ix-grid');
     const handoffs=panel(grid,'Close the loop','Sample departure handoffs');
-    for(const [title,detail,tone] of [['Access removal','8 of 8 accounts closed on time','good'],['Device return','6 of 8 devices received','bad'],['Final payroll handoff','8 of 8 confirmed','good'],['Exit feedback','5 of 8 conversations recorded','bad']])banner(handoffs,title,detail,tone);
-    const recovery=panel(grid,'Equipment recovery','Devices returned against expected returns');ring(recovery,75,'Devices recovered','bad');
-    banner(recovery,'Two devices need branch follow-up','One company phone and one laptop remain on the sample recovery list.','bad');
+    for(const [title,detail,tone] of [['Access removal',departures+' of '+departures+' accounts closed on time','good'],['Device return',returned+' of '+departures+' devices received','bad'],['Final payroll handoff',departures+' of '+departures+' confirmed','good'],['Exit feedback',returned+' of '+departures+' conversations recorded','bad']])banner(handoffs,title,detail,tone);
+    const recovery=panel(grid,'Equipment recovery','Devices returned against expected returns');ring(recovery,pct(returned,departures),'Devices recovered','bad');
+    banner(recovery,(departures-returned)+' device needs branch follow-up','One company device remains on the sample recovery list.','bad');
   }
   draw();
   button(root,'See the company-wide picture',()=>go('Overview'));
 }
+
+export {people as demoPeople, branches as demoBranches};
