@@ -1,22 +1,18 @@
-import {mountInsights, mountWorkflowInsights} from './insights.mjs?v=3';
+import {mountInsights, mountWorkflowInsights, demoPeople, demoBranches} from './insights.mjs?v=4';
 
+const activePeople = demoPeople.filter(person => person.status === 'Active');
+const samples = activePeople.filter((person,index) => index % 47 === 0).slice(0,6);
 const records = {
-  'Hiring': ['Showroom Design Consultant|Virginia Beach|Interview feedback due|Branch Manager','Warehouse Associate|Portsmouth|Interviews scheduled|Talent Acquisition','Outside Sales Representative|Richmond|Offer review|HR'],
-  'Onboarding': ['Jordan Ellis · Design Consultant|Virginia Beach|Microsoft 365 setup pending|IT','Morgan Hayes · Warehouse Associate|Portsmouth|Orientation confirmed|Branch Manager'],
-  'People Directory': ['Jordan Ellis · Design Consultant|Virginia Beach|Starts Monday|Showroom','Morgan Hayes · Warehouse Associate|Portsmouth|Orientation scheduled|Warehouse','Casey Reed · Outside Sales|Richmond|Active|Sales'],
-  'HR Requests': ['Job description update|Virginia Beach|Needs assignment|HR','Handbook question|Richmond|Awaiting response|HR'],
-  'Benefits & Leave': ['New hire enrollment follow-up|Virginia Beach|Due this week|Benefits','Approved leave scheduling handoff|Portsmouth|Manager notified|Benefits'],
-  'Payroll & Job Changes': ['Warehouse lead promotion|Portsmouth|Awaiting payroll confirmation|Payroll','Sales team transfer|Richmond|Effective next pay period|HR'],
-  'Training & Compliance': ['Forklift safety refresher|Portsmouth|Two completions due|Safety Lead','Handbook acknowledgment|Virginia Beach|Due this week|HR'],
-  'Performance & Development': ['30-day check-in · Warehouse Associate|Portsmouth|Needs scheduling|Branch Manager','Quarterly goals · Sales Team|Richmond|Manager review|Sales Manager'],
-  'Employee Relations': ['Case ER-004 · Policy clarification|Virginia Beach|Follow-up due this week|HR','Case ER-007 · Manager consultation|Richmond|Review scheduled|HR'],
-  'Offboarding': ['Equipment and account handoff|Portsmouth|Phone returned · access removed|IT','Final departure checklist|Richmond|Manager sign-off pending|Branch Manager']
-};
-
-const analytics = {
-  'Virginia Beach': { starts:[2,3,2,4,3,5], ready:[67,75,75,80,83,92], roles:[5,1,2], turnover:[5.4,4.8] },
-  'Portsmouth': { starts:[1,2,3,2,4,3], ready:[70,72,79,77,85,89], roles:[1,6,1], turnover:[6.7,5.6] },
-  'Richmond': { starts:[1,1,2,3,2,4], ready:[63,68,77,82,81,90], roles:[2,2,4], turnover:[5.5,5.1] }
+  Hiring: samples.map(person => [person.title,person.branch,'Interview feedback due','Talent Acquisition'].join('|')),
+  Onboarding: samples.map(person => [person.name+' · '+person.title,person.branch,'Day 1 setup pending','IT'].join('|')),
+  'People Directory': samples.map(person => [person.name,person.branch,person.title,person.team].join('|')),
+  'HR Requests': samples.map(person => ['Employee question · '+person.name,person.branch,'Awaiting response','HR'].join('|')),
+  'Benefits & Leave': samples.map(person => ['Enrollment follow-up · '+person.name,person.branch,'Due this week','Benefits'].join('|')),
+  'Payroll & Job Changes': samples.map(person => ['Job change · '+person.name,person.branch,'Awaiting payroll confirmation','Payroll'].join('|')),
+  'Training & Compliance': samples.map(person => ['Training renewal · '+person.name,person.branch,'Completion due','Safety Lead'].join('|')),
+  'Performance & Development': samples.map(person => ['Check-in · '+person.name,person.branch,'Needs scheduling','Branch Manager'].join('|')),
+  'Employee Relations': samples.slice(0,3).map((person,index) => ['Case ER-'+String(index+1).padStart(3,'0'),person.branch,'Follow-up due this week','HR'].join('|')),
+  Offboarding: demoPeople.filter(person => person.status === 'Terminated').map(person => ['Departure handoff · '+person.name,person.branch,'Equipment and access review','IT'].join('|'))
 };
 const workflows = {
   Hiring: { stages:['Review','Interview','Offer ready'], actions:['Schedule interviews','Approve for offer'], context:'Keep branch openings moving from manager feedback to offer approval.' },
@@ -76,7 +72,7 @@ export function mountHR(view, section, go) {
   function drawWorkQueue(host) {
     const workflow = workflows[section];
     const items = records[section].map((item,index) => workRecord(section,item,index));
-    const isJordan = record => section === 'Onboarding' && record.name.startsWith('Jordan Ellis');
+    const isJordan = record => section === 'Onboarding' && record.id === 'Onboarding:0';
     const stages = workflow.stages;
     const stats = add(host,'div','','hr-grid');
     const grid = add(host,'div','','hr-work-grid');
@@ -93,7 +89,7 @@ export function mountHR(view, section, go) {
       for (const value of values) add(control,'option',value);
     }
     const branchFilter = field(queue,'Branch','select');
-    options(branchFilter,['All branches',...Object.keys(analytics)]);
+    options(branchFilter,['All branches',...demoBranches]);
     branchFilter.value = branch;
     const statusFilter = field(queue,'Status','select');
     options(statusFilter,['All statuses',...stages]);
@@ -206,10 +202,10 @@ export function mountHR(view, section, go) {
       if (isJordan(item)) {
         const welcome = add(detail,'details','');
         add(welcome,'summary','Employee view');
-        add(welcome,'h3','Welcome to Triton, Jordan');
-        add(welcome,'p','Monday · Virginia Beach showroom');
-        add(welcome,'p','8:30 AM · Meet your branch manager at the showroom entrance');
-        add(welcome,'p','9:00 AM · Tour the showroom and meet your team');
+        add(welcome,'h3','Welcome to Triton, ' + item.name.split(' · ')[0]);
+        add(welcome,'p','Monday · ' + item.location);
+        add(welcome,'p','8:30 AM · Meet your location manager');
+        add(welcome,'p','9:00 AM · Tour the location and meet your team');
         add(welcome,'p','10:00 AM · Set up your workstation and review your first week');
       }
       add(detail,'h3','Activity');
