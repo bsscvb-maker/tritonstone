@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=1"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -748,7 +748,7 @@ main.portal-workspace{position:relative;isolation:isolate}
 .hr-mobile-tabs{display:none}
 @media(max-width:900px){
 body.hr-workspace-active main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
-body.hr-workspace-active .hr-mobile-tabs{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));bottom:0;left:0;right:0;z-index:22;gap:3px;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:#202429;border-top:1px solid #75604e;box-shadow:0 -4px 16px #0002}
+body.hr-workspace-active .hr-mobile-tabs{position:fixed;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));bottom:0;left:0;right:0;z-index:22;gap:3px;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:#202429;border-top:1px solid #75604e;box-shadow:0 -4px 16px #0002}
 .hr-mobile-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:56px;padding:5px 2px;font-size:11px;line-height:1.2;color:#eee;background:transparent;border:1px solid transparent;border-radius:7px;white-space:normal;overflow-wrap:anywhere}
 .hr-mobile-tabs button[aria-current=page]{background:#4a3427;border-color:#eea06b;color:#ffd1b0}
 .hr-mobile-tabs .hr-tab-icon{font-size:19px;line-height:1}
@@ -1446,7 +1446,7 @@ async function renderDashboard(view) {
   }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
 }
 
-const hrSections = ['Overview','Hiring','Onboarding','People Directory','HR Requests','Benefits & Leave',
+const hrSections = ['Overview','People Directory','ADP','Benefits & Leave','Open Enrollment','Hiring','Onboarding','HR Requests',
   'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding',
   'Employee Reference Guide','Employee Resources','Triton Pulse','Employee Onboarding Resources','Triton 360'];
 const hrResourceRoutes = new Map([
@@ -2455,9 +2455,9 @@ function render() {
   hrMobileTabs.replaceChildren();
   if (hrSection) {
     const mobileTabs = [
-      ['Overview','Overview','⌂'], ['Onboarding','Onboarding','✓'],
-      ['HR Requests','Requests','☷'], ['Employee Resources','Resources','▤'],
-      ['Triton Pulse','Pulse','✦']
+      ['Overview','Overview','⌂'], ['People Directory','Roster','☷'],
+      ['ADP','ADP','▥'], ['Open Enrollment','Enroll','✓'],
+      ['Employee Resources','Resources','▤'], ['Triton Pulse','Pulse','✦']
     ];
     for (const [section, label, glyph] of mobileTabs) {
       const tab = node('button','');
@@ -2497,7 +2497,7 @@ function render() {
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? hrRoutes.get(name) : 'Triton HR') : label));
+    button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? (hrRoutes.get(name) === 'People Directory' ? 'Employee Roster' : hrRoutes.get(name)) : 'Triton HR') : label));
     button.onclick = () => go(name);
     const activeLink = ['HR: Employee Onboarding Resources','HR: Triton 360'].includes(activeModule)
       ? 'HR: Employee Resources' : activeModule;
@@ -2540,7 +2540,7 @@ function render() {
   }
   if (hrSection) {
     const signal = resourceRequest.signal;
-    import(new URL('hr/workspace.mjs?v=3', portalRoot))
+    import(new URL('hr/workspace.mjs?v=4', portalRoot))
       .then(({mountHR}) => {
         if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
       })
