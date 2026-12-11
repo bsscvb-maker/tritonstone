@@ -168,3 +168,41 @@ body.hr-workspace-active .hr-insights .ix-funnel-stage strong{color:#fff}
 body.hr-workspace-active .hr-insights .ix-notice{background:#e6ecf7;color:#283b68}
 
 body.hr-workspace-active #nav>button[aria-current=page]:not(.brand){box-shadow:inset 3px 0 #a4b8ff}
+
+
+/* ADP concept branding is scoped to the ADP management page. */
+body.hr-workspace-active .hr-insights.ix-adp .ix-hero{background:linear-gradient(120deg,#fff 55%,#fceceb);border:1px solid #e4d9d8;border-left:5px solid #d0271d;color:#262832}
+body.hr-workspace-active .hr-insights.ix-adp .ix-hero h1{color:#292a33}
+body.hr-workspace-active .hr-insights.ix-adp .ix-eyebrow{color:#a52824}
+body.hr-workspace-active .hr-insights.ix-adp .ix-deck{color:#565b66}
+body.hr-workspace-active .hr-insights.ix-adp .ix-demo{background:#fff;border-color:#e2b9b5;color:#a52824}
+.hr-insights .ix-adp-brand{display:inline-block;font-size:34px;line-height:1;font-weight:900;letter-spacing:-.065em;color:#d0271d;margin-bottom:18px;font-style:italic}
+body.hr-workspace-active .hr-insights.ix-adp :is(.ix-button,.ix-small-button){background:#d0271d;border-color:#d0271d;color:#fff}
+body.hr-workspace-active .hr-insights.ix-adp .ix-link{color:#a52824}
+body.hr-workspace-active .hr-insights.ix-adp .ix-metric{border-top-color:#d0271d}
+body.hr-workspace-active .hr-insights.ix-adp :is(.ix-panel,.ix-metric){background:#fff;border-color:#e0e1e6}
+body.hr-workspace-active .hr-insights.ix-adp .ix-notice{background:#fdf0ef;border-color:#e4b7b3;color:#6f2f2a}
+.hr-insights .ix-adp-shortcuts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}
+.hr-insights .ix-adp-shortcut{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:10px;padding:18px;border:1px solid #e3d4d3;border-radius:10px;background:#fffafa;color:#292a33;white-space:normal;cursor:pointer;min-width:0}
+.hr-insights .ix-adp-shortcut strong{font-size:15px}
+.hr-insights .ix-adp-link{color:#ad2d26;font-size:12px;font-weight:700}
+.hr-insights .ix-adp-feed-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.hr-insights .ix-adp-feed{background:#fafafa;border:1px solid #dedfe4;border-top:3px solid #d0271d;border-radius:9px;text-align:left;padding:18px;white-space:normal;color:#2c3038;cursor:pointer;min-width:0}
+.hr-insights .ix-adp-feed h3{font-size:17px;margin:14px 0 10px}
+.hr-insights .ix-adp-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:20px 0 0}
+.hr-insights .ix-adp-flow li{border-left:3px solid #d0271d;padding:10px 16px;background:#faf6f5}
+.hr-insights .ix-field textarea{font:inherit;min-height:110px;padding:12px;border:1px solid #bdc7d8;border-radius:7px;background:#fff;color:#292a33;resize:vertical;max-width:100%}
+@media(max-width:1000px){.hr-insights .ix-adp-shortcuts,.hr-insights .ix-adp-feed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hr-insights .ix-adp-shortcuts,.hr-insights .ix-adp-feed-grid,.hr-insights .ix-adp-flow{grid-template-columns:1fr}.hr-insights .ix-field textarea{font-size:16px}}
+
+.hr-insights .ix-org-top{display:flex;justify-content:center;padding:22px 0;border-bottom:2px solid #cbd5eb;margin-bottom:20px}
+.hr-insights .ix-org-person{display:flex;flex-direction:column;text-align:left;gap:7px;padding:15px 18px;border:1px solid #a6b6df;border-radius:9px;background:#e8edfc;color:#263e96;white-space:normal;cursor:pointer;min-width:0}
+.hr-insights .ix-org-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.hr-insights .ix-org-location{background:#fff;border:1px solid #cbd5eb;border-top:4px solid #263e96;border-radius:10px;padding:18px;min-width:0}
+.hr-insights .ix-org-location h3{font-size:17px;margin-top:0}
+.hr-insights .ix-org-location .ix-org-person{margin:14px 0;width:100%}
+.hr-insights .ix-org-location summary,.hr-insights .ix-org-leaders summary{cursor:pointer;color:#263e96;padding:12px 0;font-size:13px;font-weight:700}
+.hr-insights .ix-org-location>.ix-button{margin-top:14px}
+.hr-insights .ix-org-top .ix-org-person{min-width:220px}
+@media(max-width:1000px){.hr-insights .ix-org-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hr-insights .ix-org-grid{grid-template-columns:1fr}.hr-insights .ix-org-top .ix-org-person{min-width:0;width:100%}}
