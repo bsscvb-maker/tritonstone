@@ -745,7 +745,28 @@ main.portal-workspace{position:relative;isolation:isolate}
 .app-header .toolbar #hrBackToGroup{background:#f0a26e;color:#21170f;border-color:#f0a26e;padding-inline:12px;font-size:13px;font-weight:750;white-space:nowrap}
 .app-header .toolbar #hrBackToGroup:hover{background:#ffc29b;border-color:#ffc29b}
 .app-header .toolbar #hrBackToGroup:focus-visible{outline:2px solid #fff;outline-offset:2px}
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
+.hr-mobile-tabs{display:none}
+@media(max-width:900px){
+body.hr-workspace-active main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+body.hr-workspace-active .hr-mobile-tabs{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));bottom:0;left:0;right:0;z-index:22;gap:3px;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:#202429;border-top:1px solid #75604e;box-shadow:0 -4px 16px #0002}
+.hr-mobile-tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:56px;padding:5px 2px;font-size:11px;line-height:1.2;color:#eee;background:transparent;border:1px solid transparent;border-radius:7px;white-space:normal;overflow-wrap:anywhere}
+.hr-mobile-tabs button[aria-current=page]{background:#4a3427;border-color:#eea06b;color:#ffd1b0}
+.hr-mobile-tabs .hr-tab-icon{font-size:19px;line-height:1}
+body.hr-workspace-active .header-title{min-width:0;flex:1}
+body.hr-workspace-active .header-title strong{white-space:normal;line-height:1.3}
+body.hr-workspace-active .hr-reader .hr-layout{min-width:0;max-width:100%}
+body.hr-workspace-active .hr-reader iframe{max-width:100%}
+}
+@media(max-width:480px){
+body.hr-workspace-active .app-header #accountName{display:none}
+body.hr-workspace-active .app-header .toolbar{flex-wrap:wrap}
+body.hr-workspace-active .triton-hr .hr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.hr-workspace-active .triton-hr .hr-card{padding:13px}
+body.hr-workspace-active .triton-hr .hr-card strong{font-size:26px}
+body.hr-workspace-active .triton-hr .hr-controls button{flex:1 1 140px;min-height:44px;white-space:normal}
+body.hr-workspace-active .triton-hr :is(select,input,textarea){font-size:16px}
+}
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -2428,6 +2449,31 @@ function render() {
   logoFrame.append(logo,globe);
   brand.append(logoFrame);
   const hrSection = hrRoutes.get(current);
+  document.body.classList.toggle('hr-workspace-active', Boolean(hrSection));
+  const hrMobileTabs = el('hrMobileTabs');
+  hrMobileTabs.hidden = !hrSection;
+  hrMobileTabs.replaceChildren();
+  if (hrSection) {
+    const mobileTabs = [
+      ['Overview','Overview','⌂'], ['Onboarding','Onboarding','✓'],
+      ['HR Requests','Requests','☷'], ['Employee Resources','Resources','▤'],
+      ['Triton Pulse','Pulse','✦']
+    ];
+    for (const [section, label, glyph] of mobileTabs) {
+      const tab = node('button','');
+      tab.type = 'button';
+      const icon = node('span',glyph,'hr-tab-icon');
+      icon.setAttribute('aria-hidden','true');
+      tab.append(icon,node('span',label));
+      const isResource = ['Employee Resources','Employee Reference Guide','Employee Onboarding Resources','Triton 360'].includes(hrSection);
+      if (hrSection === section || section === 'Employee Resources' && isResource) tab.setAttribute('aria-current','page');
+      tab.onclick = () => {
+        setMobileMenu(false);
+        go('HR: ' + section);
+      };
+      hrMobileTabs.append(tab);
+    }
+  }
   const hrBackToGroup = el('hrBackToGroup');
   hrBackToGroup.hidden = !hrSection;
   hrBackToGroup.onclick = () => go('Dashboard');
