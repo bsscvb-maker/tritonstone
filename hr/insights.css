@@ -206,3 +206,38 @@ body.hr-workspace-active .hr-insights.ix-adp .ix-notice{background:#fdf0ef;borde
 .hr-insights .ix-org-top .ix-org-person{min-width:220px}
 @media(max-width:1000px){.hr-insights .ix-org-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.hr-insights .ix-org-grid{grid-template-columns:1fr}.hr-insights .ix-org-top .ix-org-person{min-width:0;width:100%}}
+
+
+.hr-insights .ix-tree-viewport{overflow:auto;padding:24px 12px 30px;max-width:100%;border:1px solid #d0d9e9;border-radius:10px;background:linear-gradient(#fff,#f2f5fb);margin:16px 0}
+.hr-insights .ix-tree,.hr-insights .ix-tree ul{list-style:none;padding:0;margin:0;display:flex;justify-content:center;align-items:flex-start;width:max-content;min-width:100%}
+.hr-insights .ix-tree li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 10px 0;min-width:0}
+.hr-insights .ix-tree>li{padding-top:0}
+.hr-insights .ix-tree-children>li::before{content:"";position:absolute;top:0;right:50%;width:50%;height:26px;border-top:2px solid #8b9dc9}
+.hr-insights .ix-tree-children>li::after{content:"";position:absolute;top:0;left:50%;width:50%;height:26px;border-top:2px solid #8b9dc9;border-left:2px solid #8b9dc9}
+.hr-insights .ix-tree-children>li:first-child::before,.hr-insights .ix-tree-children>li:last-child::after{border-top:0}
+.hr-insights .ix-tree-children>li:only-child::after{border-top:0;width:0;border-left:2px solid #8b9dc9}
+.hr-insights .ix-tree ul.ix-tree-children{position:relative;padding-top:24px}
+.hr-insights .ix-tree ul.ix-tree-children::before{content:"";position:absolute;left:50%;top:0;height:24px;border-left:2px solid #8b9dc9}
+.hr-insights .ix-tree-card{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;width:210px;min-height:76px;padding:14px 12px;border:1px solid #aab9df;border-radius:9px;background:#fff;color:#172033;white-space:normal;text-align:center;box-shadow:0 3px 9px #263e960b;overflow-wrap:anywhere}
+.hr-insights button.ix-tree-card{cursor:pointer}
+.hr-insights button.ix-tree-card:hover{border-color:#263e96;box-shadow:0 4px 12px #263e9626}
+.hr-insights .ix-tree-card strong{font-size:13px}
+.hr-insights .ix-tree-card .ix-muted{font-size:11px;line-height:1.4;margin:0}
+.hr-insights .ix-tree-card .ix-avatar{height:30px;width:30px;font-size:10px;border-radius:50%}
+.hr-insights .ix-tree>li>.ix-tree-person{border-top:4px solid #263e96;background:#e6ecff}
+.hr-insights .ix-tree-group{background:#263e96;color:white;border-color:#263e96}
+.hr-insights .ix-tree-group .ix-muted{color:#e0e8ff}
+.hr-insights .ix-tree ul.ix-tree-staff{display:flex;flex-direction:column;align-items:center;min-width:0;width:210px;padding:0;margin-top:0}
+.hr-insights .ix-tree ul.ix-tree-staff::before{display:none}
+.hr-insights .ix-tree-staff>li{padding:20px 0 0}
+.hr-insights .ix-tree-staff>li::before{display:none}
+.hr-insights .ix-tree-staff>li::after,.hr-insights .ix-tree-staff>li:only-child::after{top:0;left:50%;width:0;height:20px;border-top:0;border-left:2px solid #8b9dc9}
+.hr-insights .ix-tree-more{min-height:44px;background:#edf1fb;color:#263e96;font-size:11px}
+@media(max-width:600px){.hr-insights .ix-tree-card{width:180px}.hr-insights .ix-tree ul.ix-tree-staff{width:180px}.hr-insights .ix-tree-viewport{padding:20px 6px}.hr-insights .ix-pagination{flex-wrap:wrap;gap:8px}}
+
+.hr-insights .ix-tree ul.ix-tree-staff{position:relative;width:230px;padding-left:20px;margin-top:20px;align-items:flex-end}
+.hr-insights .ix-tree ul.ix-tree-staff::before{display:block;top:0;bottom:30px;left:10px;height:auto;border-left:2px solid #8b9dc9}
+.hr-insights .ix-tree ul.ix-tree-staff::after{content:"";position:absolute;top:0;left:10px;width:calc(50% - 10px);border-top:2px solid #8b9dc9}
+.hr-insights .ix-tree-staff>li{padding-top:12px}
+.hr-insights .ix-tree-staff>li::after,.hr-insights .ix-tree-staff>li:only-child::after{left:-10px;top:calc(50% + 6px);width:10px;height:0;border-left:0;border-top:2px solid #8b9dc9}
+@media(max-width:600px){.hr-insights .ix-tree ul.ix-tree-staff{width:200px}}
