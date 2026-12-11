@@ -1,4 +1,4 @@
-const colors = ['#ffad6d','#8ed1a3','#bba9e5','#f28c86','#e2c080','#84bec4'];
+const colors = ['#263e96','#47896a','#7e6cb2','#c9615b','#c49b3f','#408ba2'];
 const branches = ['Virginia Beach','Portsmouth','Richmond'];
 const titles = [
   ['Design Consultant','Showroom'],['Warehouse Associate','Warehouse'],
@@ -103,7 +103,7 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
   for (let step=0;step<=4;step++) {
     const value = max * step / 4;
     const label = percent ? Math.round(value) + '%' : currency ? '$' + Math.round(value / 1000) + 'k' : Math.round(value);
-    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#493529'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#dfcbb9','font-size':11},label));
+    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#dce3ee'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#506078','font-size':11},label));
   }
   plotted.forEach((item,index) => {
     const color = colors[index];
@@ -111,12 +111,12 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
     if (index === 0) chart.append(svg('polygon',{points:'52,175 '+points+' 502,175',fill:color,opacity:.08}));
     chart.append(svg('polyline',{points,fill:'none',stroke:color,'stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
     item.values.forEach((value,i) => {
-      const dot = svg('circle',{cx:x(i),cy:y(value),r:4,fill:color,stroke:'#241e19','stroke-width':2});
+      const dot = svg('circle',{cx:x(i),cy:y(value),r:4,fill:color,stroke:'#eef2f7','stroke-width':2});
       dot.append(svg('title',{},item.label + ' · ' + labels[i] + ' · ' + (currency ? money(value) : value + (percent ? '%' : ''))));
       chart.append(dot);
     });
   });
-  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#dfcbb9','font-size':12},label)));
+  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#506078','font-size':12},label)));
   parent.append(chart);
   const legend = el(parent,'div','','ix-legend');
   plotted.forEach((item,index) => {
@@ -139,12 +139,12 @@ function bars(parent,items,handler,{format=value=>String(value)}={}) {
   });
 }
 function donut(parent,items,center,caption,handler) {
-  const tone = (item,index) => ['Complete','Matched','Employer'].includes(item.label) ? '#8ed1a3'
-    : ['Needs review','Not started','Over 14 days'].includes(item.label) ? '#f28c86' : colors[index % colors.length];
+  const tone = (item,index) => ['Complete','Matched','Employer'].includes(item.label) ? '#47896a'
+    : ['Needs review','Not started','Over 14 days'].includes(item.label) ? '#c9615b' : colors[index % colors.length];
   const wrap = el(parent,'div','','ix-donut-wrap');
   const total = items.reduce((sum,item)=>sum+item.value,0);
   const chart = svg('svg',{viewBox:'0 0 200 200',class:'ix-donut',role:'img','aria-label':items.map(item=>item.label+' '+item.value).join(', ')});
-  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#493529','stroke-width':22}));
+  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#dce3ee','stroke-width':22}));
   let offset = 0;
   items.forEach((item,index) => {
     const part = total ? item.value / total * 100 : 0;
@@ -152,7 +152,7 @@ function donut(parent,items,center,caption,handler) {
     arc.append(svg('title',{},item.label+' · '+item.value));
     chart.append(arc);offset += part;
   });
-  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#fff4e5'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#dfcbb9'},caption));
+  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#172033'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#506078'},caption));
   wrap.append(chart);
   const legend = el(wrap,'div','','ix-donut-legend');
   items.forEach((item,index) => {
@@ -434,12 +434,12 @@ export function mountWorkflowInsights(parent,section,go) {
     el(block,'strong',title);el(block,'p',detail,'ix-muted');
   }
   function ring(parent,value,label,tone) {
-    const color = tone === 'good' ? '#8ed1a3' : '#f28c86';
+    const color = tone === 'good' ? '#47896a' : '#c9615b';
     const graphic = svg('svg',{viewBox:'0 0 180 130',class:'ix-gauge',role:'img','aria-label':label+' '+value+'%'});
-    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:'#493529','stroke-width':16,'stroke-linecap':'round'}));
+    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:'#dce3ee','stroke-width':16,'stroke-linecap':'round'}));
     graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:color,'stroke-width':16,pathLength:100,'stroke-dasharray':value+' 100','stroke-linecap':'round'}));
-    graphic.append(svg('text',{x:90,y:90,'text-anchor':'middle',fill:'#fff4e5','font-size':29,'font-weight':700},value+'%'));
-    graphic.append(svg('text',{x:90,y:120,'text-anchor':'middle',fill:'#dfcbb9','font-size':11},label));
+    graphic.append(svg('text',{x:90,y:90,'text-anchor':'middle',fill:'#172033','font-size':29,'font-weight':700},value+'%'));
+    graphic.append(svg('text',{x:90,y:120,'text-anchor':'middle',fill:'#506078','font-size':11},label));
     parent.append(graphic);
   }
   function showPeople(title,predicate) {
@@ -517,10 +517,10 @@ export function mountWorkflowInsights(parent,section,go) {
     graphic.setAttribute('aria-label',entries.map(([label,start,end],index)=>label+' '+(index===0||index===entries.length-1?end:end-start)+' thousand dollars').join(', '));
     const baseline=210;const y=value=>baseline-value/680*175;
     entries.forEach(([label,start,end],index)=>{
-      const x=45+index*105;const total=index===0||index===entries.length-1;const color=total?'#ffad6d':end<start?'#8ed1a3':end===start?'#bda18a':'#f28c86';
+      const x=45+index*105;const total=index===0||index===entries.length-1;const color=total?'#263e96':end<start?'#47896a':end===start?'#bda18a':'#c9615b';
       graphic.append(svg('rect',{x,y:y(Math.max(start,end)),width:62,height:Math.max(3,Math.abs(y(end)-y(start))),rx:3,fill:color}));
       const amount=total?end:end-start;
-      graphic.append(svg('text',{x:x+31,y:y(Math.max(start,end))-10,'text-anchor':'middle',fill:'#fff4e5','font-size':14},(amount>0&&!total?'+':'')+'$'+amount+'k'),svg('text',{x:x+31,y:238,'text-anchor':'middle',fill:'#dfcbb9','font-size':11},label));
+      graphic.append(svg('text',{x:x+31,y:y(Math.max(start,end))-10,'text-anchor':'middle',fill:'#172033','font-size':14},(amount>0&&!total?'+':'')+'$'+amount+'k'),svg('text',{x:x+31,y:238,'text-anchor':'middle',fill:'#506078','font-size':11},label));
     });waterfall.append(graphic);
     banner(host,current?'Overtime is the main controllable payroll pressure.':'Prior-month payroll stayed closer to plan.','Review warehouse coverage before the next payroll cycle. Positive cost movements are shown in red, savings in green.',current?'bad':'good');
   }
