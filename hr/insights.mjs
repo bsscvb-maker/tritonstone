@@ -84,6 +84,7 @@ function svg(tag,attributes={},text) {
   return element;
 }
 function lineChart(parent,series,{percent=false,currency=false}={}) {
+  const palette=parent.closest('.ix-adp')?['#d0271d','#616775','#87939c']:colors;
   const start = selectedPeriod === '3' ? 3 : 0;
   const labels = months.slice(start);
   const plotted = series.map(item => ({...item,values:item.values.slice(start)}));
@@ -98,7 +99,7 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
     chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#dce3ee'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#506078','font-size':11},label));
   }
   plotted.forEach((item,index) => {
-    const color = colors[index];
+    const color = palette[index];
     const points = item.values.map((value,i) => x(i)+','+y(value)).join(' ');
     if (index === 0) chart.append(svg('polygon',{points:'52,175 '+points+' 502,175',fill:color,opacity:.08}));
     chart.append(svg('polyline',{points,fill:'none',stroke:color,'stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));
@@ -132,7 +133,7 @@ function bars(parent,items,handler,{format=value=>String(value)}={}) {
     track.setAttribute('aria-hidden','true');
     const fill = el(track,'span');
     fill.style.width = item.value / maximum * 100 + '%';
-    fill.style.background = colors[index % colors.length];
+    fill.style.background = parent.closest('.ix-adp') ? ['#d0271d','#565e6c','#a9afb8'][index%3] : colors[index % colors.length];
   });
 }
 function donut(parent,items,center,caption,handler) {
@@ -178,6 +179,7 @@ function profile(root,person) {
     for (const [label,value] of [['Employment status',person.status],['Employee ID',person.id],['Team',person.team],['Location',person.branch],['Tenure',person.tenure+' years'],['Phone',person.phone],['Email',person.email],['Sample address',person.address+', '+person.branch+' '+person.zip],['Medical election',person.medical],['Open enrollment',person.enrollment],['Dental / vision',(person.dental?'Dental':'Dental waived')+' · '+(person.vision?'Vision':'Vision waived')],['401(k)',person.retirement?'Participating':'Eligible'],['ADP review',person.check || 'Sample record matched']]) {
       const pair=el(grid,'div');el(pair,'dt',label);el(pair,'dd',value);
     }
+    button(body,'Open sample evaluation',()=>evaluationDialog(root,person));
     el(body,'p','Fictional demonstration profile.','ix-muted');
   });
 }
@@ -260,12 +262,13 @@ function sourceLinks(parent) {
 }
 
 export function mountInsights(view,section,go) {
-  const supported=['Overview','People Directory','ADP','Benefits & Leave','Open Enrollment'];
+  const supported=['Overview','People Directory','Org Chart','ADP','Benefits & Leave','Open Enrollment'];
   if(!supported.includes(section))return false;
-  const root=el(view,'section','','hr-insights');
-  const title=section==='People Directory'?'Employee Roster':section==='Overview'?'Your people. The full picture.':section==='ADP'?'ADP Management Center':section==='Benefits & Leave'?'Benefits at a glance':'Open Enrollment';
-  const descriptions={Overview:'A company-wide view of workforce, benefits, and the decisions ahead.','People Directory':'Explore the people behind the showroom, slab warehouse, and customer experience.',ADP:'Bring employee, payroll, and benefits signals into one management view.','Benefits & Leave':'See participation, plan choices, and the investment in your people.','Open Enrollment':'Track elections, spot gaps by branch, and follow progress toward completion.'};
+  const root=el(view,'section','',section==='ADP'?'hr-insights ix-adp':'hr-insights');
+  const title=section==='Org Chart'?'Organization Chart':section==='People Directory'?'Employee Roster':section==='Overview'?'Your people. The full picture.':section==='ADP'?'ADP Management Center':section==='Benefits & Leave'?'Benefits at a glance':'Open Enrollment';
+  const descriptions={'Org Chart':'Explore a sample reporting structure and open the people behind each location.',Overview:'A company-wide view of workforce, benefits, and the decisions ahead.','People Directory':'Explore the people behind the showroom, slab warehouse, and customer experience.',ADP:'Bring employee, payroll, and benefits signals into one management view.','Benefits & Leave':'See participation, plan choices, and the investment in your people.','Open Enrollment':'Track elections, spot gaps by branch, and follow progress toward completion.'};
   const hero=el(root,'header','','ix-hero');
+  if(section==='ADP')el(hero,'span','ADP','ix-adp-brand');
   el(hero,'p','TRITON STONE GROUP / HUMAN RESOURCES','ix-eyebrow');
   el(hero,'h1',title);el(hero,'p',descriptions[section],'ix-deck');
   el(hero,'span','DEMO · Fictional workforce and financial data','ix-demo');
@@ -282,6 +285,7 @@ export function mountInsights(view,section,go) {
     live.replaceChildren();
     const rows=visiblePeople();
     if(section==='Overview')overview(rows);
+    else if(section==='Org Chart')orgChart(rows);
     else if(section==='People Directory')directory(people.filter(person=>selectedBranch==='All branches'||person.branch===selectedBranch));
     else if(section==='ADP')adp(rows);
     else if(section==='Benefits & Leave')benefits(rows);
@@ -330,6 +334,47 @@ export function mountInsights(view,section,go) {
     const directory=panel(live,'Employee roster','Fictional identities based on the supplied roster’s job titles and locations. Select a name to open a profile.');
     roster(directory,root,rows);
   }
+
+  function orgChart(rows) {
+    const notice=el(live,'div','','ix-notice');
+    el(notice,'strong','Illustrative reporting relationships');
+    el(notice,'span','The source roster supplies job titles and locations. Manager-to-employee reporting lines shown here are a demonstration.');
+    const stats=el(live,'div','','ix-stats');
+    metric(stats,'Active employees',rows.length,'Linked to the sample employee roster');
+    metric(stats,'Locations',new Set(rows.map(person=>person.branch)).size,'Select a location to explore');
+    metric(stats,'Leadership roles',rows.filter(person=>person.team==='Leadership').length,'Derived from supplied job titles');
+    const chart=panel(live,'Triton Stone Group','Select any person to open their fictional employee profile.');
+    const ceo=people.find(person=>person.status==='Active'&&person.title==='Chief Executive Officer');
+    const top=el(chart,'div','','ix-org-top');
+    if(ceo){const card=button(top,'',()=>profile(root,ceo),'ix-org-person');el(card,'strong',ceo.name);el(card,'span',ceo.title,'ix-muted');}
+    const leaders=rows.filter(person=>person.team==='Leadership'&&person!==ceo);
+    const leadership=el(chart,'details','','ix-org-leaders');
+    el(leadership,'summary','Explore leadership roles · '+leaders.length+' people');
+    const leaderGrid=el(leadership,'div','','ix-org-grid');
+    for(const person of leaders){const card=button(leaderGrid,'',()=>profile(root,person),'ix-org-person');el(card,'strong',person.name);el(card,'span',person.title+' · '+person.branch,'ix-muted');}
+    const searchLabel=el(chart,'label','Find a location or employee','ix-field');
+    const search=el(searchLabel,'input');search.type='search';search.placeholder='Location, employee name, or job title';
+    const locations=el(chart,'div','','ix-org-grid');
+    function drawLocations(){
+      locations.replaceChildren();
+      const query=search.value.trim().toLowerCase();
+      for(const location of [...new Set(rows.map(person=>person.branch))].sort()){
+        const members=rows.filter(person=>person.branch===location);
+        if(query&&!location.toLowerCase().includes(query)&&!members.some(person=>(person.name+' '+person.title).toLowerCase().includes(query)))continue;
+        const branch=el(locations,'article','','ix-org-location');
+        el(branch,'h3',location);el(branch,'span',members.length+' active sample employees','ix-muted');
+        const manager=members.find(person=>/branch manager|rdc manager|operations manager/i.test(person.title));
+        if(manager){const lead=button(branch,'',()=>profile(root,manager),'ix-org-person');el(lead,'strong',manager.name);el(lead,'span',manager.title,'ix-muted');}
+        const details=el(branch,'details');
+        el(details,'summary','Show location team');
+        for(const person of members.filter(person=>person!==manager).slice(0,6)){const link=button(details,person.name+' · '+person.title,()=>profile(root,person),'ix-small-button');link.style.display='block';link.style.marginTop='8px';}
+        button(branch,'Open location roster',()=>{selectedBranch=location;go('People Directory');});
+      }
+      if(!locations.children.length)el(locations,'p','No sample locations or employees match your search.');
+    }
+    search.oninput=drawLocations;drawLocations();
+  }
+
   function adp(rows) {
     const status=el(live,'div','','ix-notice');el(status,'strong','ADP integration concept · sample data');
     el(status,'span',lastRefresh?'Demo snapshot refreshed '+lastRefresh:'Sample snapshot ready to review');
@@ -345,10 +390,42 @@ export function mountInsights(view,section,go) {
     bars(cost,branches.map(label=>({label,value:sum(rows.filter(person=>person.branch===label),'monthlyPay')})),item=>drill(item.label,rows.filter(person=>person.branch===item.label)),{format:money});
     lineChart(panel(grid,'Gross pay & overtime','Sample monthly trend'),[{label:'Gross pay',values:historical(rows,'pay',[-8,-6,-4,-3,-2.1,0])},{label:'Overtime',values:[.8,.9,1.1,.95,1.05,1].map(factor=>Math.round(sum(rows,'overtime')*factor))}],{currency:true});
     donut(panel(grid,'Data review','Resolve an exception below to update this view'),[{label:'Matched',value:rows.length-errors.length},{label:'Needs review',value:errors.length}],pct(rows.length-errors.length,rows.length)+'%','matched');
-    const feeds=panel(grid,'ADP data flows','Illustrative handoffs for an integration discussion');
-    for(const [name,detail] of [['Employee roster','Titles, departments, branches & employment changes'],['Payroll summary','Gross pay, overtime & deduction totals'],['Benefits elections','Plan selections & employee contributions'],['Time & attendance','Approved hours & payroll exceptions']]) {
-      const row=el(feeds,'div','','ix-feed');el(row,'strong',name);el(row,'span',detail,'ix-muted');el(row,'span','Sample snapshot','ix-pill');
+    const destinations=panel(live,'Your ADP workforce view','Start with the employee record, then explore the connected HR processes.');
+    const shortcuts=el(destinations,'div','','ix-adp-shortcuts');
+    for(const [title,detail,target] of [
+      ['Organization chart','Explore locations, sample leadership, and employee profiles','Org Chart'],
+      ['Employee roster',rows.length+' active sample employees across '+new Set(rows.map(person=>person.branch)).size+' locations','People Directory'],
+      ['Evaluations & development','Review cycles, employee goals, manager feedback, and completion','Performance & Development'],
+      ['Benefits & elections','Medical selections, contribution amounts, and enrollment progress','Benefits & Leave'],
+      ['Payroll & job changes','Pay changes, effective dates, and approval handoffs','Payroll & Job Changes']
+    ]){const card=button(shortcuts,'',()=>go(target),'ix-adp-shortcut');el(card,'strong',title);el(card,'span',detail,'ix-muted');el(card,'span','Open view →','ix-adp-link');}
+    const feeds=panel(live,'What ADP could feed into Triton HR','Select a feed to preview sample fields and see where the data would be used.');
+    const feedGrid=el(feeds,'div','','ix-adp-feed-grid');
+    const feedDefinitions=[
+      ['Employee master','Employee ID, name, job title, location, employment status','Employee roster, profiles, onboarding & departures','Worker records / approved export','workers'],
+      ['Payroll & deductions','Pay period, gross pay, overtime, employee deduction amounts','Payroll reporting and benefit contribution review','Payroll export or available payroll APIs','payroll'],
+      ['Time & attendance','Regular hours, overtime hours, timecard approval status','Coverage planning and payroll exceptions','Timecard APIs / approved export','time'],
+      ['Time-off balances','Plan name, available hours, balance date','Leave visibility and manager planning','Time-off balances API / approved export','leave'],
+      ['Benefits & enrollment','Plan selection, election status, employee contribution','Enrollment completion and benefits participation','Available benefits feeds / approved export','benefits'],
+      ['Evaluations & goals','Review cycle, review stage, goal progress, manager feedback','Evaluation completion and development conversations','Performance module / approved report export','reviews']
+    ];
+    for(const [title,fields,usage,source,key] of feedDefinitions){
+      const card=button(feedGrid,'',()=>dialog(root,title+' · sample feed',body=>{
+        el(body,'p','Potential source · '+source,'ix-muted');
+        el(body,'h3','Data coming into the portal');el(body,'p',fields);
+        el(body,'h3','Used in Triton HR');el(body,'p',usage);
+        const list=el(body,'div','','ix-adp-preview');
+        for(const person of rows.slice(0,5)){
+          const record=el(list,'div','','ix-focus');const text=el(record,'div');el(text,'strong',person.name);el(text,'span',person.branch,'ix-muted');
+          const value=key==='workers'?person.title+' · '+person.status:key==='payroll'?money(person.monthlyPay)+' gross · '+money(person.employeeCost)+' medical deduction':key==='time'?'80 regular hours · '+(person.overtime?6:0)+' overtime hours · Approved':key==='leave'?(24+Number(person.id.slice(-2))%60)+' PTO hours available':key==='benefits'?person.medical+' · '+person.enrollment:reviewFor(person).stage;
+          el(record,'span',value,'ix-muted');
+        }
+      }),'ix-adp-feed');el(card,'span','Potential inbound feed','ix-pill');el(card,'h3',title);el(card,'p',fields,'ix-muted');el(card,'span','Preview fields & records →','ix-adp-link');
     }
+    el(feeds,'p','The production feeds would be selected after confirming Triton’s ADP product, enabled modules, API access, and approved exports. Performance and benefits fields may require module-specific exports or approved connectors.','ix-muted');
+    const flow=panel(live,'From ADP to an HR decision','A management view of the proposed data flow');
+    const steps=el(flow,'ol','','ix-adp-flow');
+    for(const [title,detail] of [['ADP source','Authorized employee, pay, time, benefits, or talent records'],['Review & map','Match employee IDs, locations, departments, and effective dates'],['Triton HR views','Roster, evaluations, payroll, leave, and enrollment dashboards']]){const step=el(steps,'li');el(step,'strong',title);el(step,'span',detail,'ix-muted');}
     const review=panel(live,'Items to review','Resolve sample exceptions to see the match rate update.');
     if(!errors.length)el(review,'p','All sample records in this view are matched.','ix-success');
     errors.forEach(person=>{
@@ -356,6 +433,8 @@ export function mountInsights(view,section,go) {
       button(row,'Resolve demo exception',()=>{person.check='';draw();});
     });
     sourceLinks(live);
+    link(live,'ADP API catalog','https://developers.adp.com/articles/guides/adp-workforce-now-api-catalog');
+    link(live,'ADP performance management','https://apps.adp.com/en-US/apps/188493/adp-workforce-now%C2%AE-performance-management/features');
   }
   function benefits(rows) {
     const stats=el(live,'div','','ix-stats');
@@ -406,6 +485,67 @@ export function mountInsights(view,section,go) {
   }
   draw();
   return true;
+}
+
+const reviewRecords=new Map();
+function reviewFor(person) {
+  if(!reviewRecords.has(person.id)){
+    const index=Number(person.id.slice(-4));
+    reviewRecords.set(person.id,{
+      stage:index%10<7?'Complete':index%10===7?'Self assessment':index%10===8?'Manager review':'HR calibration',
+      rating:String(2+index%3),
+      progress:35+index%66,
+      goal:person.team==='Warehouse'?'Improve safe slab handling and inventory accuracy':person.team==='Sales'?'Strengthen customer follow-up and account growth':person.team==='Showroom'?'Build product knowledge and improve customer handoffs':'Improve cross-team handoffs and process consistency',
+      feedback:'Sample manager feedback for the demonstration.'
+    });
+  }
+  return reviewRecords.get(person.id);
+}
+function evaluationDialog(root,person,onChange=()=>{}) {
+  const review=reviewFor(person);
+  dialog(root,'Employee evaluation · '+person.name,body=>{
+    el(body,'p',person.title+' · '+person.branch+' · Sample review cycle','ix-muted');
+    el(body,'p','Review stage · '+review.stage,'ix-pill');
+    el(body,'h3','Development goal');el(body,'p',review.goal);el(body,'p','Goal progress · '+review.progress+'%','ix-muted');
+    let rating=review.rating;
+    select(body,'Overall rating',['1','2','3','4','5'],rating,value=>{rating=value;});
+    const label=el(body,'label','Manager feedback','ix-field');
+    const feedback=el(label,'textarea');feedback.value=review.feedback;feedback.rows=4;
+    el(body,'p','1 = Needs improvement · 3 = Meets expectations · 5 = Exceptional','ix-muted');
+    const actions=el(body,'div','','ix-controls');
+    button(actions,'Save demo feedback',()=>{review.rating=rating;review.feedback=feedback.value;body.close();onChange();});
+    button(actions,'Complete demo evaluation',()=>{review.rating=rating;review.feedback=feedback.value;review.stage='Complete';body.close();onChange();});
+  });
+}
+function evaluationCenter(parent,root,onChange) {
+  const rows=people.filter(person=>person.status==='Active');
+  const card=panel(parent,'Employee evaluations','Select an employee to review a sample goal, rating, and manager feedback.');
+  const stages=['Self assessment','Manager review','HR calibration','Complete'];
+  const stats=el(card,'div','','ix-stats');
+  for(const stage of stages)metric(stats,stage,rows.filter(person=>reviewFor(person).stage===stage).length,'Sample review records');
+  const controls=el(card,'div','','ix-controls');
+  const searchLabel=el(controls,'label','Find an evaluation','ix-field ix-search');
+  const search=el(searchLabel,'input');search.type='search';search.placeholder='Employee, title, or location';
+  let stage='All stages',location='All locations',page=0;
+  select(controls,'Review stage',['All stages',...stages],stage,value=>{stage=value;page=0;draw();});
+  select(controls,'Location',['All locations',...branches],location,value=>{location=value;page=0;draw();});
+  const count=el(card,'p','','ix-muted');count.setAttribute('role','status');
+  const list=el(card,'div');const pagination=el(card,'div','','ix-pagination');
+  function draw(){
+    const query=search.value.trim().toLowerCase();
+    const matched=rows.filter(person=>(stage==='All stages'||reviewFor(person).stage===stage)&&(location==='All locations'||person.branch===location)&&[person.name,person.title,person.branch].some(value=>value.toLowerCase().includes(query)));
+    page=Math.min(page,Math.max(0,Math.ceil(matched.length/8)-1));
+    list.replaceChildren();pagination.replaceChildren();count.textContent=matched.length+' sample evaluations';
+    for(const person of matched.slice(page*8,page*8+8)){
+      const row=el(list,'div','','ix-focus');const text=el(row,'div');el(text,'strong',person.name);el(text,'span',person.title+' · '+person.branch,'ix-muted');el(text,'span',reviewFor(person).stage,'ix-pill');
+      button(row,'Open evaluation',()=>evaluationDialog(root,person,onChange));
+    }
+    if(!matched.length)el(list,'p','No sample evaluations match these filters.');
+    const previous=button(pagination,'Previous',()=>{page--;draw();});previous.disabled=page===0;
+    el(pagination,'span','Page '+(page+1)+' of '+Math.max(1,Math.ceil(matched.length/8)));
+    const next=button(pagination,'Next',()=>{page++;draw();});next.disabled=(page+1)*8>=matched.length;
+  }
+  search.oninput=()=>{page=0;draw();};draw();
 }
 
 export function mountWorkflowInsights(parent,section,go) {
@@ -546,6 +686,7 @@ export function mountWorkflowInsights(parent,section,go) {
   function performanceReport(host) {
     const controls=el(host,'div','','ix-controls');
     select(controls,'Review cycle',['Current quarter','Prior quarter'],performanceView,value=>{performanceView=value;draw();});
+    evaluationCenter(host,root,draw);
     const current=performanceView==='Current quarter';
     const stats=el(host,'div','','ix-stats');
     outcome(stats,'Reviews completed',current?'86%':'74%','↑ 12 pts in current quarter','good');
