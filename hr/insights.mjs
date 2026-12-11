@@ -339,7 +339,7 @@ export function mountInsights(view,section,go) {
     const notice=el(live,'div','','ix-notice');
     el(notice,'strong','Illustrative reporting relationships');
     el(notice,'span','The roster supplies job titles and locations. Reporting lines in this demo are illustrative.');
-    const chart=panel(live,'Organization chart','Follow the connecting lines from leadership down to locations and employees. Select a person to open their profile.');
+    const chart=panel(live,'Organization chart','Follow the lines from leadership down to locations and employees. Select a person for their profile. Scroll sideways to explore branches on smaller screens.');
     const controls=el(chart,'div','','ix-controls');
     let mode='Locations',page=0,query='';
     const opened=new Set();
@@ -376,6 +376,7 @@ export function mountInsights(view,section,go) {
         result.textContent=leaders.length+' leadership roles · four branches per page';
         if(!shown.length)el(executive,'p','No leadership roles match this search.','ix-muted');
         pagination(leaders.length);
+        viewport.scrollLeft=Math.max(0,(viewport.scrollWidth-viewport.clientWidth)/2);
         return;
       }
       if(coo)personNode(executive,coo);else el(executive,'div','Branch operations','ix-tree-card ix-tree-group');
@@ -391,7 +392,7 @@ export function mountInsights(view,section,go) {
         const managerList=childList(item);const managerItem=el(managerList,'li');
         if(manager)personNode(managerItem,manager);
         else el(managerItem,'div','Location team','ix-tree-card');
-        const staff=members.filter(person=>person!==manager);
+        const staff=members.filter(person=>person!==manager&&person!==ceo&&person!==coo);
         const list=childList(managerItem);list.classList.add('ix-tree-staff');
         const visible=opened.has(location)?staff:staff.slice(0,3);
         for(const person of visible){const personItem=el(list,'li');personNode(personItem,person);}
@@ -406,6 +407,7 @@ export function mountInsights(view,section,go) {
       result.textContent=locations.length+' locations · '+rows.length+' active sample employees · four location branches per page';
       if(!locations.length)el(executive,'p','No locations or employees match this search.','ix-muted');
       pagination(locations.length);
+      viewport.scrollLeft=Math.max(0,(viewport.scrollWidth-viewport.clientWidth)/2);
     }
     function pagination(total){
       const count=Math.max(1,Math.ceil(total/4));
