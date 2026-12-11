@@ -1,4 +1,4 @@
-import {mountInsights, mountWorkflowInsights, demoPeople, demoBranches} from './insights.mjs?v=5';
+import {mountInsights, mountWorkflowInsights, demoPeople, demoBranches} from './insights.mjs?v=6';
 
 const activePeople = demoPeople.filter(person => person.status === 'Active');
 const samples = activePeople.filter((person,index) => index % 47 === 0).slice(0,6);
