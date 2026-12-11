@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=1"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=2"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -2505,8 +2505,20 @@ function render() {
     return button;
   }
   if (hrSection) {
-    const quickLinks = Array.from(hrRoutes.keys()).filter(name => !['HR: Employee Onboarding Resources','HR: Triton 360'].includes(name));
-    nav.replaceChildren(brand, navButton('Dashboard'), ...quickLinks.map(navButton));
+    const groups = [
+      ['People & Insights',['Overview','People Directory','ADP']],
+      ['Benefits & Payroll',['Benefits & Leave','Open Enrollment','Payroll & Job Changes']],
+      ['Talent & Experience',['Hiring','Onboarding','Performance & Development','Training & Compliance']],
+      ['HR Services',['HR Requests','Employee Relations','Offboarding']],
+      ['Resources & Stories',['Employee Resources','Employee Reference Guide','Triton Pulse']]
+    ];
+    nav.replaceChildren(brand, navButton('Dashboard'));
+    for (const [label, sections] of groups) {
+      const heading = node('div',label,'hr-nav-group');
+      heading.setAttribute('role','heading');
+      heading.setAttribute('aria-level','2');
+      nav.append(heading, ...sections.map(section => navButton('HR: ' + section)));
+    }
   } else {
     nav.replaceChildren(brand, navButton('Dashboard'), ...Object.keys(collectionHubs).map(navButton),
       navButton('Triton Pulse'), ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
@@ -2540,7 +2552,7 @@ function render() {
   }
   if (hrSection) {
     const signal = resourceRequest.signal;
-    import(new URL('hr/workspace.mjs?v=4', portalRoot))
+    import(new URL('hr/workspace.mjs?v=5', portalRoot))
       .then(({mountHR}) => {
         if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
       })
