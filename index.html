@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=4"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=5"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=redesign-1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -1446,7 +1446,7 @@ async function renderDashboard(view) {
   }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
 }
 
-const hrSections = ['Overview','People Directory','ADP','Benefits & Leave','Open Enrollment','Hiring','Onboarding','HR Requests',
+const hrSections = ['Overview','People Directory','Org Chart','ADP','Benefits & Leave','Open Enrollment','Hiring','Onboarding','HR Requests',
   'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding',
   'Employee Reference Guide','Employee Resources','Triton Pulse','Employee Onboarding Resources','Triton 360'];
 const hrResourceRoutes = new Map([
@@ -2497,7 +2497,7 @@ function render() {
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? (hrRoutes.get(name) === 'People Directory' ? 'Employee Roster' : hrRoutes.get(name)) : 'Triton HR') : label));
+    button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? ({'People Directory':'Employee Roster','Performance & Development':'Evaluations & Development'}[hrRoutes.get(name)] || hrRoutes.get(name)) : 'Triton HR') : label));
     button.onclick = () => go(name);
     const activeLink = ['HR: Employee Onboarding Resources','HR: Triton 360'].includes(activeModule)
       ? 'HR: Employee Resources' : activeModule;
@@ -2552,7 +2552,7 @@ function render() {
   }
   if (hrSection) {
     const signal = resourceRequest.signal;
-    import(new URL('hr/workspace.mjs?v=7', portalRoot))
+    import(new URL('hr/workspace.mjs?v=8', portalRoot))
       .then(({mountHR}) => {
         if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
       })
