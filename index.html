@@ -1426,7 +1426,13 @@ async function renderDashboard(view) {
 }
 
 const hrSections = ['Overview','Hiring','Onboarding','People Directory','HR Requests','Benefits & Leave',
-  'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding'];
+  'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding',
+  'Employee Reference Guide','Employee Resources','Triton Pulse','Employee Onboarding Resources','Triton 360'];
+const hrResourceRoutes = new Map([
+  ['Employee Resources','HR: Employee Resources'], ['Handbook','HR: Employee Reference Guide'],
+  ['Onboarding','HR: Employee Onboarding Resources'], ['Triton 360','HR: Triton 360'],
+  ['Triton Pulse','HR: Triton Pulse']
+]);
 const hrRoutes = new Map(hrSections.map(section => ['HR: ' + section, section]));
 const routes = new Map([
   ...Array.from(hrRoutes, ([name, section]) => [name, '?hr=' + encodeURIComponent(section)]),
@@ -1544,13 +1550,13 @@ function selectRoute() {
   const route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
     ? hrRoute : routeNames.get(location.pathname) ?? 'Dashboard';
   rotateWorkspacePhoto(location.pathname);
-  newsletterActive = route === 'Triton 360';
-  current = newsletterActive || route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
-  resourceIndex = route === 'Onboarding' ? 1 : 0;
+  current = hrResourceRoutes.get(route) ?? route;
+  newsletterActive = current === 'HR: Triton 360';
+  resourceIndex = current === 'HR: Employee Onboarding Resources' ? 1 : 0;
 }
 
 function go(name) {
-  const url = new URL(routes.get(name),portalRoot);
+  const url = new URL(routes.get(hrResourceRoutes.get(name) ?? name),portalRoot);
   if (location.pathname !== url.pathname || location.search !== url.search) {
     history.pushState({portalPosition:++position},'',url);
     furthestPosition = position;
@@ -1598,7 +1604,6 @@ const collectionHubs = {
       ['Branch Directory', 'Branch Directory', 'Branch addresses, contacts, and directions.', 'branches'],
       ['Device Inventory', 'Device Inventory', 'Equipment records, assignments, and setup status.', 'devices'],
       ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
-      ['Employee Resources', 'Employee Resources', 'Employee documents, guides, and training resources.', 'employees'],
       ['Reference Library', 'Standard Operating Procedures', 'Equipment manuals, setup guides, and work procedures.', 'reference']
     ]
   }
@@ -2445,14 +2450,17 @@ function render() {
     icon.setAttribute('aria-hidden', 'true');
     button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? hrRoutes.get(name) : 'Triton HR') : label));
     button.onclick = () => go(name);
-    if (activeModule === name) button.setAttribute('aria-current', 'page');
+    const activeLink = ['HR: Employee Onboarding Resources','HR: Triton 360'].includes(activeModule)
+      ? 'HR: Employee Resources' : activeModule;
+    if (activeLink === name) button.setAttribute('aria-current', 'page');
     return button;
   }
   if (hrSection) {
-    nav.replaceChildren(brand, navButton('Dashboard'), ...Array.from(hrRoutes.keys(), navButton));
+    const quickLinks = Array.from(hrRoutes.keys()).filter(name => !['HR: Employee Onboarding Resources','HR: Triton 360'].includes(name));
+    nav.replaceChildren(brand, navButton('Dashboard'), ...quickLinks.map(navButton));
   } else {
     nav.replaceChildren(brand, navButton('Dashboard'), ...Object.keys(collectionHubs).map(navButton),
-      navButton('Triton Pulse'), ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
+      ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
   }
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
@@ -2460,9 +2468,30 @@ function render() {
   view.replaceChildren();
   if (!el('login').hidden) return;
   resourceRequest = new AbortController();
+  if (hrSection === 'Triton Pulse') {
+    renderTritonPulse(view, resourceRequest.signal);
+    return;
+  }
+  if (hrSection === 'Employee Resources') {
+    renderCollectionHub(view, 'Employee Resources', {
+      description: 'Find the handbook, onboarding materials, and employee communications.',
+      folders: [
+        ['Employee Reference Guide','HR: Employee Reference Guide','Read the Triton Stone employee handbook.','employees'],
+        ['Employee Onboarding','HR: Employee Onboarding Resources','Open the existing employee onboarding guide.','employees'],
+        ['Triton 360','HR: Triton 360','Browse the employee newsletter archive.','employees'],
+        ['Triton Pulse','HR: Triton Pulse','See company stories and employee recognition.','employees']
+      ]
+    });
+    return;
+  }
+  if (['Employee Reference Guide','Employee Onboarding Resources','Triton 360'].includes(hrSection)) {
+    view.append(node('h1',hrSection === 'Employee Onboarding Resources' ? 'Employee Onboarding' : hrSection));
+    renderResources(view);
+    return;
+  }
   if (hrSection) {
     const signal = resourceRequest.signal;
-    import(new URL('hr/workspace.mjs?v=2', portalRoot))
+    import(new URL('hr/workspace.mjs?v=3', portalRoot))
       .then(({mountHR}) => {
         if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
       })
@@ -2525,7 +2554,6 @@ function render() {
     renderShippingEta(view);
   }
   else if(current==='Branch Directory') void renderBranchDirectory(view,resourceRequest.signal);
-  else if(current==='Triton Pulse') renderTritonPulse(view, resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
     import(new URL('knowbe4/dashboard.mjs?v=20', portalRoot))
@@ -3112,7 +3140,7 @@ function clearResources() {
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
-  if (current === 'Employee Resources' || current === 'Accounts' || current === 'Triton Pulse') el('view').replaceChildren();
+  if (hrRoutes.has(current) || current === 'Accounts') el('view').replaceChildren();
 }
 
 class OneDriveFileError extends Error {}
