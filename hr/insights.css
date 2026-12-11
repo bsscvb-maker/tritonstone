@@ -166,3 +166,5 @@ body.hr-workspace-active .app-header #hrBackToGroup{background:#263e96;color:#ff
 body.hr-workspace-active .hr-insights .ix-funnel-stage{color:#fff}
 body.hr-workspace-active .hr-insights .ix-funnel-stage strong{color:#fff}
 body.hr-workspace-active .hr-insights .ix-notice{background:#e6ecf7;color:#283b68}
+
+body.hr-workspace-active #nav>button[aria-current=page]:not(.brand){box-shadow:inset 3px 0 #a4b8ff}
