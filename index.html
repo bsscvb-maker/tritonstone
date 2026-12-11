@@ -1422,7 +1422,11 @@ async function renderDashboard(view) {
   }catch(error){if(!signal.aborted){attentionList.replaceChildren(node('p','Private records could not load. Open a module to retry.'));values.forEach(([,detail])=>detail.textContent='Unavailable');}}
 }
 
+const hrSections = ['Overview','Hiring','Onboarding','People Directory','HR Requests','Benefits & Leave',
+  'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding'];
+const hrRoutes = new Map(hrSections.map(section => ['HR: ' + section, section]));
 const routes = new Map([
+  ...Array.from(hrRoutes, ([name, section]) => [name, '?hr=' + encodeURIComponent(section)]),
   ['Dashboard',''],
   ['Triton Pulse','pulse/'],
   ['Daily Work','daily-work/'],
@@ -1517,11 +1521,11 @@ function rotateWorkspacePhoto(path) {
   }
 }
 
-const routeNames = new Map(Array.from(routes,([name,path]) => [portalRoot.pathname + path,name]));
+const routeNames = new Map(Array.from(Array.from(routes).filter(([name]) => !hrRoutes.has(name)),([name,path]) => [portalRoot.pathname + path,name]));
 const initialUrl = new URL(location.href);
 const requestedRoute = initialUrl.searchParams.get('portal-section');
 const entryRoute = new Map([['Computer & Device Inventory','Device Inventory'],['User Manuals','Club Records']]).get(requestedRoute) ?? requestedRoute;
-if (entryRoute !== null && routes.has(entryRoute)) {
+if (entryRoute !== null && routes.has(entryRoute) && !hrRoutes.has(entryRoute)) {
   initialUrl.pathname = new URL(routes.get(entryRoute),portalRoot).pathname;
   initialUrl.searchParams.delete('portal-section');
   history.replaceState(history.state,'',initialUrl);
@@ -1533,7 +1537,9 @@ let resourceIndex;
 let newsletterActive;
 
 function selectRoute() {
-  const route = routeNames.get(location.pathname) ?? 'Dashboard';
+  const hrRoute = 'HR: ' + new URLSearchParams(location.search).get('hr');
+  const route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
+    ? hrRoute : routeNames.get(location.pathname) ?? 'Dashboard';
   rotateWorkspacePhoto(location.pathname);
   newsletterActive = route === 'Triton 360';
   current = newsletterActive || route === 'Handbook' || route === 'Onboarding' ? 'Employee Resources' : route;
@@ -1542,7 +1548,7 @@ function selectRoute() {
 
 function go(name) {
   const url = new URL(routes.get(name),portalRoot);
-  if (location.pathname !== url.pathname) {
+  if (location.pathname !== url.pathname || location.search !== url.search) {
     history.pushState({portalPosition:++position},'',url);
     furthestPosition = position;
   }
@@ -2410,7 +2416,11 @@ function render() {
   logo.className='brand-wordmark';
   logoFrame.append(logo,globe);
   brand.append(logoFrame);
-  brand.onclick = () => go('Dashboard');
+  const hrSection = hrRoutes.get(current);
+  const heading = document.querySelector('.header-title strong');
+  heading.textContent = hrSection ? 'Triton Stone HR Management Portal' : 'Triton Management Portal';
+  brand.onclick = () => go(hrSection ? 'HR: Overview' : 'Dashboard');
+  if (hrSection) brand.setAttribute('aria-label', 'Triton HR Overview');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
   const collectionRoute = {
     'Club Records':'Standard Operating Procedures', 'Device Setup Queue':'Device Inventory', 'Shipping ETA':'Shipment Tracker'
@@ -2425,20 +2435,36 @@ function render() {
     const label = {'Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
     const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
-    const icon = node('span', glyph, 'nav-icon');
+    const icon = node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
-    button.append(icon, node('span', name === 'Dashboard' ? 'Home' : label));
+    button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? hrRoutes.get(name) : 'Triton HR') : label));
     button.onclick = () => go(name);
     if (activeModule === name) button.setAttribute('aria-current', 'page');
     return button;
   }
-  nav.replaceChildren(brand,navButton('Dashboard'),...Object.keys(collectionHubs).map(navButton),navButton('Triton Pulse'),...(canViewToddFiles ? [navButton('Files - Todd')] : []));
+  if (hrSection) {
+    nav.replaceChildren(brand, navButton('Dashboard'), ...Array.from(hrRoutes.keys(), navButton));
+  } else {
+    nav.replaceChildren(brand, navButton('Dashboard'), ...Object.keys(collectionHubs).map(navButton),
+      navButton('Triton Pulse'), ...(canViewToddFiles ? [navButton('Files - Todd')] : []), navButton('HR: Overview'));
+  }
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
   const view = el('view');
   view.replaceChildren();
   if (!el('login').hidden) return;
   resourceRequest = new AbortController();
+  if (hrSection) {
+    const signal = resourceRequest.signal;
+    import(new URL('hr/workspace.mjs?v=1', portalRoot))
+      .then(({mountHR}) => {
+        if (!signal.aborted) mountHR(view, hrSection, section => go('HR: ' + section));
+      })
+      .catch(() => {
+        if (!signal.aborted) view.append(node('p', 'Triton HR could not load. Refresh the portal to try again.'));
+      });
+    return;
+  }
   if (parentHub && current !== 'Shipping ETA') {
     const back = node('button', parentHub, 'records-hub-back');
     back.onclick = () => go(parentHub);
