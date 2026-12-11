@@ -1,4 +1,4 @@
-import {mountInsights, mountWorkflowInsights} from './insights.mjs?v=2';
+import {mountInsights, mountWorkflowInsights} from './insights.mjs?v=3';
 
 const records = {
   'Hiring': ['Showroom Design Consultant|Virginia Beach|Interview feedback due|Branch Manager','Warehouse Associate|Portsmouth|Interviews scheduled|Talent Acquisition','Outside Sales Representative|Richmond|Offer review|HR'],
