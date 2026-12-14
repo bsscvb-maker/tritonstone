@@ -5,7 +5,8 @@ export const valid = value => !/^(?:|n\/?a|none|null|unknown|not available|not e
 export const pick = (record, ...keys) => keys.map(key => record.values.get(key)).find(value => valid(value)) || '';
 
 export function deviceType(value, model = '') {
-  const type = fold(value), text = type + ' ' + fold(model);
+  const type = fold(value),
+    text = type + ' ' + fold(model);
   if (/mifi|aircard|cradlepoint|hotspot|mobile router/.test(text)) return 'MiFi / cellular router';
   if (/smartphone|iphone|\bphone\b/.test(text)) return 'Smartphone';
   if (/ipad|tablet/.test(text)) return 'Tablet';
@@ -22,7 +23,7 @@ export function manufacturer(value, model = '') {
   const text = fold(value);
   if (/dell/.test(text)) return 'Dell';
   if (/hewlett|^hp(?:\b|$)/.test(text)) return 'HP';
-  for (const name of ['Apple','Samsung','Lenovo','ASUS','Acer','Microsoft','Netgear','Cradlepoint','Cisco']) {
+  for (const name of ['Apple', 'Samsung', 'Lenovo', 'ASUS', 'Acer', 'Microsoft', 'Netgear', 'Cradlepoint', 'Cisco']) {
     if (text.includes(fold(name))) return name;
   }
   if (valid(value) && !/contact|do not|don't/i.test(value)) return clean(value);
@@ -39,7 +40,13 @@ export function normalize(record) {
   const device = pick(record, 'device name');
   const explicitImei = pick(record, 'imei', 'imei number');
   const imei = explicitImei || (/^\d{15}(?:\s*\(imei\))?$/i.test(device) ? device.replace(/\D/g, '') : '');
-  return {...record, tag, serial, imei, device, model,
+  return {
+    ...record,
+    tag,
+    serial,
+    imei,
+    device,
+    model,
     person: pick(record, 'name', 'employee name', 'assigned to'),
     location: clean(pick(record, 'location', 'inv. location', 'branch')).toUpperCase(),
     type: deviceType(rawType, model),
@@ -49,18 +56,21 @@ export function normalize(record) {
     os: pick(record, 'os', 'operating system'),
     title: valid(device) ? device : model || (valid(rawType) ? rawType : '') || tag || serial || 'Unidentified asset',
     asset: Boolean(tag || serial || imei || (valid(device) && !/^(open|guest|warehouse|reception)/i.test(device)) || valid(rawType) || model),
-    sources: [record], conflicts: []};
+    sources: [record],
+    conflicts: []
+  };
 }
 
 // Names and phone numbers describe assignments, and are never device join keys.
 export function mergeAssets(input) {
   const rows = input.map(normalize).filter(row => row.asset);
-  const output = [], index = new Map();
-  const keys = row => ['serial','imei','tag'].filter(key => valid(row[key])).map(key => key + ':' + compact(row[key]));
+  const output = [],
+    index = new Map();
+  const keys = row => ['serial', 'imei', 'tag'].filter(key => valid(row[key])).map(key => key + ':' + compact(row[key]));
   for (const row of rows) {
     const matches = new Set(keys(row).flatMap(key => [...(index.get(key) || [])]));
     let target = matches.size === 1 ? [...matches][0] : null;
-    if (target && ['serial','imei'].some(key => valid(target[key]) && valid(row[key]) && compact(target[key]) !== compact(row[key]))) {
+    if (target && ['serial', 'imei'].some(key => valid(target[key]) && valid(row[key]) && compact(target[key]) !== compact(row[key]))) {
       target.conflicts.push('Shared identifier has conflicting serial or IMEI. Records kept separate.');
       row.conflicts.push('Shared identifier has conflicting serial or IMEI. Records kept separate.');
       target = null;
@@ -71,31 +81,45 @@ export function mergeAssets(input) {
     }
     if (target) {
       target.sources.push(...row.sources);
-      for (const key of ['tag','serial','imei','device','model','person','location','phone','os','manufacturer','type','touch']) {
-        if ((!valid(target[key]) || ['Unclassified','Unspecified'].includes(target[key])) && valid(row[key])) target[key] = row[key];
-        else if (['person','location','model'].includes(key) && valid(row[key]) && valid(target[key]) && compact(row[key]) !== compact(target[key])) target.conflicts.push(key + ' differs between sources.');
+      for (const key of ['tag', 'serial', 'imei', 'device', 'model', 'person', 'location', 'phone', 'os', 'manufacturer', 'type', 'touch']) {
+        if ((!valid(target[key]) || ['Unclassified', 'Unspecified'].includes(target[key])) && valid(row[key])) target[key] = row[key];
+        else if (['tag', 'person', 'location', 'model'].includes(key) && valid(row[key]) && valid(target[key]) && compact(row[key]) !== compact(target[key])) target.conflicts.push(key + ' differs between sources.');
       }
-    } else { target = row; output.push(target); }
-    for (const key of keys(row)) { if (!index.has(key)) index.set(key, new Set()); index.get(key).add(target); }
+    } else {
+      target = row;
+      output.push(target);
+    }
+    for (const key of keys(row)) {
+      if (!index.has(key)) index.set(key, new Set());
+      index.get(key).add(target);
+    }
   }
   for (const row of output) {
     row.conflicts = [...new Set(row.conflicts)];
-    row.search = fold([row.title,row.type,row.manufacturer,row.person,row.location,row.tag,row.serial,row.imei,...row.sources.flatMap(source => source.fields.map(field => field.value))].join(' '));
-    row.identifiers = [row.tag,row.serial,row.imei,row.device].filter(valid).map(compact);
+    row.search = fold([row.title, row.type, row.manufacturer, row.person, row.location, row.tag, row.serial, row.imei, ...row.sources.flatMap(source => source.fields.map(field => field.value))].join(' '));
+    row.identifiers = [row.tag, row.serial, row.imei, row.device].filter(valid).map(compact);
   }
   return output;
 }
 
 export function filterAssets(records, filters) {
-  const query = fold(filters.query), words = query.split(/\s+/).filter(Boolean), id = compact(query);
+  const query = fold(filters.query),
+    words = query.split(/\s+/).filter(Boolean),
+    id = compact(query);
   return records.filter(row => (!filters.location || row.location === filters.location) &&
-    (!filters.type || row.type === filters.type) && (!filters.manufacturer || row.manufacturer === filters.manufacturer) &&
-    (!filters.touch || row.touch === filters.touch) && (!filters.source || row.sources.some(source => source.sheet === filters.source)) &&
-    (!filters.quality || (filters.quality === 'conflicts' ? row.conflicts.length : !row.serial && !row.imei)) &&
-    (!words.length || words.every(word => row.search.includes(word)) || (id && row.identifiers.some(value => value.includes(id)))))
-    .sort((a,b) => {
-      if (id) { const exact = Number(b.identifiers.includes(id)) - Number(a.identifiers.includes(id)); if (exact) return exact; }
+      (!filters.type || row.type === filters.type) && (!filters.manufacturer || row.manufacturer === filters.manufacturer) &&
+      (!filters.touch || row.touch === filters.touch) && (!filters.source || row.sources.some(source => source.sheet === filters.source)) &&
+      (!filters.quality || (filters.quality === 'conflicts' ? row.conflicts.length : !row.serial && !row.imei)) &&
+      (!words.length || words.every(word => row.search.includes(word)) || (id && row.identifiers.some(value => value.includes(id)))))
+    .sort((a, b) => {
+      if (id) {
+        const exact = Number(b.identifiers.includes(id)) - Number(a.identifiers.includes(id));
+        if (exact) return exact;
+      }
       const key = filters.sort || 'title';
-      return clean(a[key]).localeCompare(clean(b[key]), undefined, {numeric:true,sensitivity:'base'});
+      return clean(a[key]).localeCompare(clean(b[key]), undefined, {
+        numeric: true,
+        sensitivity: 'base'
+      });
     });
 }
