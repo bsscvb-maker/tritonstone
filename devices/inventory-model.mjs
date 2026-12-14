@@ -15,7 +15,7 @@ export function deviceType(value, model = '') {
   if (/micro|mini.*(?:pc|tower)/.test(text)) return 'Micro desktop';
   if (/tower|desktop|optiplex/.test(text)) return 'Desktop / tower';
   if (/monitor|display/.test(text)) return 'Monitor';
-  return valid(value) ? clean(value) : 'Unclassified';
+  return valid(value) && !/^\d+$/.test(clean(value)) ? clean(value) : 'Unclassified';
 }
 
 export function manufacturer(value, model = '') {
@@ -25,7 +25,7 @@ export function manufacturer(value, model = '') {
   for (const name of ['Apple','Samsung','Lenovo','ASUS','Acer','Microsoft','Netgear','Cradlepoint','Cisco']) {
     if (text.includes(fold(name))) return name;
   }
-  if (valid(value)) return clean(value);
+  if (valid(value) && !/contact|do not|don't/i.test(value)) return clean(value);
   if (/^(iphone|ipad|macbook|imac)/i.test(model)) return 'Apple';
   if (/^(galaxy|sm-[a-z0-9])/i.test(model)) return 'Samsung';
   return 'Unclassified';
