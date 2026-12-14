@@ -1,3 +1,4 @@
+import {mergeAssets,filterAssets,normalize,valid} from './inventory-model.mjs?v=it-1';
 const workbookName = 'MDL - Todd Working.xlsx';
 const graphRoot = 'https://graph.microsoft.com/v1.0';
 const siteHost = 'tritonstonela.sharepoint.com';
@@ -10,6 +11,7 @@ folderUrl.searchParams.set('listurl', 'https://' + siteHost + libraryPath);
 folderUrl.searchParams.set('viewid', '12059d2d-9c9d-40f3-a371-1f3600f378a2');
 const parserUrl = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 const rosterSheet = 'MDL';
+const activeSheets = new Set(['mdl', 'device inventory', 'at&t list']);
 const knownHeader = /^(location|inv\. location|name|work email|remote|tag\s*#|serial\s*#|device name|device type|type|manufacturer|model|status|notes|old user|os)$/i;
 const personFields = ['remote', 'location', 'name', 'work email', 'job title description', 'hire date'];
 const deviceFields = ['tag #', 'device type', 'type', 'device name', 'serial/ service tag', 'serial #', 'model', 'manufacturer', 'os', 'status', 'inv. location'];
@@ -30,11 +32,15 @@ export function readRoster(workbook, utils) {
       const cell = sheet[utils.encode_cell({r: row, c: col})];
       return cell ? String(cell.w ?? utils.format_cell(cell)).trim() : '';
     });
-    const first = readRow(range.s.r);
-    const hasHeader = first.filter(value => knownHeader.test(value)).length >= 2;
+    let headerRow = range.s.r;
+    for (let row = range.s.r; row <= Math.min(range.e.r, range.s.r + 30); row++) {
+      if (readRow(row).filter(value => knownHeader.test(value) || /^(employee name|asset tag #|serial number|device make|imei|cell number|service tag)$/i.test(value)).length >= 2) {headerRow = row; break;}
+    }
+    const first = readRow(headerRow);
+    const hasHeader = first.filter(value => knownHeader.test(value) || /^(employee name|asset tag #|serial number|device make|imei|cell number|service tag)$/i.test(value)).length >= 2;
     const columns = first.map((value, i) => hasHeader && value ? value : columnLabel(i));
     const records = [];
-    for (let row = range.s.r + Number(hasHeader); row <= range.e.r; row++) {
+    for (let row = headerRow + Number(hasHeader); row <= range.e.r; row++) {
       const cells = readRow(row);
       const fields = columns.map((label, i) => ({label, value: cells[i], key: fold(label)}));
       if (!fields.some(field => field.value !== '')) continue;
@@ -67,305 +73,165 @@ export function findRecords(records, query, location, type) {
   return result;
 }
 
-async function parse(bytes) {
+async function parse(bytes, required = true) {
   const {read, utils} = await import(parserUrl);
   const tabs = readRoster(read(bytes, {type: 'array', cellHTML: false}), utils);
   const roster = tabs.find(tab => tab.name === rosterSheet);
-  if (!roster || !roster.records.length || !roster.records[0].values.has('tag #') ||
-      !roster.records[0].values.has('device name')) {
+  if (required && (!roster || !roster.records.length || !roster.records[0].values.has('tag #') ||
+      !roster.records[0].values.has('device name'))) {
     throw Error('Choose a workbook with a populated MDL sheet and Tag # and Device Name columns.');
   }
   return tabs;
 }
 
-export async function mountRoster(view, signal, {node, getToken}) {
+
+
+export async function mountRoster(view, signal, {node, getToken, getPersonalToken}) {
   const ui = node('section', '', 'mdl-roster');
   const header = node('header', '', 'mdl-header');
-  const title = node('div');
-  title.append(node('h1', 'Device Inventory'), node('p', 'Equipment, assignments, and locations across Triton.'));
+  const heading = node('div');
+  heading.append(node('h1', 'IT Inventory'), node('p', 'Hardware, mobile devices, and cellular assets in one workspace.'));
   const actions = node('div', '', 'mdl-actions');
-  const source = node('a', 'Open in Excel');
-  source.target = '_blank';
-  source.rel = 'noopener noreferrer';
-  source.hidden = true;
-  const refresh = node('button', 'Refresh');
-  const folderLink = node('a', 'Open SharePoint folder');
-  folderLink.href = folderUrl.href;
-  folderLink.target = '_blank';
-  folderLink.rel = 'noopener noreferrer';
-  actions.append(source, folderLink, refresh);
-  header.append(title, actions);
-  const stats = node('div', '', 'mdl-stats');
-  const mix = node('section', '', 'mdl-mix');
-  mix.hidden = true;
-  const summary = node('div', '', 'mdl-summary');
-  summary.append(stats, mix);
-  const workspace = node('section', '', 'mdl-workspace');
-  const toolbar = node('div', '', 'mdl-toolbar');
-  const overview = node('div', '', 'mdl-overview');
-  const updatedLabel = node('p', '', 'mdl-updated');
-  overview.append(node('h2', 'Asset roster'), updatedLabel);
-  const clear = node('button', 'Clear filters', 'mdl-clear');
-  clear.hidden = true;
-  toolbar.append(overview, clear);
-  const controls = node('div', '', 'mdl-controls');
-  controls.hidden = true;
-  const search = node('input');
-  search.type = 'search';
-  search.placeholder = 'Search tag #, device, serial, or employee';
-  search.setAttribute('aria-label', search.placeholder);
-  const sheet = node('select');
-  const location = node('select');
-  const type = node('select');
-  for (const [input, label] of [[search, 'Find an asset'], [sheet, 'Workbook sheet'], [location, 'Location'], [type, 'Device type']]) {
-    const field = node('label', '', 'mdl-field');
-    field.append(node('span', label), input);
-    controls.append(field);
+  const source = node('a', 'Open MDL workbook');source.target='_blank';source.rel='noopener noreferrer';source.hidden=true;
+  const refresh = node('button','Refresh inventory');
+  actions.append(source,refresh);header.append(heading,actions);
+  const nav = node('nav','','it-tabs');nav.setAttribute('aria-label','IT Inventory views');
+  const dashboardTab=node('button','Overview'),assetsTab=node('button','Asset explorer'),sourcesTab=node('button','Sources & specifications');
+  nav.append(dashboardTab,assetsTab,sourcesTab);
+  const controls=node('div','','mdl-controls');
+  const search=node('input');search.type='search';search.placeholder='Search tag, serial, IMEI, device, or employee';search.setAttribute('aria-label',search.placeholder);
+  const selectors={source:node('select'),location:node('select'),type:node('select'),manufacturer:node('select'),touch:node('select'),sort:node('select'),quality:node('select')};
+  for(const [control,label] of [[search,'Universal search'],[selectors.source,'Source'],[selectors.location,'Location'],[selectors.type,'Device family'],[selectors.manufacturer,'Manufacturer'],[selectors.touch,'Touchscreen'],[selectors.sort,'Sort by'],[selectors.quality,'Data quality']]){
+    const field=node('label','','mdl-field');field.append(node('span',label),control);controls.append(field);
   }
-  const status = node('p', '', 'mdl-status');
-  status.setAttribute('role', 'status');
-  const setup = node('div', '', 'mdl-setup');
-  setup.hidden = true;
-  const connect = node('button', 'Connect SharePoint', 'primary');
-  connect.hidden = true;
-  setup.append(connect);
-  const list = node('div', '', 'mdl-results');
-  const more = node('button', 'Show more');
-  more.hidden = true;
-  const columns = node('div', '', 'mdl-columns');
-  columns.hidden = true;
-  columns.setAttribute('aria-hidden', 'true');
-  for (const label of ['Asset', 'Assigned to', 'Location', '']) columns.append(node('span', label));
-  const footer = node('div', '', 'mdl-footer');
-  footer.append(more);
-  workspace.append(toolbar, controls, status, setup, columns, list, footer);
-  ui.append(header, summary, workspace);
-  view.append(ui);
-
-  let tabs = [];
-  let limit = 60;
-  let updated = '';
-  let loadError = '';
-  let workbookEndpoint;
-  const current = () => tabs.find(tab => tab.name === sheet.value)?.records || tabs.flatMap(tab => tab.records);
-  const options = (input, label, values) => {
-    input.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
-  };
-  const choices = (records, key) => [...new Set(records.map(record => record[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-
-  function showDetails(record) {
-    const dialog = node('dialog', '', 'operation-dialog mdl-detail');
-    const heading = node('div', '', 'mdl-detail-heading');
-    const close = node('button', 'Close');
-    close.onclick = () => dialog.close();
-    const titleBlock = node('div');
-    const label = node('h2', record.title);
-    label.id = 'mdl-detail-title';
-    dialog.setAttribute('aria-labelledby', label.id);
-    titleBlock.append(node('p', 'Asset details', 'mdl-detail-caption'), label,
-      node('p', [record.tag && 'Tag ' + record.tag, record.type, record.sheet + ' · Excel row ' + record.row].filter(Boolean).join(' / '), 'mdl-row-meta'));
-    heading.append(titleBlock, close);
-    const body = node('div', '', 'mdl-detail-body');
-    dialog.append(heading, body);
-    const groups = [
-      ['Assignment', record.fields.filter(field => personFields.includes(field.key))],
-      ['Device', record.fields.filter(field => deviceFields.includes(field.key))],
-      ['Additional workbook fields', record.fields.filter(field =>
-        field.value && !personFields.includes(field.key) && !deviceFields.includes(field.key))]
-    ];
-    for (const [name, fields] of groups) {
-      if (!fields.length) continue;
-      const details = node('dl');
-      for (const field of fields) {
-        const value = node('dd', field.value || '—');
-        const item = node('div');
-        item.append(node('dt', field.label), value);
-        details.append(item);
-      }
-      body.append(node('h3', name), details);
-    }
-    ui.append(dialog);
-    dialog.addEventListener('close', () => dialog.remove(), {once: true});
-    dialog.showModal();
-  }
-
-  function draw() {
-    const records = current();
-    const visible = findRecords(records, search.value, location.value, type.value);
-    status.textContent = [visible.length.toLocaleString() + ' of ' + records.length.toLocaleString() + ' records', loadError].filter(Boolean).join(' · ');
-    updatedLabel.textContent = updated && 'SharePoint updated ' + updated;
-    clear.hidden = !search.value && !location.value && !type.value;
-    columns.hidden = !visible.length;
-    const fragment = document.createDocumentFragment();
-    for (const record of visible.slice(0, limit)) {
-      const row = node('button', '', 'mdl-result');
-      const identity = node('span', '', 'mdl-identity');
-      const icon = node('span', '', 'mdl-device-icon');
-      icon.setAttribute('aria-hidden', 'true');
-      const asset = node('span');
-      asset.append(node('strong', record.title), node('small',
-        [record.tag && 'Tag ' + record.tag, record.serial && 'Serial ' + record.serial, record.type].filter(Boolean).join(' · ') || 'Workbook row ' + record.row));
-      identity.append(icon, asset);
-      const assignment = node('span');
-      assignment.append(node('strong', record.person || '—'), node('small', get(record, 'job title description', 'status') || ''));
-      row.append(identity, assignment, node('span', record.location || '—', 'mdl-location'),
-        node('span', 'Details ›', 'mdl-open'));
-      if (!sheet.value) asset.append(node('small', record.sheet));
-      row.onclick = () => showDetails(record);
-      fragment.append(row);
-    }
-    if (!visible.length) fragment.append(node('p', 'No matches. Try a different search or clear a filter.', 'mdl-empty'));
-    list.replaceChildren(fragment);
-    more.hidden = visible.length <= limit;
-    if (!more.hidden) more.textContent = 'Show ' + Math.min(60, visible.length - limit) + ' more';
-  }
-
-  function selectSheet() {
-    const records = current();
-    const locations = choices(records, 'location');
-    options(location, 'All locations', locations);
-    options(type, 'All device types', choices(records, 'type'));
-    const roster = tabs.find(tab => tab.name === rosterSheet).records;
-    const byType = new Map();
-    for (const record of roster) {
-      if (!record.type) continue;
-      byType.set(record.type, (byType.get(record.type) || 0) + 1);
-    }
-    const types = [...byType].sort((a, b) => b[1] - a[1]).slice(0, 4);
-    mix.hidden = !types.length;
-    mix.replaceChildren(node('h2', 'Top device types in MDL'));
-    for (const [label, count] of types) {
-      const line = node('div', '', 'mdl-mix-row');
-      const track = node('span', '', 'mdl-track');
-      const fill = node('span');
-      fill.style.width = (100 * count / types[0][1]) + '%';
-      track.setAttribute('aria-hidden', 'true');
-      track.append(fill);
-      line.append(node('span', label), track, node('strong', count.toLocaleString()));
-      mix.append(line);
-    }
-    const people = new Set(roster.filter(record => record.person).map(record => fold(get(record, 'work email') || record.person)));
-    const metrics = [
-      [roster.filter(record => record.tag || record.device || record.serial).length, 'Device records in MDL'],
-      [people.size, 'People in MDL'],
-      [choices(roster, 'location').length, 'MDL locations']
-    ];
-    stats.replaceChildren(...metrics.map(([value, label]) => {
-      const card = node('div');
-      card.append(node('strong', value.toLocaleString()), node('span', label));
-      return card;
-    }));
-    limit = 60;
+  const clear=node('button','Clear filters');controls.append(clear);
+  const status=node('p','Loading IT inventory…','mdl-status');status.setAttribute('role','status');
+  const overview=node('section','','it-overview'),explorer=node('section','','mdl-workspace'),sources=node('section','','it-sources');
+  explorer.hidden=sources.hidden=true;
+  const list=node('div','','mdl-results'),more=node('button','Show more'),rosterStatus=node('p','','mdl-status');explorer.append(node('h2','Asset explorer'),rosterStatus,list,more);
+  ui.append(header,nav,controls,status,overview,explorer,sources);view.append(ui);
+  let tabs=[],records=[],limit=60,mode='overview',sourceNotes=[],workbookEndpoint,driveRoot,attSource=null,attToken=null,factory={},factoryEtag=null,factoryReady=false;
+  const options=(input,label,values)=>input.replaceChildren(new Option(label,''),...values.map(value=>new Option(value,value)));
+  const counts=(items,key)=>[...items.reduce((map,row)=>map.set(row[key]||'Unclassified',(map.get(row[key]||'Unclassified')||0)+1),new Map())].sort((a,b)=>b[1]-a[1]);
+  function switchView(next){mode=next;overview.hidden=next!=='overview';explorer.hidden=next!=='assets';sources.hidden=next!=='sources';for(const [button,value] of [[dashboardTab,'overview'],[assetsTab,'assets'],[sourcesTab,'sources']])button.setAttribute('aria-pressed',String(value===next));draw();}
+  dashboardTab.onclick=()=>switchView('overview');assetsTab.onclick=()=>switchView('assets');sourcesTab.onclick=()=>switchView('sources');
+  const filters=()=>({query:search.value,...Object.fromEntries(Object.entries(selectors).map(([key,input])=>[key,input.value]))});
+  function rebuild(){
+    const current=Object.fromEntries(Object.entries(selectors).map(([key,input])=>[key,input.value]));
+    records=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records));
+    for(const key of ['location','type','manufacturer'])options(selectors[key],'All '+({type:'device families',manufacturer:'manufacturers',location:'locations'}[key]),[...new Set(records.map(r=>r[key]))].filter(Boolean).sort());
+    options(selectors.source,'All sources',[...new Set(records.flatMap(r=>r.sources.map(s=>s.sheet)))]);
+    options(selectors.touch,'All touch options',['Yes','No','Unspecified']);
+    selectors.sort.replaceChildren(...[['Asset name','title'],['Asset tag','tag'],['Employee','person'],['Location','location'],['Manufacturer','manufacturer'],['Device family','type']].map(([label,value])=>new Option(label,value)));
+    selectors.quality.replaceChildren(new Option('All records',''),new Option('Conflicting sources','conflicts'),new Option('Missing serial and IMEI','missing'));
+    for(const [key,value] of Object.entries(current))if([...selectors[key].options].some(option=>option.value===value))selectors[key].value=value;
     draw();
   }
-
-  function graph(url, token) {
-    if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
-    return fetch(url, {signal, cache: 'no-store', headers: {Authorization: 'Bearer ' + token}});
+  function panel(title){const box=node('section','','it-panel');box.append(node('h2',title));overview.append(box);return box;}
+  function chart(box,items,key,selector){
+    const values=counts(items,key),max=values[0]?.[1]||1;
+    for(const [label,count] of values){const button=node('button','','it-chart-row');const track=node('span','','mdl-track'),fill=node('span');fill.style.width=100*count/max+'%';track.append(fill);button.append(node('span',label),track,node('strong',count.toLocaleString()));button.onclick=()=>{selectors[selector].value=label;switchView('assets');};box.append(button);}
+    if(!values.length)box.append(node('p','No matching equipment.'));
   }
-
-  async function resolveWorkbook(token) {
-    const site = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
-    if (!site.ok) throw Error('The IT SharePoint site returned ' + site.status + '.');
-    const {id} = await site.json();
-    let url = graphRoot + '/sites/' + encodeURIComponent(id) + '/drives?$select=id,webUrl';
-    while (url) {
-      const response = await graph(url, token);
-      if (!response.ok) throw Error('The SharePoint document libraries returned ' + response.status + '.');
-      const data = await response.json();
-      const library = data.value.find(item => {
-        if (!item.webUrl) return false;
-        const address = new URL(item.webUrl, 'https://' + siteHost);
-        return address.hostname === siteHost &&
-          fold(decodeURIComponent(address.pathname).replace(/\/$/, '')) === fold(libraryPath);
-      });
-      if (library) {
-        return graphRoot + '/drives/' + encodeURIComponent(library.id) + '/root:/' +
-          [...folderPath, workbookName].map(encodeURIComponent).join('/');
-      }
-      url = data['@odata.nextLink'];
+  function draw(){
+    const visible=filterAssets(records,filters());
+    status.textContent=visible.length.toLocaleString()+' matching assets · '+records.length.toLocaleString()+' unified assets';
+    overview.replaceChildren();
+    const metrics=node('div','','it-metrics');
+    const factoryCount=visible.filter(r=>r.manufacturer==='Dell'&&factory[compact(r.serial)]).length;
+    for(const [label,value] of [['Equipment',visible.length],['Laptops & 2-in-1s',visible.filter(r=>r.type.startsWith('Laptop')).length],['Tablets',visible.filter(r=>r.type==='Tablet').length],['Smartphones',visible.filter(r=>r.type==='Smartphone').length],['Cellular routers',visible.filter(r=>r.type==='MiFi / cellular router').length],['Source conflicts',visible.filter(r=>r.conflicts.length).length]]){const card=node('div');card.append(node('strong',value.toLocaleString()),node('span',label));metrics.append(card);}overview.append(metrics);
+    const grid=node('div','','it-chart-grid');overview.append(grid);
+    for(const [label,key] of [['Device families','type'],['Manufacturers','manufacturer'],['Locations','location']]){const box=node('section','','it-panel');box.append(node('h2',label));chart(box,visible,key,key);grid.append(box);}
+    const insight=panel('Inventory insights');
+    const duplicates=visible.reduce((sum,row)=>sum+row.sources.length-1,0);
+    insight.append(node('p',duplicates+' overlapping source rows consolidated by matching identifiers.'),node('p',visible.filter(r=>!r.serial&&!r.imei).length+' assets need a serial number or IMEI.'),node('p',visible.filter(r=>r.manufacturer==='Dell').length+' Dell assets · '+factoryCount+' with imported factory specifications.'));
+    insight.append(node('p','Counts reflect loaded source records. Assignment differences and identifier conflicts remain visible for review.'));
+    rosterStatus.textContent=visible.length+' assets · '+sourceNotes.join(' · ');
+    list.replaceChildren();
+    if(mode==='assets')for(const record of visible.slice(0,limit)){
+      const row=node('button','','mdl-result'),identity=node('span','','mdl-identity'),asset=node('span');
+      asset.append(node('strong',record.title),node('small',[record.tag&&'Tag '+record.tag,record.serial&&'Serial '+record.serial,record.type].filter(Boolean).join(' · ')));
+      identity.append(asset);const assignment=node('span');assignment.append(node('strong',record.person||'Unassigned'),node('small',record.manufacturer+(record.conflicts.length?' · Review source differences':'')));
+      row.append(identity,assignment,node('span',record.location||'Unspecified','mdl-location'),node('span','Details ›','mdl-open'));row.onclick=()=>showDetails(record);list.append(row);
     }
-    throw Error('The IT Shared Documents library is unavailable to this Microsoft account.');
+    if(mode==='assets'&&!visible.length)list.append(node('p','No matching assets. Clear a filter or try another identifier.','mdl-empty'));
+    more.hidden=mode!=='assets'||visible.length<=limit;
   }
-
-  async function load(interactive = false) {
-    refresh.disabled = true;
-    connect.disabled = true;
-    connect.hidden = true;
-    setup.hidden = true;
-    status.textContent = 'Loading the workbook from IT SharePoint…';
-    try {
-      const token = await getToken(interactive);
-      workbookEndpoint ||= await resolveWorkbook(token);
-      const metadataResponse = await graph(workbookEndpoint, token);
-      if (metadataResponse.status === 404) {
-        throw Error('SharePoint could not find ' + workbookName + ' in the Device Inventory folder. Check the file name and folder access.');
-      }
-      if (!metadataResponse.ok) throw Error('SharePoint returned ' + metadataResponse.status + '.');
-      const metadata = await metadataResponse.json();
-      let downloadUrl = metadata['@microsoft.graph.downloadUrl'];
-      if (!downloadUrl && metadata.id && metadata.parentReference?.driveId) {
-        const itemUrl = graphRoot + '/drives/' + encodeURIComponent(metadata.parentReference.driveId) +
-          '/items/' + encodeURIComponent(metadata.id);
-        const item = await graph(itemUrl + '?$select=id,@microsoft.graph.downloadUrl', token);
-        if (item.ok) downloadUrl = (await item.json())['@microsoft.graph.downloadUrl'];
-      }
-      if (!downloadUrl) throw Error('SharePoint found the workbook but did not provide a download address.');
-      const download = new URL(downloadUrl, 'https://' + siteHost);
-      if (download.protocol !== 'https:') throw Error('The workbook download address is invalid.');
-      const response = await fetch(download, {signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'});
-      if (!response.ok) throw Error('The workbook download failed (' + response.status + ').');
-      const nextTabs = await parse(await response.arrayBuffer());
-      signal.throwIfAborted();
-      const previous = tabs.length ? sheet.value : rosterSheet;
-      tabs = nextTabs;
-      options(sheet, 'Search all sheets', tabs.map(tab => tab.name));
-      sheet.value = tabs.some(tab => tab.name === previous) ? previous : '';
-      updated = metadata.lastModifiedDateTime ? new Intl.DateTimeFormat('en-US', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York'}).format(new Date(metadata.lastModifiedDateTime)) + ' ET' : '';
-      if (metadata.webUrl && new URL(metadata.webUrl).protocol === 'https:') {
-        source.href = metadata.webUrl;
-        source.hidden = false;
-      }
-      loadError = '';
-      setup.hidden = true;
-      controls.hidden = false;
-      selectSheet();
-    } catch (error) {
-      if (!signal.aborted) {
-        const needsAccess = error.name === 'InteractionRequiredAuthError' ||
-          ['interaction_required', 'consent_required', 'login_required'].includes(error.errorCode);
-        setup.hidden = !needsAccess;
-        connect.hidden = !needsAccess;
-        loadError = needsAccess ? 'Connect SharePoint using your Triton account to load the workbook.' : error.message;
-        if (tabs.length) draw();
-        else status.textContent = loadError;
-      }
-    } finally {
-      refresh.disabled = false;
-      connect.disabled = false;
+  function detailsGroup(body,title,fields){
+    body.append(node('h3',title));const dl=node('dl');
+    for(const [label,text] of fields){const item=node('div');item.append(node('dt',label),node('dd',text||'Not recorded'));dl.append(item);}body.append(dl);
+  }
+  function showDetails(record){
+    const dialog=node('dialog','','operation-dialog mdl-detail'),head=node('div','','mdl-detail-heading'),title=node('h2',record.title),close=node('button','Close');
+    title.id='it-asset-title';dialog.setAttribute('aria-labelledby',title.id);close.onclick=()=>dialog.close();head.append(title,close);const body=node('div','','mdl-detail-body');dialog.append(head,body);
+    detailsGroup(body,'Unified asset',[['Asset tag',record.tag],['Serial / service tag',record.serial],['IMEI',record.imei],['Employee',record.person],['Location',record.location],['Manufacturer',record.manufacturer],['Device family',record.type],['Model',record.model],['Touchscreen',record.touch],['Operating system in inventory',record.os],['Cellular number / status',record.phone]]);
+    if(record.conflicts.length)body.append(node('h3','Source review'),node('p',record.conflicts.join(' ')));
+    if(record.manufacturer==='Dell'){
+      const spec=factory[compact(record.serial)];
+      if(spec){detailsGroup(body,'Dell factory configuration',Object.entries(spec.values).filter(([,value])=>valid(value)));body.append(node('p','Imported '+spec.importedAt+' · '+spec.source+'. Factory configuration may differ from current hardware.'));}
+      else body.append(node('h3','Dell factory configuration'),node('p','Factory specifications have not been imported for this service tag.'));
+      if(/^[a-z0-9]{7}$/i.test(record.serial)){const link=node('a','Dell support for this service tag');link.href='https://www.dell.com/support/home/en-us/product-support/servicetag/'+encodeURIComponent(record.serial)+'/overview';link.target='_blank';link.rel='noopener noreferrer';body.append(link);}
     }
+    for(const source of record.sources)detailsGroup(body,source.sheet+' · '+source.sourceName+' · row '+source.row,source.fields.filter(field=>valid(field.value)).map(field=>[field.label,field.value]));
+    ui.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});signal.addEventListener('abort',()=>dialog.remove(),{once:true});dialog.showModal();
   }
-
-  connect.onclick = () => load(true);
-  refresh.onclick = () => load();
-  sheet.onchange = selectSheet;
-  clear.onclick = () => {
-    search.value = location.value = type.value = '';
-    limit = 60;
-    draw();
-    search.focus();
-  };
-  for (const [input, event] of [[search, 'input'], [location, 'change'], [type, 'change']]) {
-    input.addEventListener(event, () => { limit = 60; draw(); });
+  function graph(url,token){if(new URL(url).origin!=='https://graph.microsoft.com')throw Error('Unexpected Microsoft Graph address.');return fetch(url,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});}
+  async function downloadWorkbook(metadata,token){
+    let url=metadata['@microsoft.graph.downloadUrl'];
+    if(!url){const response=await graph(graphRoot+'/drives/'+encodeURIComponent(metadata.parentReference.driveId)+'/items/'+encodeURIComponent(metadata.id),token);if(!response.ok)throw Error('Workbook metadata unavailable ('+response.status+').');url=(await response.json())['@microsoft.graph.downloadUrl'];}
+    if(!url||new URL(url).protocol!=='https:')throw Error('No secure workbook download available.');
+    const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});if(!response.ok)throw Error('Workbook download failed ('+response.status+').');
+    return parse(await response.arrayBuffer(),false);
   }
-  search.addEventListener('keydown', event => {
-    if (event.key === 'Enter') list.querySelector('button')?.click();
-  });
-  more.onclick = () => {
-    const next = limit;
-    limit += 60;
-    draw();
-    list.children[next]?.focus({preventScroll: true});
-  };
-  await load();
+  async function resolveWorkbook(token){
+    const response=await graph(graphRoot+'/sites/'+siteHost+':'+sitePath+'?$select=id',token);if(!response.ok)throw Error('IT SharePoint site returned '+response.status+'.');
+    const site=await response.json();let url=graphRoot+'/sites/'+encodeURIComponent(site.id)+'/drives?$select=id,webUrl';
+    while(url){const response=await graph(url,token);if(!response.ok)throw Error('SharePoint libraries returned '+response.status+'.');const data=await response.json();const library=data.value.find(item=>item.webUrl&&fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/,''))===fold(libraryPath));if(library){driveRoot=graphRoot+'/drives/'+encodeURIComponent(library.id);return driveRoot+'/root:/'+[...folderPath,workbookName].map(encodeURIComponent).join('/');}url=data['@odata.nextLink'];}
+    throw Error('IT Shared Documents is unavailable.');
+  }
+  async function findAtt(token){
+    const searchUrl=driveRoot+"/root/search(q='AT%26T')?$select=id,name,webUrl,parentReference,lastModifiedDateTime";
+    const response=await graph(searchUrl,token);if(!response.ok)throw Error('AT&T source search returned '+response.status+'.');
+    const data=await response.json();let items=data.value||[],next=data['@odata.nextLink'];
+    while(next){const page=await graph(next,token);if(!page.ok)throw Error('AT&T search page unavailable.');const data=await page.json();items.push(...data.value);next=data['@odata.nextLink'];}
+    if (!items.some(item=>/at&t.*list.*\.xlsx$/i.test(item.name)) && getPersonalToken) {
+      const personalToken=await getPersonalToken(false);
+      const personal=await graph(graphRoot+"/me/drive/root/search(q='AT%26T')?$select=id,name,webUrl,parentReference,lastModifiedDateTime",personalToken);
+      if(personal.ok){const data=await personal.json();items.push(...data.value);attToken=personalToken;}
+    }
+    const candidates=items.filter(item=>/^(?:existing\s+)?at&t\s+list(?:\s*\(\d+\))?\.xlsx$/i.test(item.name));
+    if(candidates.length===1)return candidates[0];
+    if(candidates.length>1)throw Error('Multiple AT&T workbooks found. Choose the source in Sources & specifications.');
+    return null;
+  }
+  function setTabs(next,name){return next.filter(tab=>activeSheets.has(fold(tab.name))).map(tab=>({...tab,records:tab.records.map(record=>({...record,sourceName:name}))}));}
+  const sourceStatus=node('p'),attLink=node('a','Open AT&T workbook');attLink.hidden=true;attLink.target='_blank';attLink.rel='noopener noreferrer';
+  const importAtt=node('input');importAtt.type='file';importAtt.accept='.xlsx,.xls,.csv';importAtt.setAttribute('aria-label','Load AT&T workbook');
+  const attSection=node('section','','it-panel');attSection.append(node('h2','Workbook sources'),sourceStatus,attLink,node('p','Active sheets are MDL, Device Inventory, and AT&T List. Historical and recycle sheets are excluded.'),node('label','Load an AT&T workbook'),importAtt);
+  const urlField=node('input');urlField.type='url';urlField.placeholder='https://tritonstonela.sharepoint.com/…';urlField.setAttribute('aria-label','AT&T workbook sharing link');
+  const connectAtt=node('button','Connect AT&T sharing link');attSection.append(urlField,connectAtt);sources.append(attSection);
+  async function attachAtt(next,name){const allowed=next.filter(tab=>fold(tab.name)==='at&t list');if(!allowed.length)throw Error('The selected workbook needs an AT&T List sheet.');tabs=tabs.filter(tab=>fold(tab.name)!=='at&t list').concat(setTabs(allowed,name));sourceNotes=sourceNotes.filter(note=>!note.startsWith('AT&T'));sourceNotes.push('AT&T loaded from '+name);rebuild();sourceStatus.textContent=sourceNotes.join(' · ');}
+  importAtt.onchange=async()=>{try{const file=importAtt.files[0];if(file)await attachAtt(await parse(await file.arrayBuffer(),false),file.name+' (session import)');}catch(error){sourceStatus.textContent=error.message;}};
+  connectAtt.onclick=async()=>{connectAtt.disabled=true;try{const url=new URL(urlField.value);if(url.protocol!=='https:'||!['tritonstonela.sharepoint.com','tritonstonela-my.sharepoint.com'].includes(url.hostname))throw Error('Use a Triton SharePoint or OneDrive sharing link.');const encoded=btoa(unescape(encodeURIComponent(url.href))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');const token=await getToken(true),response=await graph(graphRoot+'/shares/u!'+encoded+'/driveItem',token);if(!response.ok)throw Error('AT&T source returned '+response.status+'.');attSource=await response.json();await attachAtt(await downloadWorkbook(attSource,attToken||token),attSource.name);attLink.href=attSource.webUrl;attLink.hidden=false;}catch(error){sourceStatus.textContent=error.message;}finally{connectAtt.disabled=false;}};
+  const factorySection=node('section','','it-panel');factorySection.append(node('h2','Dell factory specifications'),node('p','TechDirect API enrollment is required for automated retrieval. Factory exports can be loaded here and matched by service tag. Inventory OS remains separate from the shipped configuration.'));
+  const factoryFile=node('input');factoryFile.type='file';factoryFile.accept='.csv,.xlsx,.xls';factoryFile.setAttribute('aria-label','Import Dell factory specifications');
+  const factoryStatus=node('p','No factory configuration import loaded.');const saveFactory=node('button','Save specifications privately');saveFactory.disabled=true;factorySection.append(factoryFile,factoryStatus,saveFactory);sources.append(factorySection);
+  const factoryPath=graphRoot+'/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-factory-specifications.json';
+  factoryFile.onchange=async()=>{try{const file=factoryFile.files[0];if(!file)return;const parsed=await parse(await file.arrayBuffer(),false);let count=0;const next={...factory};for(const tab of parsed)for(const row of tab.records){const serial=get(row,'service tag','serial/ service tag','serial number','serial #','serial');if(!/^[a-z0-9]{7}$/i.test(serial))continue;next[compact(serial)]={values:Object.fromEntries(row.fields.filter(field=>valid(field.value)).map(field=>[field.label,field.value])),source:file.name,importedAt:new Date().toISOString()};count++;}if(!count)throw Error('No Dell service tags found. Include a Service Tag column and configuration fields.');factory=next;saveFactory.disabled=false;factoryStatus.textContent=count+' factory configurations imported for this session.';draw();}catch(error){factoryStatus.textContent=error.message;}};
+  async function loadFactory(){
+    if(!getPersonalToken)return;
+    try{const token=await getPersonalToken(false),response=await graph(factoryPath,token);if(response.status===404){factoryReady=true;return;}if(!response.ok)throw Error('Private specifications returned '+response.status+'.');const metadata=await response.json(),download=await fetch(metadata['@microsoft.graph.downloadUrl'],{signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!download.ok)throw Error('Private specifications download failed.');const data=await download.json();if(!data.specifications||typeof data.specifications!=='object')throw Error('Private specifications file is invalid.');factory=data.specifications;factoryEtag=metadata.eTag;factoryReady=true;factoryStatus.textContent=Object.keys(factory).length+' saved factory configurations loaded.';}catch(error){factoryStatus.textContent=error.message;}
+  }
+  saveFactory.onclick=async()=>{saveFactory.disabled=true;try{if(!factoryReady)throw Error('Refresh private specifications before saving to protect existing data.');const token=await getPersonalToken(true);const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};headers[factoryEtag?'If-Match':'If-None-Match']=factoryEtag||'*';const response=await fetch(factoryPath+':/content',{method:'PUT',headers,body:JSON.stringify({specifications:factory}),signal});if(!response.ok)throw Error('Specifications save failed ('+response.status+'). Refresh before retrying.');factoryEtag=(await response.json()).eTag;factoryStatus.textContent='Factory specifications saved to your private OneDrive.';}catch(error){factoryStatus.textContent=error.message;}finally{saveFactory.disabled=false;}};
+  async function load(interactive=false){
+    refresh.disabled=true;status.textContent='Loading current inventory sources…';
+    try{const token=await getToken(interactive);workbookEndpoint ||= await resolveWorkbook(token);const response=await graph(workbookEndpoint,token);if(!response.ok)throw Error('MDL workbook returned '+response.status+'.');const metadata=await response.json();const next=await downloadWorkbook(metadata,token);if(!next.some(tab=>fold(tab.name)==='mdl'))throw Error('The source workbook has no MDL sheet.');tabs=setTabs(next,metadata.name);source.href=metadata.webUrl;source.hidden=false;sourceNotes=['MDL and Device Inventory loaded'];
+      try{attSource ||= await findAtt(token);if(attSource){await attachAtt(await downloadWorkbook(attSource,attToken||token),attSource.name);attLink.href=attSource.webUrl;attLink.hidden=false;}else sourceNotes.push('AT&T workbook connection needed');}catch(error){sourceNotes.push(error.message);}
+      await loadFactory();signal.throwIfAborted();rebuild();sourceStatus.textContent=sourceNotes.join(' · ');
+    }catch(error){if(!signal.aborted)status.textContent=error.message;}finally{refresh.disabled=false;}
+  }
+  refresh.onclick=()=>load();clear.onclick=()=>{search.value='';for(const [key,input] of Object.entries(selectors))input.value=key==='sort'?'title':'';limit=60;draw();};
+  search.oninput=()=>{limit=60;draw();};search.onkeydown=event=>{if(event.key==='Enter'){switchView('assets');list.querySelector('button')?.click();}};
+  for(const input of Object.values(selectors))input.onchange=()=>{limit=60;draw();};more.onclick=()=>{limit+=60;draw();};
+  switchView('overview');await load();
 }
