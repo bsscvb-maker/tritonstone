@@ -1464,6 +1464,7 @@ const routes = new Map([
   ['Records & Resources','records/'],
   ['Files - Todd','files-todd/'],
   ['Todd Documents','files-todd/documents/'],
+  ['Accomplishments & Reviews','files-todd/accomplishments/'],
   ['My Certificates','certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
@@ -1677,6 +1678,7 @@ function renderCollectionHub(view, title, {description, folders} = collectionHub
 const toddFilesHub = {
   description: 'Your private accounts, certificates, and work documents.',
   folders: [
+    ['Accomplishments & Reviews', 'Accomplishments & Reviews', 'Work results, feedback, strengths, and development goals.', 'reference'],
     ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
     ['My Certificates', 'My Certificates', 'View and download your training certificates.', 'training'],
     ['Documents', 'Todd Documents', 'Open your other saved work files.', 'reference']
@@ -2599,7 +2601,11 @@ function render() {
       const back = node('button', 'Todd Files', 'records-hub-back');
       back.onclick = () => go('Files - Todd');
       view.append(back);
-      if (current === 'Accounts') {
+      if (current === 'Accomplishments & Reviews') {
+        import(new URL('files-todd/accomplishments.mjs',portalRoot)).then(({mount})=>{
+          if(!resourceRequest.signal.aborted)return mount(view,resourceRequest.signal,{node,getToken:operationsToken,read:readOperations,endpoint:operationsEndpoint});
+        }).catch(error=>{view.append(node('p','Accomplishments could not load. '+error.message));});
+      } else if (current === 'Accounts') {
         renderAccounts(view, resourceRequest.signal);
       } else if (current === 'My Certificates') {
         const title = node('header', '', 'records-hub-heading certificate-page-title');
