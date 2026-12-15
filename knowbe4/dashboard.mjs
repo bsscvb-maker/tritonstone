@@ -1,4 +1,4 @@
-import {consistencyLeaders, printSection, summarizeTrends} from './trends.mjs?v=navy261215';
+import {consistencyLeaders, printSection, summarizeTrends} from './trends.mjs?v=sky261215';
 import {compare, extractRows, findWorkbookWinner, matchLabels, statuses} from './report.mjs?v=4';
 import {archiveUrl, monthlyExports, monthTimeline, sharePointArchive} from './history.mjs?v=2';
 
@@ -890,7 +890,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
 export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
   const stylesheet = text('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = new URL('./report.css?v=navy261215', import.meta.url).href;
+  stylesheet.href = new URL('./report.css?v=sky261215', import.meta.url).href;
   document.head.append(stylesheet);
   signal.addEventListener('abort', () => stylesheet.remove(), {once: true});
   const root = text('div', undefined, 'kb-report');

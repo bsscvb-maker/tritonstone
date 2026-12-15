@@ -370,8 +370,8 @@ export async function mountRoster(view, signal, {
 `;
   style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
   style.textContent+=`@media screen{
-.mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#293e62;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#acbedc;--line:#293e62;--panel:linear-gradient(130deg,#142545,#0d1932);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#172b75,transparent 56%),#060f20;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
-.module-construction:has(~ .night){min-height:30px;background:#101a38;color:#acccff;border:1px solid #334f89;margin-bottom:9px}
+.mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#41608b;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#c4d6f0;--line:#41608b;--panel:linear-gradient(130deg,#234370,#19345a);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#264992,transparent 56%),#132747;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
+.module-construction:has(~ .night){min-height:30px;background:#1e3863;color:#acccff;border:1px solid #334f89;margin-bottom:9px}
 .module-construction:has(~ .night)::before,.module-construction:has(~ .night)::after,.module-construction:has(~ .night) .module-construction-ticker{display:none!important}
 .module-construction:has(~ .night) .module-construction-display{padding:6px;background:none}
 .module-construction:has(~ .night) .module-construction-display>strong:first-child{display:block!important;color:#b9d5ff;font:650 11px system-ui;letter-spacing:.15em;text-shadow:none}
@@ -379,15 +379,15 @@ export async function mountRoster(view, signal, {
 .night .mdl-header{align-items:center;padding:5px 2px;background:none;border:0;box-shadow:none;gap:12px;overflow:visible;scroll-margin-top:145px}
 .night .mdl-header h1{font-size:clamp(26px,3vw,35px);letter-spacing:-.04em;margin:0}
 .night .mdl-header p{display:none}
-.night .mdl-actions :is(button,a),.night .mdl-actions a:first-child,.night .mdl-controls button,.night .it-sources button,.night .mdl-workspace>button{background:#182c51;color:#ecf5ff;border:1px solid #385783;border-radius:10px;min-height:37px;padding:8px 13px}
-.night .it-tabs{padding:5px;border-radius:15px;background:#060e20b5;gap:4px;border:1px solid #273e64}
+.night .mdl-actions :is(button,a),.night .mdl-actions a:first-child,.night .mdl-controls button,.night .it-sources button,.night .mdl-workspace>button{background:#254674;color:#ecf5ff;border:1px solid #385783;border-radius:10px;min-height:37px;padding:8px 13px}
+.night .it-tabs{padding:5px;border-radius:15px;background:#11294bb5;gap:4px;border:1px solid #273e64}
 .night .it-tabs button{flex:auto;background:none;border:0;border-radius:10px;min-height:38px;color:#c2d0ea;font-size:14px;padding:9px 11px}
 .night .it-tabs button:hover{background:#1c3356;color:white}
-.night .it-tabs button[aria-pressed=true]{color:white;background:linear-gradient(115deg,#263e96,#326ae0);box-shadow:inset 0 1px #78adff80,0 3px 14px #2260ff40}
+.night .it-tabs button[aria-pressed=true]{color:white;background:linear-gradient(115deg,#325ab1,#326ae0);box-shadow:inset 0 1px #78adff80,0 3px 14px #2260ff40}
 .night .inventory-search{background:none;padding:0;border:none;position:relative}
 .night .inventory-search:before{content:'';position:absolute;left:18px;top:15px;border:2px solid #8fbcff;border-radius:50%;width:12px;height:12px;pointer-events:none}
 .night .inventory-search:after{content:'';position:absolute;left:31px;top:30px;width:8px;height:2px;background:#8fbcff;transform:rotate(45deg);pointer-events:none}
-.night .mdl-field :is(select,input),.night .fleet input,.night .it-sources input{background:#09162d;border:1px solid #354f77;color:white;border-radius:11px;max-width:100%}
+.night .mdl-field :is(select,input),.night .fleet input,.night .it-sources input{background:#173257;border:1px solid #354f77;color:white;border-radius:11px;max-width:100%}
 .night .inventory-search input{padding:10px 16px 10px 49px;min-height:49px}
 .night input::placeholder{color:#98afd0;opacity:1}
 .night .mdl-status:empty{display:none}
@@ -401,12 +401,12 @@ export async function mountRoster(view, signal, {
 .night :is(button,a,input,select):focus-visible,.night .inventory-search input:focus{outline:2px solid var(--sky);outline-offset:2px}
 .night .command{display:grid;grid-template-columns:1fr 1.65fr 1.13fr;gap:14px;min-width:0}
 .night .command>*{min-width:0}
-.night .fleet .core{position:relative;isolation:isolate;overflow:hidden;padding:22px;background:radial-gradient(ellipse at 90% 60%,#197be4aa,transparent 52%),linear-gradient(135deg,#263e96,#101a38);border-color:#4668bf;display:flex;flex-direction:column;align-items:start;justify-content:center}
+.night .fleet .core{position:relative;isolation:isolate;overflow:hidden;padding:22px;background:radial-gradient(ellipse at 90% 60%,#197be4aa,transparent 52%),linear-gradient(135deg,#325ab1,#1e3863);border-color:#4668bf;display:flex;flex-direction:column;align-items:start;justify-content:center}
 .core:before{content:'';position:absolute;inset:0;background:radial-gradient(#accbff40 1px,transparent 1.2px) 0 0/15px 15px;mask-image:linear-gradient(110deg,transparent,#000);z-index:-2}
 .night .eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#cdeaff}
 .night .core strong{font-size:clamp(46px,5.7cqw,76px);line-height:1.16;margin:9px 0 4px}
 .night .caption{font-size:13px;color:#e1eeff;text-shadow:0 1px 4px #05132f}
-.night .pill,.night .fleet .chip{border:1px solid #45639b;background:#112750;color:#d5f5ff;border-radius:24px;padding:7px 14px;font-size:13px}
+.night .pill,.night .fleet .chip{border:1px solid #45639b;background:#1d4070;color:#d5f5ff;border-radius:24px;padding:7px 14px;font-size:13px}
 .night .pill{margin-top:24px}
 .server{position:absolute;bottom:22%;right:4%;width:36%;aspect-ratio:1;z-index:-1;filter:drop-shadow(0 0 15px #47ceff80)}
 .server i{position:absolute;left:12%;width:76%;aspect-ratio:1;transform:scaleY(.53) rotate(45deg);border:2px solid #82faff;border-radius:12%;background:linear-gradient(135deg,#55ebff,#3973ff 55%,#23378a);box-shadow:4px 4px #205ccc,8px 8px #112964,10px 10px #54e8ff}
@@ -432,7 +432,7 @@ export async function mountRoster(view, signal, {
 .night .site-top h2{margin:0}
 .night .site-top input{width:240px;padding:11px}
 .night .sites{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
-.night .fleet .site-card{padding:16px;border-radius:15px;background:radial-gradient(ellipse at 100% 0,#263e9675,transparent 70%),var(--panel);line-height:1.4}
+.night .fleet .site-card{padding:16px;border-radius:15px;background:radial-gradient(ellipse at 100% 0,#325ab175,transparent 70%),var(--panel);line-height:1.4}
 .night .site-name,.night .site-count{display:flex;align-items:center;gap:10px}
 .night .site-name{min-height:40px}
 .night .site-name b{float:none;color:#f2f8ff;padding:0;background:none;font-size:15px}
@@ -443,11 +443,11 @@ export async function mountRoster(view, signal, {
 .building:before,.building:after{content:'';position:absolute;bottom:7px;width:11px;height:20px;left:7px;border:1.5px solid #7de7ff;background:repeating-linear-gradient(#9be7ff 0 2px,transparent 2px 5px) center/5px 70% no-repeat;border-radius:2px}
 .building:after{height:13px;left:17px;background:#285193;width:8px}
 .night .fleet .rank b,.night .mdl-open,.night .mdl-detail-body a,.night .it-sources a{color:var(--sky)}
-.night .fleet .bar,.night .fleet .years button,.night .mdl-detail dl,.night .mdl-result,.night .asset-fields input:disabled{background:#0a1731;color:#c1d3f3;border-color:var(--line)}
+.night .fleet .bar,.night .fleet .years button,.night .mdl-detail dl,.night .mdl-result,.night .asset-fields input:disabled{background:#173358;color:#c1d3f3;border-color:var(--line)}
 .night .fleet .tower i,.night .asset-edit button{background:linear-gradient(#3ccafc,#3355d5)}
 .night .mdl-result:hover,.night .mdl-result:focus-visible{background:#1c3460}
 .night .asset-fields input{background:#183864;color:white}
-.night .service-plaque{border-color:var(--sky);background:#172b75}
+.night .service-plaque{border-color:var(--sky);background:#264992}
 .night .service-plaque small{color:var(--sky)}
 @media(prefers-reduced-motion:no-preference){.night .plot i{animation:riseFleet .46s ease-out both}@keyframes riseFleet{from{transform:scaleY(.05)}}}
 @container(max-width:960px){.night .command{grid-template-columns:1fr 1.5fr}.night .makers{grid-column:1/-1}.night .sites{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -679,33 +679,69 @@ export async function mountRoster(view, signal, {
     title.id = 'it-asset-title';
     dialog.setAttribute('aria-labelledby', title.id);
     close.onclick = () => dialog.close();
-    head.append(title, close);
-    const body = node('div', '', 'mdl-detail-body');
-    dialog.append(head, body);
+    const identity=node('div');
+    identity.append(node('small',valid(record.tag)?'ASSET  '+record.tag:'IT INVENTORY'),title);
+    head.append(identity,close);
+    const body=node('div','','mdl-detail-body'),tabs=node('div','','asset-tabs');
+    tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Asset details');
+    dialog.append(head,tabs,body);
     const form=node('form','','asset-edit'),edit=node('button','Edit'),save=node('button','Save changes'),message=node('p');
     edit.type='button';save.type='submit';save.hidden=true;body.append(form);
-    const inputs=new Map();
-    function fields(title,keys){
-      form.append(node('h3',title));const grid=node('div','','asset-fields');form.append(grid);
+    const inputs=new Map(),panes=new Map();
+    const labels=['Equipment','Assignment','Warranty & lifecycle',...(record.manufacturer==='Dell'?['Dell configuration']:[]),'Sources'];
+    const buttons=labels.map((name,i)=>{
+      const tab=node('button',name),panel=node('div','','asset-pane');
+      tab.type='button';tab.id='asset-tab-'+i;panel.id='asset-panel-'+i;
+      tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel.id);
+      panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);
+      tabs.append(tab);panes.set(name,panel);
+      tab.onclick=()=>select(name);
+      tab.onkeydown=e=>{
+        const n=labels.length,index={ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];
+        if(index===undefined)return;
+        e.preventDefault();select(labels[index]);buttons[index].focus();
+      };
+      return tab;
+    });
+    function select(name){
+      labels.forEach((k,i)=>{
+        const active=k===name;
+        buttons[i].setAttribute('aria-selected',String(active));
+        buttons[i].tabIndex=active?0:-1;
+        panes.get(k).hidden=!active;
+      });
+      if(!edit.hidden)actions.hidden=name!=='Assignment'&&(!admin||!['Equipment','Warranty & lifecycle'].includes(name));
+      body.scrollTop=0;
+    }
+    function fields(name,keys){
+      const panel=panes.get(name),grid=node('div','','asset-fields');
+      panel.append(grid);
       for(const [k,label] of keys){
         const field=node('label',label),input=node('input');
         input.value=valid(record[k])?record[k]:'';
         input.placeholder='Not recorded';input.disabled=true;input.maxLength=150;
         if(!allowed.includes(k))field.title='Web administrator only';
+        input.addEventListener('invalid',()=>select(name));
         field.append(input);grid.append(field);inputs.set(k,input);
       }
     }
     fields('Assignment',[['person','Assigned employee'],['location','Location']]);
     fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Device family'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
     if(admin){
-      fields('Lifecycle records',[['warranty','Confirmed warranty end'],['dueYear','Planned replacement year'],['price','Replacement cost (USD)']]);
+      fields('Warranty & lifecycle',[['warranty','Confirmed warranty end'],['dueYear','Planned replacement year'],['price','Replacement cost (USD)']]);
       inputs.get('warranty').type='date';
       Object.assign(inputs.get('dueYear'),{type:'number',min:2000,max:2099});
       Object.assign(inputs.get('price'),{type:'number',min:0.01,step:0.01});
     }
-    form.append(edit,save,message);
+    const actions=node('div','','asset-actions');
+    message.setAttribute('role','status');
+    actions.append(message,edit,save);
+    form.append(panes.get('Assignment'),panes.get('Equipment'),panes.get('Warranty & lifecycle'));
+    if(panes.has('Dell configuration'))form.append(panes.get('Dell configuration'));
+    form.append(panes.get('Sources'),actions);
+    select('Equipment');
     edit.disabled=!ready||!record.key;
-    message.textContent=!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator · Equipment and assignment editing':'Equipment fields are managed by the web administrator.';
+    message.textContent=!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
       for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
@@ -728,34 +764,38 @@ export async function mountRoster(view, signal, {
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
+    const life=panes.get('Warranty & lifecycle'),sourcesPane=panes.get('Sources');
     if(record.manufacturer==='Dell'){
       const plaque=node('button','','service-plaque');
-      plaque.append(node('small','DELL   /   SERVICE TAG'),node('strong',dellTag(record)?record.serial.toUpperCase():'Check identifier'),node('span','View configuration'));
-      body.append(plaque);
-      plaque.onclick=()=>{
-        if(!dellTag(record)){message.textContent='A seven-character Dell service tag is required.';return}
-        if(compact(record.serial)==='7fm6wc3'){openDellConfiguration(node,ui);return}
+      plaque.type='button';
+      plaque.append(node('small','DELL  /  SERVICE TAG'),node('strong',dellTag(record)?record.serial.toUpperCase():'Check identifier'),node('span','View configuration'));
+      panes.get('Equipment').append(plaque);
+      plaque.onclick=()=>{select('Dell configuration');buttons[3].focus()};
+      const content=panes.get('Dell configuration');
+      if(!dellTag(record))content.append(node('p','A seven-character Dell service tag is required.'));
+      else{
         const spec=factory[compact(record.serial)];
-        const modal=node('dialog','','operation-dialog mdl-detail'),top=node('div','','mdl-detail-heading'),done=node('button','Close');
-        done.onclick=()=>modal.close();top.append(node('h2','Dell · '+record.serial),done);
-        const content=node('div','','mdl-detail-body');modal.append(top,content);
-        detailsGroup(content,'Inventory configuration',[['Model',record.model],['Device family',record.type],['Operating system',record.os],['Touchscreen',record.touch],['Warranty end',w?.end]]);
+        detailsGroup(content,'Dell · '+record.serial,[['Model',record.model],['Device family',record.type],['Operating system',record.os],['Touchscreen',record.touch]]);
         if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p',spec.source+' · '+spec.importedAt))}
         else content.append(node('p','Factory specifications have not been imported for this service tag.'));
+        if(compact(record.serial)==='7fm6wc3'){
+          const full=node('button','View factory record');full.type='button';
+          full.onclick=()=>openDellConfiguration(node,ui);content.append(full);
+        }
         const a=node('a','Open Dell support for '+record.serial);
         a.href='https://www.dell.com/support/home/en-us/product-support/servicetag/'+encodeURIComponent(record.serial)+'/overview';a.target='_blank';a.rel='noopener noreferrer';
-        content.append(a);ui.append(modal);modal.onclose=()=>modal.remove();modal.showModal();
-      };
+        content.append(a);
+      }
     }
-    detailsGroup(body,'Lifecycle',[['Warranty end',w?.end],['Review date',w?.review],['Planned replacement',est.due||'Unscheduled'],['Replacement estimate',est.cost?money(est.cost):'Unpriced']]);
-    if(record.conflicts.length)body.append(node('p',record.conflicts.join(' ')));
+    detailsGroup(life,'Current schedule',[['Warranty end',w?.end],['Review date',w?.review],['Planned replacement',est.due||'Unscheduled'],['Replacement estimate',est.cost?money(est.cost):'Unpriced']]);
+    if(record.conflicts.length)sourcesPane.append(node('p',record.conflicts.join(' ')));
     if(record.manufacturer==='Unclassified'||record.type==='Unclassified'){
       const raw=record.sources[0];
-      detailsGroup(body,'Classification review',[['Source manufacturer',get(raw,'manufacturer','make')],['Source device type',get(raw,'device type','type')],['Source model',get(raw,'model')],['Source device name',get(raw,'device name')]]);
+      detailsGroup(sourcesPane,'Classification review',[['Source manufacturer',get(raw,'manufacturer','make')],['Source device type',get(raw,'device type','type')],['Source model',get(raw,'model')],['Source device name',get(raw,'device name')]]);
     }
-    const trace=node('details');trace.append(node('summary','Source references'));
+    const trace=node('div');trace.append(node('h3','Source references'));
     for(const s of record.sources)trace.append(node('p',s.sheet+' · row '+s.row));
-    body.append(trace);
+    sourcesPane.append(trace);
     ui.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {
       once: true

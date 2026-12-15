@@ -318,7 +318,7 @@ export function drawInventory(target, snapshot) {
 }
 
 export async function mountInventory(view, signal, getToken, root) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=navy261215',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
