@@ -73,28 +73,23 @@ const sections = [
     ['Vibration', 'Operating 0.26 GRMS; storage 1.37 GRMS, 5–350 Hz'],
     ['Air quality', 'G1 airborne contaminant classification']
   ]],
-  ['Service and current configuration', '', [
-    ['Warranty / coverage dates', 'Dell’s public page displayed the warranty heading without coverage dates. Exact entitlement and shipping date remain unavailable in this capture.'],
-    ['Current hardware', 'Dell’s factory record is a shipment snapshot. Installed RAM, storage, BIOS version and later upgrades require device inspection.'],
-    ['Factory software entries', 'Complete Dell entries, including provisioning, operating-system, application and driver component identifiers, are preserved below.'],
-    ['Documentation', 'Dell setup/specifications, service manual, regulatory resources and repair guides are available through the source links.']
-  ]]
+
 ];
 
 export function openDellConfiguration(node, ui) {
   const dialog = node('dialog', '', 'dell-configuration');
   const close = node('button', 'Close');
   const print = node('button', 'Print configuration');
-  print.onclick = () => window.print();
+  print.onclick = () => {const closed=[...dialog.querySelectorAll('details:not([open])')].filter(x=>x!==parts&&!parts.contains(x));closed.forEach(x=>x.open=true);window.print();closed.forEach(x=>x.open=false)};
   close.onclick = () => dialog.close();
   dialog.addEventListener('close', () => dialog.remove());
   const actions = node('div', '', 'mdl-actions');
   actions.append(print, close);
   dialog.append(actions, node('h1', 'Dell OptiPlex 3080 Micro'), node('p', 'Service tag 7FM6WC3 · Express service code 16181742387 · Checked December 15, 2026'));
-  dialog.append(node('p', 'Factory-installed components and model specifications are labeled below. Current installed hardware has not been inspected.'));
+  dialog.append(node('p', 'Factory-installed components and model specifications are labeled below. Current hardware and warranty dates are unverified.'));
   const addTable = (heading, rows, source) => {
-    const section = node('section', '', 'it-panel');
-    section.append(node('h2', heading));
+    const section = node('details', '', 'it-panel');section.open=heading==='Factory configuration';
+    section.append(node('summary', heading));
     const table = node('table');
     for (const [label, value] of rows) {
       const row = node('tr');
@@ -116,8 +111,8 @@ export function openDellConfiguration(node, ui) {
   const support = 'https://www.dell.com/support/home/en-us/product-support/servicetag/7FM6WC3/overview';
   addTable('Factory configuration', Object.entries(dellSummary), support);
   for (const [heading, path, rows] of sections) addTable(heading, rows, path ? manualRoot + path : support);
-  const parts = node('section', '', 'it-panel');
-  parts.append(node('h2', 'Complete Dell factory parts record'));
+  const parts = node('details', '', 'it-panel');
+  parts.append(node('summary', 'Original part numbers & quantities · repair reference'));
   const status = node('p', 'Loading Dell parts record…');
   parts.append(status);
   dialog.append(parts);
