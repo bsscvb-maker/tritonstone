@@ -419,25 +419,40 @@ export async function mountRoster(view, signal, {
   const allowed=admin?[...assignment,...hardware]:assignment;
   const uniqueKey=r=>['serial','imei','tag','device'].filter(k=>valid(r[k])&&!/contact|guest|warehouse|reception/i.test(r[k])).map(k=>k+'='+compact(r[k])).join('|');
   let edits={},editTag='',ready=false;
-  const editPath=graphRoot+'/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-inventory-edits.json';
-  async function editToken(write){
-    const token=await getPersonalToken(write);
-    const profile=await graph(graphRoot+'/me/drive?$select=owner',token);
-    if(!profile.ok||!userId||fold((await profile.json()).owner?.user?.id)!==fold(userId))throw Error('Could not verify the signed-in OneDrive owner.');
-    return token;
-  }
-  async function loadEdits(){
+  const sharedPath = name => {
+    if (!driveRoot) throw Error('Connect to IT SharePoint before accessing shared inventory records.');
+    return driveRoot + '/root:/' + [...folderPath, name].map(encodeURIComponent).join('/');
+  };
+  const editFile = 'it-inventory-edits.json';
+  async function loadEdits(token){
     ready=false;
+    edits={};editTag='';
     try{
-      const response=await graph(editPath,await editToken(false));
-      if(response.status===404){edits={};editTag='';ready=true;return}
-      if(!response.ok)throw Error();
+      const response=await graph(sharedPath(editFile),token);
+      if(response.status===404){ready=true;return}
+      if(!response.ok)throw Error('Shared inventory edits returned '+response.status+'.');
       const meta=await response.json();
       const res=await fetch(meta['@microsoft.graph.downloadUrl'],{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
-      if(!res.ok||!meta.eTag)throw Error();
-      const data=await res.json();if(!data.edits||data.owner!==userId)throw Error();
+      if(!res.ok||!meta.eTag)throw Error('Shared inventory edits could not be read.');
+      const data=await res.json();
+      if(!data.edits||typeof data.edits!=='object'||Array.isArray(data.edits))throw Error('Shared inventory edits are invalid.');
       edits=data.edits;editTag=meta.eTag;ready=true;
-    }catch{sourceNotes.push('Private edits unavailable. Check the OneDrive connection.')}
+    }catch(error){sourceNotes.push(error.message)}
+  }
+  async function saveShared(name, data, etag) {
+    const token = await getPersonalToken(true);
+    const path = sharedPath(name);
+    const response = await fetch(path + ':/content' + (etag ? '' : '?@microsoft.graph.conflictBehavior=fail'), {
+      method:'PUT', signal,
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',
+        [etag?'If-Match':'If-None-Match']:etag||'*'},
+      body:JSON.stringify(data)
+    });
+    if(response.status===409||response.status===412)throw Error('Someone updated the shared record. Refresh inventory before retrying.');
+    if(!response.ok)throw Error('SharePoint save failed ('+response.status+'). Check access to the shared Device Inventory folder.');
+    const metadata=await response.json();
+    if(!metadata.eTag)throw Error('SharePoint returned no version. Refresh inventory before editing again.');
+    return metadata.eTag;
   }
   function applyEdits(){
     const keys=records.map(r=>uniqueKey(r)||(admin?'review:'+r.sources.map(s=>[s.sheet,s.row,get(s,'device name'),get(s,'name'),get(s,'location')].join(':')).join('|'):''));
@@ -453,10 +468,8 @@ export async function mountRoster(view, signal, {
   async function persist(r,changes){
     if(!ready||!r.key||Object.keys(changes).some(k=>!allowed.includes(k)))throw Error('Refresh the inventory and check the asset identifier.');
     const next={...edits,[r.key]:{...edits[r.key],...changes}};
-    const token=await editToken(true);
-    const res=await fetch(editPath+':/content',{method:'PUT',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',[editTag?'If-Match':'If-None-Match']:editTag||'*'},body:JSON.stringify({owner:userId,edits:next})});
-    if(!res.ok)throw Error('Save failed ('+res.status+'). Refresh before retrying.');
-    editTag=(await res.json()).eTag;edits=next;ready=!!editTag;
+    editTag=await saveShared(editFile,{edits:next},editTag);
+    edits=next;
   }
   const dellTag=r=>r.manufacturer==='Dell'&&/^[a-z0-9]{7}$/i.test(r.serial);
   function coverage(r){
@@ -1328,11 +1341,11 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     form.append(panes.get('Sources'),actions);
     select('Equipment');
     edit.disabled=preview||loading||!ready||!record.key;
-    message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
+    message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Shared editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
       for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
-      message.textContent='Changes save to your private Triton OneDrive. The shared workbook stays unchanged.';
+      message.textContent='Changes save to your shared Triton Device Inventory folder.';
     };
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true;
@@ -1348,7 +1361,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         }
         if(!Object.keys(changes).length)throw Error('No changes to save.');
         if(openedVersion!==version||loading||preview)throw Error('Inventory changed. Reopen the asset to review the latest values.');
-        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved in your OneDrive.';
+        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to shared Triton inventory.';
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
@@ -1460,15 +1473,15 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   const connectAtt = node('button', 'Connect AT&T sharing link');
   attSection.append(urlField, connectAtt);
   sources.append(attSection);
-  const saveAtt = node('button', 'Save AT&T snapshot privately');
+  const saveAtt = node('button', 'Save shared AT&T snapshot');
   saveAtt.disabled = true;
   attSection.append(saveAtt);
-  const attPath = graphRoot + '/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-att-snapshot.json';
+  const attFileName = 'it-att-snapshot.json';
   async function checkSnapshot() {
     if (!getPersonalToken) return;
     try {
-      const token = await getPersonalToken(false),
-        response = await graph(attPath, token);
+      const token = await getToken(false),
+        response = await graph(sharedPath(attFileName), token);
       if (response.status === 404) {
         attReady = true;
         return;
@@ -1484,8 +1497,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   async function loadAttSnapshot() {
     if (!getPersonalToken) return false;
     try {
-      const token = await getPersonalToken(false),
-        response = await graph(attPath, token);
+      const token = await getToken(false),
+        response = await graph(sharedPath(attFileName), token);
       if (response.status === 404) {
         attReady = true;
         return false;
@@ -1519,21 +1532,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     saveAtt.disabled = true;
     try {
       if (!attReady) throw Error('Refresh the source snapshot before saving to protect existing records.');
-      const token = await getPersonalToken(true);
-      const headers = {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json'
-      };
-      headers[attEtag ? 'If-Match' : 'If-None-Match'] = attEtag || '*';
-      const response = await fetch(attPath + ':/content', {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify(attSnapshot),
-        signal
-      });
-      if (!response.ok) throw Error('AT&T snapshot save failed (' + response.status + ').');
-      attEtag = (await response.json()).eTag;
-      sourceStatus.textContent = 'AT&T snapshot saved privately. Refresh to verify.';
+      attEtag = await saveShared(attFileName, attSnapshot, attEtag);
+      sourceStatus.textContent = 'AT&T snapshot saved to SharePoint. Refresh to verify.';
     } catch (error) {
       sourceStatus.textContent = error.message;
     } finally {
@@ -1608,7 +1608,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   factoryFile.accept = '.csv,.xlsx,.xls';
   factoryFile.setAttribute('aria-label', 'Import Dell factory specifications');
   const factoryStatus = node('p', 'No factory configuration import loaded.');
-  const saveFactory = node('button', 'Save specifications privately');
+  const saveFactory = node('button', 'Save shared specifications');
   saveFactory.disabled = true;
   factorySection.append(factoryFile, factoryStatus, saveFactory);
   if(admin){
@@ -1630,7 +1630,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     };
     updateBatches=showBatches;
   }
-  const factoryPath = graphRoot + '/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-factory-specifications.json';
+  const factoryFileName = 'it-factory-specifications.json';
   factoryFile.onchange = async () => {
     try {
       const file = factoryFile.files[0];
@@ -1663,22 +1663,22 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   async function loadFactory() {
     if (!getPersonalToken) return;
     try {
-      const token = await getPersonalToken(false),
-        response = await graph(factoryPath, token);
+      const token = await getToken(false),
+        response = await graph(sharedPath(factoryFileName), token);
       if (response.status === 404) {
         factoryReady = true;
         return;
       }
-      if (!response.ok) throw Error('Private specifications returned ' + response.status + '.');
+      if (!response.ok) throw Error('Shared specifications returned ' + response.status + '.');
       const metadata = await response.json(),
         download = await fetch(metadata['@microsoft.graph.downloadUrl'], {
           signal,
           credentials: 'omit',
           referrerPolicy: 'no-referrer'
         });
-      if (!download.ok) throw Error('Private specifications download failed.');
+      if (!download.ok) throw Error('Shared specifications download failed.');
       const data = await download.json();
-      if (!data.specifications || typeof data.specifications !== 'object') throw Error('Private specifications file is invalid.');
+      if (!data.specifications || typeof data.specifications !== 'object') throw Error('Shared specifications file is invalid.');
       factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}, ...data.specifications};
       factoryEtag = metadata.eTag;
       factoryReady = true;
@@ -1690,24 +1690,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   saveFactory.onclick = async () => {
     saveFactory.disabled = true;
     try {
-      if (!factoryReady) throw Error('Refresh private specifications before saving to protect existing data.');
-      const token = await getPersonalToken(true);
-      const headers = {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json'
-      };
-      headers[factoryEtag ? 'If-Match' : 'If-None-Match'] = factoryEtag || '*';
-      const response = await fetch(factoryPath + ':/content', {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          specifications: factory
-        }),
-        signal
-      });
-      if (!response.ok) throw Error('Specifications save failed (' + response.status + '). Refresh before retrying.');
-      factoryEtag = (await response.json()).eTag;
-      factoryStatus.textContent = 'Factory specifications saved to your private OneDrive.';
+      if (!factoryReady) throw Error('Refresh shared specifications before saving to protect existing data.');
+      factoryEtag = await saveShared(factoryFileName, {specifications:factory}, factoryEtag);
+      factoryStatus.textContent = 'Factory specifications saved to SharePoint.';
     } catch (error) {
       factoryStatus.textContent = error.message;
     } finally {
@@ -1725,8 +1710,6 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const warm=!savedTime&&!interactive&&takeWarm(owner);
       const tokenRead=Promise.resolve().then(()=>getToken(interactive));
       const primary=warm?warm.catch(()=>tokenRead.then(client.readPrimary)):tokenRead.then(client.readPrimary);
-      const editsRead=loadEdits();
-      const factoryRead=loadFactory();
       const [result,token]=await Promise.all([primary,tokenRead]);
       if(warm&&pendingInventory?.read===warm)pendingInventory=null;
       signal.throwIfAborted();
@@ -1755,7 +1738,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         if(!tabs.some(tab=>fold(tab.name)==='at&t list'))await loadAttSnapshot();
         else await checkSnapshot();
       };
-      await Promise.all([enrich(),factoryRead,editsRead]);
+      await Promise.all([enrich(),loadFactory(),loadEdits(token)]);
       signal.throwIfAborted();
       loading=false;
       rebuild();
