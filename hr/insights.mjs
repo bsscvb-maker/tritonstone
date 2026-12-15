@@ -1,5 +1,5 @@
 import {rosterSeed} from './sample-roster.mjs?v=1';
-const colors = ['#263e96','#47896a','#7e6cb2','#c9615b','#c49b3f','#408ba2'];
+const colors = ['#50bdfe','#47896a','#7e6cb2','#c9615b','#c49b3f','#408ba2'];
 const branches = [...new Set(rosterSeed.map(person => person.branch))].sort();
 const enrollmentStates = ['Complete','In progress','Not started'];
 const plans = ['HDHP','PPO','Waived'];
@@ -96,7 +96,7 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
   for (let step=0;step<=4;step++) {
     const value = max * step / 4;
     const label = percent ? Math.round(value) + '%' : currency ? '$' + Math.round(value / 1000) + 'k' : Math.round(value);
-    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#dce3ee'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#506078','font-size':11},label));
+    chart.append(svg('line',{x1:52,x2:502,y1:y(value),y2:y(value),stroke:'#354e77'}),svg('text',{x:43,y:y(value)+4,'text-anchor':'end',fill:'#b4c8e7','font-size':11},label));
   }
   plotted.forEach((item,index) => {
     const color = palette[index];
@@ -109,7 +109,7 @@ function lineChart(parent,series,{percent=false,currency=false}={}) {
       chart.append(dot);
     });
   });
-  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#506078','font-size':12},label)));
+  labels.forEach((label,index) => chart.append(svg('text',{x:x(index),y:200,'text-anchor':'middle',fill:'#b4c8e7','font-size':12},label)));
   parent.append(chart);
   const legend = el(parent,'div','','ix-legend');
   plotted.forEach((item,index) => {
@@ -142,7 +142,7 @@ function donut(parent,items,center,caption,handler) {
   const wrap = el(parent,'div','','ix-donut-wrap');
   const total = items.reduce((sum,item)=>sum+item.value,0);
   const chart = svg('svg',{viewBox:'0 0 200 200',class:'ix-donut',role:'img','aria-label':items.map(item=>item.label+' '+item.value).join(', ')});
-  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#dce3ee','stroke-width':22}));
+  chart.append(svg('circle',{cx:100,cy:100,r:74,fill:'none',stroke:'#354e77','stroke-width':22}));
   let offset = 0;
   items.forEach((item,index) => {
     const part = total ? item.value / total * 100 : 0;
@@ -150,7 +150,7 @@ function donut(parent,items,center,caption,handler) {
     arc.append(svg('title',{},item.label+' · '+item.value));
     chart.append(arc);offset += part;
   });
-  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#172033'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#506078'},caption));
+  chart.append(svg('text',{x:100,y:101,'text-anchor':'middle','font-size':29,'font-weight':750,fill:'#172033'},center),svg('text',{x:100,y:122,'text-anchor':'middle','font-size':11,fill:'#b4c8e7'},caption));
   wrap.append(chart);
   const legend = el(wrap,'div','','ix-donut-legend');
   items.forEach((item,index) => {
@@ -618,10 +618,10 @@ export function mountWorkflowInsights(parent,section,go) {
   function ring(parent,value,label,tone) {
     const color = tone === 'good' ? '#47896a' : '#c9615b';
     const graphic = svg('svg',{viewBox:'0 0 180 130',class:'ix-gauge',role:'img','aria-label':label+' '+value+'%'});
-    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:'#dce3ee','stroke-width':16,'stroke-linecap':'round'}));
+    graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:'#354e77','stroke-width':16,'stroke-linecap':'round'}));
     graphic.append(svg('path',{d:'M 20 95 A 70 70 0 0 1 160 95',fill:'none',stroke:color,'stroke-width':16,pathLength:100,'stroke-dasharray':value+' 100','stroke-linecap':'round'}));
     graphic.append(svg('text',{x:90,y:90,'text-anchor':'middle',fill:'#172033','font-size':29,'font-weight':700},value+'%'));
-    graphic.append(svg('text',{x:90,y:120,'text-anchor':'middle',fill:'#506078','font-size':11},label));
+    graphic.append(svg('text',{x:90,y:120,'text-anchor':'middle',fill:'#b4c8e7','font-size':11},label));
     parent.append(graphic);
   }
   function showPeople(title,predicate) {
@@ -704,7 +704,7 @@ export function mountWorkflowInsights(parent,section,go) {
       const x=45+index*105;const total=index===0||index===entries.length-1;const color=total?'#263e96':end<start?'#47896a':end===start?'#bda18a':'#c9615b';
       graphic.append(svg('rect',{x,y:y(Math.max(start,end)),width:62,height:Math.max(3,Math.abs(y(end)-y(start))),rx:3,fill:color}));
       const amount=total?end:end-start;
-      graphic.append(svg('text',{x:x+31,y:y(Math.max(start,end))-10,'text-anchor':'middle',fill:'#172033','font-size':14},(amount>0&&!total?'+':'')+'$'+amount+'k'),svg('text',{x:x+31,y:238,'text-anchor':'middle',fill:'#506078','font-size':11},label));
+      graphic.append(svg('text',{x:x+31,y:y(Math.max(start,end))-10,'text-anchor':'middle',fill:'#172033','font-size':14},(amount>0&&!total?'+':'')+'$'+amount+'k'),svg('text',{x:x+31,y:238,'text-anchor':'middle',fill:'#b4c8e7','font-size':11},label));
     });waterfall.append(graphic);
     banner(host,current?'Overtime is the main controllable payroll pressure.':'Prior-month payroll stayed closer to plan.','Review warehouse coverage before the next payroll cycle. Positive cost movements are shown in red, savings in green.',current?'bad':'good');
   }

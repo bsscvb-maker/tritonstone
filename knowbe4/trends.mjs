@@ -61,7 +61,7 @@ export async function printSection(title, subtitle, content, logoUrl) {
       @page{size:letter portrait;margin:.55in}
       *{box-sizing:border-box}
       body{font:10pt/1.4 Arial,sans-serif;color:#18212a;margin:0}
-      header{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #964220;padding-bottom:9pt;margin-bottom:13pt}
+      header{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:2px solid #263e96;padding-bottom:9pt;margin-bottom:13pt}
       header h1{font-size:21pt;margin:0}header p{margin:2pt 0 0;color:#475560}
       header img{width:118px;height:auto}
       h2{margin:12pt 0 4pt;font-size:13pt;break-after:avoid}
@@ -78,7 +78,7 @@ export async function printSection(title, subtitle, content, logoUrl) {
       .kb-trend-column{display:grid;text-align:center;grid-template-rows:18px 85px 20px;min-width:0;font-size:7pt}
       .kb-trend-track{display:flex;align-items:end;border-bottom:1px solid #555}
       .kb-trend-bar{display:block;width:80%;margin:auto auto 0;min-height:1px;background:#38777e;print-color-adjust:exact}
-      .kb-trend-bar-peak{background:#bc5124}
+      .kb-trend-bar-peak{background:#326ae0}
       .kb-season-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:6pt;break-inside:avoid}
       .kb-season-cards>div{display:grid;padding:5pt;border:1px solid #bcc5cc}
       .kb-trend-note{font-size:8pt}

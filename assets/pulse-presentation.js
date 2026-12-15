@@ -2,42 +2,42 @@
 function enhancePulseIssue(html) {
   return html.replace(/<\/body\s*>/i, () => `
 <style>
-:root{color-scheme:dark;--ink:#161311;--panel:#241e19;--cream:#fff4e5;--accent:#ffad6d;--line:#624834}
+:root{color-scheme:dark;--ink:#060f20;--panel:#0b1830;--cream:#f4f8ff;--accent:#61dbff;--line:#438bff}
 body{background:var(--ink);color:var(--cream)}
-header{position:static;background:#191411;border-bottom:1px solid var(--line);padding:16px 4%;gap:12px}
+header{position:static;background:#060f20;border-bottom:1px solid var(--line);padding:16px 4%;gap:12px}
 header strong{font-size:17px;color:var(--accent);margin-right:auto}
 header nav{order:2;width:100%;overflow:auto;flex-wrap:nowrap;padding:3px}
-header button,#nav button{background:#32251c!important;color:var(--cream);white-space:nowrap}
+header button,#nav button{background:#101a38!important;color:var(--cream);white-space:nowrap}
 #nav [aria-current="page"]{background:var(--accent)!important;color:var(--ink)}
 main,.present main{max-width:1360px;padding:clamp(16px,3vw,44px)}
-.hero{background:radial-gradient(ellipse at 90% 0,#754322,transparent 65%),linear-gradient(135deg,#322017,#1b1512);box-shadow:none;border:1px solid var(--line)}
+.hero{background:radial-gradient(ellipse at 90% 0,#1e3984,transparent 65%),linear-gradient(135deg,#101a38,#060f20);box-shadow:none;border:1px solid var(--line)}
 h1,h2,h3{overflow-wrap:anywhere}
 h1,h2{font-family:Georgia,serif;letter-spacing:-.045em}
 h1{font-size:clamp(44px,8vw,110px)}
 h2{font-size:clamp(36px,6vw,76px);margin-bottom:16px}
 .card,details,.speaker{background:var(--panel);border:1px solid var(--line);box-shadow:none;color:var(--cream)}
 .eyebrow,.hero .eyebrow,.gold,.number{color:var(--accent)}
-.muted,.source,.foot{color:#dfcbb9}
-.avatar{background:#4d3220;color:var(--accent)}
-.pill{background:#3c2b20;color:var(--cream)}
-button,a.btn,.hero button{background:#ffad6d;color:#21150d}
-.bar{background:#493529}.bar i,.progress i{background:var(--accent)}
-.progress{background:#4d3628}
+.muted,.source,.foot{color:#68cfff}
+.avatar{background:#101a38;color:var(--accent)}
+.pill{background:#101a38;color:var(--cream)}
+button,a.btn,.hero button{background:#275bd2;color:#68cfff}
+.bar{background:#101a38}.bar i,.progress i{background:var(--accent)}
+.progress{background:#101a38}
 #kpis{display:none}
 .pulse-spotlight{margin:22px 0}
 .pulse-winners,#stars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.pulse-winners article,#stars .award{padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;background:linear-gradient(145deg,#38271d,#241c17)}
+.pulse-winners article,#stars .award{padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;background:linear-gradient(145deg,#101a38,#0b1830)}
 .pulse-winners h3,#stars h3{font-family:Georgia,serif;font-size:clamp(26px,4vw,48px);line-height:1.03;margin:12px 0}
-.pulse-winners p{margin:0;color:#ecc9ae}
+.pulse-winners p{margin:0;color:#68cfff}
 #stars .avatar{display:none}
 .pulse-library ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;padding:0;list-style:none}
-.pulse-library button{width:100%;text-align:left;background:#39291e;color:var(--cream)}
+.pulse-library button{width:100%;text-align:left;background:#101a38;color:var(--cream)}
 .pulse-library button span{color:var(--accent);margin-right:.7em}
 dialog{background:var(--ink);color:var(--cream);border:1px solid var(--line)}
 .present .foot{background:var(--panel)}
 body:not(.present) #main > section{display:block;animation:none;padding-bottom:clamp(26px,6vw,70px)}
 body:not(.present) #main > section + section{border-top:1px solid var(--line);padding-top:clamp(28px,6vw,72px)}
-.pulse-connection{max-width:66ch;color:#ecc9ae;font-size:clamp(1rem,2vw,1.2rem)}
+.pulse-connection{max-width:66ch;color:#68cfff;font-size:clamp(1rem,2vw,1.2rem)}
 body:not(.present) .foot{display:none}
 @media print{body:not(.present) #main > section{break-inside:avoid}}
 @media(max-width:850px){.pulse-winners,#stars{grid-template-columns:repeat(2,minmax(0,1fr))}}
