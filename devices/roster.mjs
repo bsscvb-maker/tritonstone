@@ -212,7 +212,7 @@ function takeWarm(owner){
 export async function mountRoster(view, signal, {
   node,
   getToken,
-  getPersonalToken, account, userId
+  getPersonalToken, account, userId, loadBranches, openDirectory
 }) {
   const ui = node('section', '', 'mdl-roster night');
   const header = node('header', '', 'mdl-header');
@@ -302,6 +302,7 @@ export async function mountRoster(view, signal, {
     nav.append(btn);return btn;
   });
   function go(i,save=true,subset=null){
+    if(i!==2)locationQuery='';
     section=sections[i];scope=subset;limit=8;
     if(save){
       const url=new URL(location.href);url.searchParams.set('inventory',routes[i]);
@@ -571,6 +572,36 @@ export async function mountRoster(view, signal, {
 .night .first-inventory i{display:block;height:12px;margin-top:16px;background:linear-gradient(100deg,#416499,#547db2,#416499);border-radius:9px}
 .night .first-inventory i:nth-child(3){width:76%}.night .first-inventory i:last-child{width:55%}
 `;
+  style.textContent+=`
+.night .directory .site-top input{width:min(100%,350px)}
+.night .directory .site-top{margin-bottom:8px}
+.night .directory .sites{align-items:stretch}
+.night .directory-card{min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #456791;border-radius:16px;background:linear-gradient(145deg,#244575,#162f53);box-shadow:0 7px 16px #091d3a30}
+.night .directory-card:hover{border-color:#68ceff}
+.night .location-heading{padding:13px 15px;display:flex;gap:7px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.night .directory-card .location-heading b{padding:0;color:white;float:none;background:none;font-size:15px}
+.night .location-heading span{color:#b3e6ff;font-size:12px;text-align:right}
+.night .directory-card .branch-map{position:relative;inset:auto;width:100%;height:126px;overflow:hidden;border:0;border-radius:0;display:block;background:#142e50;box-shadow:none;z-index:auto}
+.night .directory-card .branch-map img,.night .directory-card .branch-directions-icon{width:100%;height:100%;object-fit:cover}
+.night .directory-card .branch-directions-label{position:absolute;bottom:9px;right:10px;width:auto;background:#102b50ed;border:1px solid #c4dcff75;border-radius:16px;font-size:12px;padding:0 11px;height:26px;line-height:24px}
+.night .directory-card .branch-photo-credit{font-size:10px;line-height:15px}
+.night .directory-card .location-info{display:grid;gap:5px;padding:14px 16px;overflow-wrap:anywhere}
+.night .directory-card .location-info strong{font-size:17px;line-height:1.3;letter-spacing:0}
+.night .fleet .directory-card button{margin:0;border:0;border-top:1px solid #456791;border-radius:0;transform:none;background:#0c224136}
+.night .fleet .directory-card button.site-card,.night .fleet .directory-card .location-info+.branch-info-button{margin-top:auto}
+.night .fleet .directory-card button:hover{background:#284d84}
+.night .directory-card :focus-visible{outline-offset:-3px}
+.night .directory-card .site-count{margin:0;flex-wrap:wrap}
+.night .directory-card .site-count strong{font-size:26px}
+.night .directory-card .site-count span{font-size:12px;margin-left:auto;color:#8fe7ff}
+.night .fleet .directory-card .branch-info-button{color:#d3ebff;text-align:center;padding:11px;font-weight:650;min-height:44px}
+.night .directory .extra-heading{margin-top:27px}
+.night .location-actions{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+.night .location-actions :is(button,a),.night .location-detail .copy-field{background:#225bb6;color:white;border:0;border-radius:8px;padding:10px 14px;font-size:14px;display:inline-flex;align-items:center;min-height:40px;text-decoration:none}
+.night .location-detail .copy-field{display:flex;margin-top:8px;padding:5px 10px;min-height:30px;font-size:12px;background:#deebff;color:#154c9e}
+@container(max-width:760px){.night .directory .sites{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:470px){.night .directory .sites{grid-template-columns:minmax(0,1fr)}}
+`;
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
@@ -581,6 +612,72 @@ export async function mountRoster(view, signal, {
     const raw=(r.price||fields('replacement cost','replacement price')).replace(/[$,\s]/g,'');
     const cost=Number(raw)>0?Number(raw):0;
     return {due,cost};
+  }
+  // Read the same private directory as Records & Resources. Never delay inventory for it.
+  let branches=[],directoryState=loadBranches?'loading':'off',locationQuery='',requestNumber=0;
+  async function syncBranches(){
+    if(!loadBranches)return;
+    const id=++requestNumber;
+    directoryState='loading';
+    try{
+      const result=await loadBranches(signal);
+      if(signal.aborted||id!==requestNumber)return;
+      branches=result;directoryState='ready';
+    }catch{
+      if(signal.aborted||id!==requestNumber)return;
+      directoryState='failed';
+    }
+    if(mode==='overview'&&['Dashboard','Locations'].includes(section)&&!search.value.trim()){
+      const active=ui.querySelector('.site-top input:focus');
+      const pos=active?.selectionStart;
+      draw();
+      if(active){const input=ui.querySelector('.site-top input');input?.focus({preventScroll:true});input?.setSelectionRange(pos,pos)}
+    }
+  }
+  const aliases=new Map([['ATL','ATL FSC'],['BHAM','BH'],['DFW','DA (DFW)'],['PH / LANSDALE','PH']]);
+  const candidates=new Map([['NOLA','NO'],['NPNS RDC','NN RDC'],['NOLA RDC / THE YARD','NOLA RDC'],['TOE - JSH','TOE']]);
+  function directoryMatch(label){
+    if(!label||label==='Unclassified')return {};
+    const match=code=>branches.filter(b=>compact(b.code)===compact(code));
+    let results=match(label),possible=false;
+    if(!results.length&&aliases.has(label))results=match(aliases.get(label));
+    if(!results.length&&candidates.has(label)){results=match(candidates.get(label));possible=true}
+    return results.length===1?{branch:results[0],possible}:{};
+  }
+  function branchDetails(branch,group,items,possible,inspect){
+    const modal=node('dialog','','operation-dialog mdl-detail location-detail');
+    const head=node('div','','mdl-detail-heading'),title=node('h2',branch.branchName||branch.code);
+    const close=node('button','Close');close.onclick=()=>modal.close();
+    modal.setAttribute('aria-label',title.textContent);
+    head.append(title,close);
+    const content=node('div','','mdl-detail-body');
+    const tools=node('div','','location-actions');
+    if(possible)content.append(node('p','Possible directory match for '+group+'. Confirm the location before using these contact details.'));
+    if(items.length){
+      const inspectButton=node('button','View '+items.length+(items.length===1?' device · ':' devices · ')+group);
+      inspectButton.onclick=()=>{modal.close();inspect()};tools.append(inspectButton);
+    }
+    const map=branch.directions();
+    if(map){
+      const link=node('a','Map & directions');link.href=map.href;link.target='_blank';link.rel='noopener noreferrer';tools.append(link);
+    }
+    if(openDirectory){
+      const open=node('button','Open Branch Directory');open.onclick=()=>{modal.close();openDirectory()};tools.append(open);
+    }
+    content.append(tools);
+    const dl=node('dl');
+    for(const [key,value] of Object.entries(branch.values)){
+      if(!value||key==='Photo URL')continue;
+      const field=node('div'),dd=node('dd',value);
+      if(['Phone','Email','Address','Distribution group','Regional contacts'].includes(key)){
+        const copy=node('button','Copy','copy-field');copy.setAttribute('aria-label','Copy '+key);
+        copy.onclick=async()=>{try{await navigator.clipboard.writeText(value);copy.textContent='Copied'}catch{copy.textContent='Select text to copy'}};
+        dd.append(copy);
+      }
+      field.append(node('dt',key==='Inventory time'?'Inventory scheduling time':key),dd);dl.append(field);
+    }
+    content.append(dl);modal.append(head,content);ui.append(modal);
+    modal.onclose=()=>modal.remove();modal.showModal();
   }
   function dashboard(){
     const root=node('div','','fleet');
@@ -611,26 +708,78 @@ export async function mountRoster(view, signal, {
     function sites(parent,full){
       const panel=add(parent,'div','','directory');
       const top=add(panel,'div','','site-top');
-      add(top,'h2',full?'All locations':'Largest locations');
+      add(top,'h2',full?'Locations & branch directory':'Largest locations');
+      const matched=new Set(),suggested=new Set(),blocks=[];
+      for(const [key] of locations){
+        const {branch,possible}=directoryMatch(key);
+        if(branch)(possible?suggested:matched).add(branch);
+      }
+      let input;
       if(full){
-        const input=add(top,'input');input.type='search';input.placeholder='Filter locations';input.setAttribute('aria-label','Filter locations');
-        input.oninput=()=>{let matches=0;for(const b of grid.children){b.hidden=!compact(b.title).includes(compact(input.value));if(!b.hidden)matches++}empty.hidden=matches>0};
-        add(panel,'small',named(locations)+' location labels, including departments and storage sites. Missing locations are listed separately.');
+        input=add(top,'input');input.type='search';input.placeholder='Find branch, city, contact or code';input.value=locationQuery;
+        input.setAttribute('aria-label','Filter locations');
+        const state=directoryState==='loading'?'Loading branch details…':directoryState==='failed'?'Directory unavailable. Refresh inventory to retry.':branches.length+' directory records · '+matched.size+' matched branches · '+locations.filter(([key])=>directoryMatch(key).possible).length+' possible links';
+        add(panel,'small',named(locations)+' inventory labels · '+state);
       }else button(top,'All '+named(locations)+' locations',()=>go(2),'chip');
       const grid=add(panel,'div','','sites');
       const selected=full?[...locations].sort(([a],[b])=>a.localeCompare(b)):locations.filter(([k])=>k!=='Unclassified').slice(0,4);
-      for(const [key,n] of selected){
-        const items=records.filter(r=>(r.location||'Unclassified')===key);
-        const b=button(grid,'',()=>drill(key,items),'site-card');
-        const name=key==='Unclassified'?'Missing location':key;
-        const mix=counts(items,'type');
-        const title=add(b,'span','','site-name');add(title,'i','','building');add(title,'b',name);
-        const count=add(b,'span','','site-count');add(count,'strong',String(n));add(count,'small',n===1?'device':'devices');
-        stack(b,mix.map(([k,v])=>[k,v,tint(k)]));
-        add(b,'small',mix[0][0]+' · '+mix[0][1]+(mix.length>1?'   + '+(mix.length-1)+' more '+(mix.length===2?'type':'types'):''));
-        b.title=name+'\n'+mix.map(([k,v])=>k+' · '+v).join('\n');
+      function card(host,key,items,branch,possible,only=false){
+        const name=only?branch.code||branch.branchName:key==='Unclassified'?'Missing location':key;
+        const mix=counts(items,'type'),n=items.length;
+        const inspect=()=>drill(name,items);
+        const info=()=>branchDetails(branch,name,items,possible,inspect);
+        const wrapper=add(host,'div','','directory-card');
+        const data=branch?.values||{};
+        const heading=add(wrapper,'div','','location-heading');
+        add(heading,'b',name);
+        add(heading,'span',possible?'Possible match':data.Status==='Closed'?'Closed':data.Region||data.Type||(directoryState==='loading'?'Loading…':''));
+        if(branch){
+          const photo=branch.directions();if(photo)wrapper.append(photo);
+          const description=add(wrapper,'div','','location-info');
+          add(description,'strong',branch.branchName);
+          if(full){
+            const address=[data.Address,data.City,data.State].filter(Boolean).join(', ');
+            if(address)add(description,'small',address);
+            if(data.Manager||data.Contact)add(description,'span',data.Manager||data.Contact);
+            if(data.Phone)add(description,'small',data.Phone);
+          }
+        }else if(full&&directoryState==='ready')add(wrapper,'small',key==='Unclassified'?'No location on the equipment record':'No confirmed directory match','location-info');
+        if(only)add(wrapper,'small','No matched inventory group','location-info');
+        else{
+          const b=button(wrapper,'',inspect,'site-card');
+          const count=add(b,'span','','site-count');add(count,'strong',String(n));add(count,'small',n===1?'device':'devices');
+          add(count,'span','View equipment');
+          stack(b,mix.map(([k,v])=>[k,v,tint(k)]));
+          add(b,'small',mix[0][0]+' · '+mix[0][1]+(mix.length>1?'   + '+(mix.length-1)+' more '+(mix.length===2?'type':'types'):''));
+          b.title=name+'\n'+mix.map(([k,v])=>k+' · '+v).join('\n');
+          b.setAttribute('aria-label','View equipment for '+name+' · '+n+' devices');
+        }
+        if(branch)button(wrapper,possible?'Review possible match':'Branch details',info,'branch-info-button').setAttribute('aria-label','Branch details for '+name);
+        if(!branch&&openDirectory&&full)button(wrapper,'Open Branch Directory',openDirectory,'branch-info-button');
+        blocks.push([wrapper,compact([name,branch?.branchName,...Object.values(data)].join(' '))]);
       }
-      const empty=add(panel,'p','No matching locations.');empty.hidden=true;
+      for(const [key] of selected){
+        const items=records.filter(r=>(r.location||'Unclassified')===key);
+        const {branch,possible}=directoryMatch(key);
+        card(grid,key,items,branch,possible);
+      }
+      if(full){
+        const extras=branches.filter(b=>!matched.has(b)&&!suggested.has(b));
+        let extra,more;
+        if(extras.length){
+          extra=add(panel,'h2','Directory only','extra-heading');
+          more=add(panel,'div','','sites');
+          for(const branch of extras)card(more,'',[],branch,false,true);
+        }
+        const empty=add(panel,'p','No matching locations.');
+        input.oninput=()=>{
+          locationQuery=input.value;const query=compact(locationQuery);
+          for(const [block,terms] of blocks)block.hidden=!terms.includes(query);
+          if(extra)extra.hidden=more.hidden=!blocks.some(([b])=>b.parentElement===more&&!b.hidden);
+          empty.hidden=blocks.some(([b])=>!b.hidden);
+        };
+        input.oninput();
+      }
     }
     if(section==='Locations'){cards.remove();sites(root,true);return}
     if(section==='Dashboard'){
@@ -1253,6 +1402,7 @@ export async function mountRoster(view, signal, {
   async function load(interactive = false) {
     if(refresh.disabled)return;
     loading=true;refresh.disabled=true;
+    void syncBranches();
     const savedTime=primaryAt;
     let received=false;
     freshness.textContent=records.length?'Last read · '+dateText(primaryAt)+' · Checking for updates…':'Connecting to the inventory workbook…';
