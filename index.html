@@ -1437,6 +1437,10 @@ async function renderDashboard(view) {
   });
   workspace.append(modules);
   dashboard.append(hero, metrics, attention, workspace);
+  if(canViewToddFiles){
+    const queue=node('section','','operations-attention');queue.append(node('h2','My priority work queue'));const content=node('div');content.append(node('p','Loading private initiatives…'));queue.append(content);hero.after(queue);
+    (async()=>{try{const token=await operationsToken();const data=await readOperations(null,token,signal,'todd-accomplishments.json');if(signal.aborted)return;content.replaceChildren();const rank={'In progress':0,'Awaiting external dependency':1,'Scoping':2,'Needs confirmation':3};const items=data.records.filter(r=>Object.hasOwn(rank,r.state)).sort((a,b)=>rank[a.state]-rank[b.state]||String(b.date).localeCompare(String(a.date)));if(!items.length)content.append(node('p','No open initiatives.'));for(const [state,label] of [['In progress','1 · Active work'],['Awaiting external dependency','2 · External dependencies'],['Scoping','3 · Planning & scoping'],['Needs confirmation','4 · Review status']]){const group=items.filter(r=>r.state===state);if(!group.length)continue;const details=document.createElement('details');details.open=state==='In progress';details.append(node('summary',label+' ('+group.length+')'));for(const item of group){const button=node('button','','attention-row');button.append(node('strong',item.title),node('small',item.state));button.onclick=()=>go('Accomplishments & Reviews');details.append(button);}content.append(details);}}catch(e){if(!signal.aborted)content.replaceChildren(node('p','Private work queue unavailable. Open Performance & Business Impact to retry.'));}})();
+  }
   view.append(dashboard);
   try{
     const token=await operationsToken();const result=await Promise.allSettled(metricDefinitions.map(([,name])=>readOperations(name,token,signal)));
