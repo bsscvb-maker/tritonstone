@@ -128,10 +128,10 @@ nav button.brand:hover:not(.active){background:#15294b}
 
 .microsoft-mark{display:grid;grid-template-columns:repeat(2,7px);gap:1px;flex:none}
 .microsoft-mark span{width:7px;height:7px}
-.microsoft-mark span:nth-child(1){background:#275bd2}
-.microsoft-mark span:nth-child(2){background:#116958}
-.microsoft-mark span:nth-child(3){background:#2856bd}
-.microsoft-mark span:nth-child(4){background:#275bd2}
+.microsoft-mark span:nth-child(1){background:#f25022}
+.microsoft-mark span:nth-child(2){background:#7fba00}
+.microsoft-mark span:nth-child(3){background:#00a4ef}
+.microsoft-mark span:nth-child(4){background:#ffb900}
 
 .accounts-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .accounts-controls,.accounts-layout-controls{display:flex;align-items:center;gap:8px}
@@ -801,6 +801,20 @@ button.primary,.primary,.login .login-card .microsoft-login,.login-card button,.
 .module-construction-display strong{color:#c7e8ff;text-shadow:0 0 12px #3d83ed85}
 dialog.triton-priority-modal{background:var(--triton-panel);border-color:#4574d9;color:#fff}
 }
+
+/* Status colors stay distinct from navigation and selection. */
+@media screen{
+body .hr-insights .ix-outcome.ix-negative,body .hr-insights .ix-negative{background:#421f35!important;border-color:#c86079!important;color:#ffadbc!important}
+body .hr-insights .ix-outcome.ix-positive,body .hr-insights .ix-positive{background:#103a39!important;border-color:#299e90!important;color:#7ceacd!important}
+body .inventory-report .inv-bar-negative{background:#fc7f98}
+body .inventory-report .inv-bar-positive{background:#43e2b1}
+body .kb-trend-bar{background:#628bff}
+body .kb-trend-bar-peak{background:#50dcff}
+body .kb-location-chart-row .kb-location-bar-low{accent-color:#ff859e}
+body .speedship-alert{border-color:#ffce70;background:#101e39}
+body .speedship-alert h2{color:#ffdf91}
+}
+@media print{body,main,body .card,body section,body article,body table,body th,body td,body header{background:white!important;color:#131e36!important}body :is(h1,h2,h3,h4,p,li,small,dt,dd,strong,span,a){color:#131e36!important}}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=navy261215"></script><script>const el = id => document.getElementById(id);
 const published = new Date(document.lastModified);
 if (location.hostname === 'bsscvb-maker.github.io' && Number.isFinite(published.getTime())) {
