@@ -1611,9 +1611,14 @@ let newsletterActive;
 
 function selectRoute() {
   const hrRoute = 'HR: ' + new URLSearchParams(location.search).get('hr');
-  const route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
+  let route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
     ? hrRoute : location.pathname===new URL('devices/',portalRoot).pathname&&new URLSearchParams(location.search).get('inventory')==='management'
       ? 'Asset Management' : routeNames.get(location.pathname) ?? 'Dashboard';
+  const legacy = new Map([['Daily Work','Task Tracker'],['People & Training','Employee Onboarding & Offboarding'],['Records & Resources','Asset Management']]);
+  if(legacy.has(route)){
+    route=legacy.get(route);
+    history.replaceState(history.state,'',new URL(routes.get(route),portalRoot));
+  }
   rotateWorkspacePhoto(location.pathname);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
@@ -1651,32 +1656,7 @@ async function getSharePointToken(interactive) {
           return result.accessToken;
         }
 
-const collectionHubs = {
-  'Daily Work': {
-    description: 'Open your work queue or check shipments and arrival dates.',
-    folders: [
-      ['Task Tracker', 'Task Tracker', 'Review priorities, due dates, and assigned work.', 'tasks'],
-      ['Shipment Tracker', 'Shipment Tracker', 'Track ocean containers and incoming and outgoing SpeedShip shipments.', 'shipments']
-    ]
-  },
-  'People & Training': {
-    description: 'Manage staff transitions and review security training.',
-    folders: [
-      ['Onboarding & Offboarding', 'Employee Onboarding & Offboarding', 'Track equipment, access, and documents for staff transitions.', 'onboarding'],
-      ['KnowBe4', 'KnowBe4', 'Review campaign completion, location results, and winners.', 'training']
-    ]
-  },
-  'Records & Resources': {
-    description: 'Manage equipment and locations or compare annual inventory counts.',
-    folders: [
-      ['Asset Management', 'Asset Management', 'IT assets, branch locations and replacement planning.', 'devices'],
-      ['Inventory', 'Inventory', 'Annual inventory comparisons by branch and category.', 'inventory'],
-
-    ]
-  }
-};
-
-function renderCollectionHub(view, title, {description, folders} = collectionHubs[title]) {
+function renderCollectionHub(view, title, {description, folders}) {
   const page = node('section', '', 'records-hub');
   const hero = node('header', '', 'records-hub-heading');
   hero.append(node('h1', title), node('p', description));
@@ -2546,17 +2526,14 @@ function render() {
   const collectionRoute = {
     'Club Records':'Standard Operating Procedures', 'Device Setup Queue':'Device Inventory', 'Shipping ETA':'Shipment Tracker'
   }[current] || current;
-  const parentHub = Object.keys(collectionHubs).find(name =>
-    collectionHubs[name].folders.some(([, route]) => route === collectionRoute)
-  );
   const resourcesLink=['Employee Resources','Standard Operating Procedures'].includes(collectionRoute);
   const personalFiles = !resourcesLink&&(current==='Files - Todd'||toddFilesHub.folders.some(([,route])=>route===current));
   const canViewToddFiles = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com';
   const assetChild=collectionRoute==='Device Inventory';
-  const activeModule=personalFiles||(resourcesLink&&canViewToddFiles)?'Files - Todd':assetChild?'Records & Resources':parentHub||current;
+  const activeModule=personalFiles||(resourcesLink&&canViewToddFiles)?'Files - Todd':assetChild?'Asset Management':collectionRoute;
   function navButton(name) {
-    const label = {'Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
-    const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
+    const label = {'Employee Onboarding & Offboarding':'Onboarding & Offboarding','Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
+    const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Asset Management':'▧', 'Employee Onboarding & Offboarding':'☷', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     const icon = node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
@@ -2586,9 +2563,9 @@ function render() {
     const groupLabel=label=>{
       const h=node('div',label,'portal-group-label');h.setAttribute('role','heading');h.setAttribute('aria-level','2');return h;
     };
-    nav.replaceChildren(brand,navButton('Dashboard'),groupLabel('Company'),...Object.keys(collectionHubs).map(navButton),
-      navButton('HR: Overview'),
-      ...(canViewToddFiles?[groupLabel('My Workspace'),navButton('Files - Todd')]:[]));
+    nav.replaceChildren(brand,navButton('Dashboard'),groupLabel('Company'),
+      ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Inventory'].map(navButton),
+      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'));
   }
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
@@ -2629,7 +2606,7 @@ function render() {
       });
     return;
   }
-  const backTarget=assetChild?'Asset Management':resourcesLink&&canViewToddFiles?'Files - Todd':parentHub;
+  const backTarget=assetChild?'Asset Management':resourcesLink&&canViewToddFiles?'Files - Todd':null;
   if (backTarget && current !== 'Shipping ETA') {
     const back = node('button', backTarget==='Files - Todd'?'Todd Files':backTarget, 'records-hub-back');
     back.onclick = () => go(backTarget);
@@ -2642,8 +2619,7 @@ function render() {
   if (construction.has(current)) {
     appendConstructionNotice(view);
   }
-  if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
-  else if(current==='Asset Management'){
+  if(current==='Asset Management'){
     renderCollectionHub(view,'Asset Management',{
       description:'IT equipment, assignments, branch information and lifecycle planning.',
       folders:[
@@ -3941,9 +3917,8 @@ updateTritonActivity();
     "Employee Onboarding & Offboarding": "Track employee transitions, equipment, access, and required documents.",
     "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
     "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures.",
-    "Records & Resources": "Open Asset Management and annual inventory comparisons.",
-    "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
-    "People & Training": "Open employee transition checklists and security training reports.",
+    "Asset Management": "View IT assets, locations and lifecycle reports.",
+    "Onboarding & Offboarding": "Open employee transition checklists.",
     "Todd Files": "Open your private documents and training certificates."
   };
   const selector = "button:not(.brand)";
