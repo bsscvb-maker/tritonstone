@@ -967,6 +967,10 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       function card(host,key,items,branch,possible,only=false){
         const name=only?branch.code||branch.branchName:key==='Unclassified'?'Missing location':key;
         const mix=counts(items,'category'),n=items.length;
+        const unassigned=items.filter(asset=>!valid(asset.person) ||
+          /^(unassigned|available|spare|in stock|open)$/i.test(asset.person.trim()));
+        const available=unassigned.filter(asset=>!asset.sources.some(source=>
+          /reserved|in transit|repair|retired|disposed|lost|stolen|recycl|damaged|unavailable|decommission/i.test(get(source,'status'))));
         const inspect=()=>drill(name,items);
         const info=()=>branchDetails(branch,name,items,possible,inspect);
         const wrapper=add(host,'div','','directory-card');
@@ -994,6 +998,13 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           add(b,'small',mix[0][0]+' · '+mix[0][1]+(mix.length>1?'   + '+(mix.length-1)+' more '+(mix.length===2?'type':'types'):''));
           b.title=name+'\n'+mix.map(([k,v])=>k+' · '+v).join('\n');
           b.setAttribute('aria-label','View equipment for '+name+' · '+n+' devices');
+        }
+        if(!only){
+          add(wrapper,'small',`${n-unassigned.length} assigned · ${unassigned.length} unassigned`,'location-info');
+          const free=button(wrapper,`${available.length} available equipment`,
+            ()=>drill(name+' · Available equipment',available),'branch-info-button');
+          free.disabled=available.length===0;
+          free.setAttribute('aria-label',`View ${available.length} available devices at ${name}`);
         }
         if(branch)button(wrapper,possible?'Review possible match':'Branch details',info,'branch-info-button').setAttribute('aria-label','Branch details for '+name);
         blocks.push([wrapper,compact([name,branch?.branchName,...Object.values(data)].join(' '))]);
