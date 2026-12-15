@@ -2697,7 +2697,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=sky261215', portalRoot))
+    import(new URL('devices/roster.mjs?v=instant261215', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, getToken: getSharePointToken, getPersonalToken: operationsToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
@@ -4178,6 +4178,12 @@ function startSession(account, expires) {
   clearTimeout(sessionTimer);
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
+  if(current!=='Device Inventory'){
+    import(new URL('devices/roster.mjs?v=instant261215',portalRoot)).then(({warmInventory})=>{
+      if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
+        warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
+    }).catch(()=>{});
+  }
   void loadNovemberPulse().catch(() => {});
   startSpeedShipAlerts(account);
 }

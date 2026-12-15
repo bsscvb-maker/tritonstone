@@ -123,6 +123,92 @@ async function parse(bytes, required = true) {
 
 
 
+// Share only the pending primary read within the authenticated session.
+let pendingInventory=null,lastInventory=null;
+if(typeof window!=='undefined')window.addEventListener('triton-session-ended',()=>{
+  pendingInventory?.controller.abort();
+  pendingInventory=null;lastInventory=null;
+});
+function workbookClient(signal){
+  let driveRoot;
+  function graph(url, token) {
+    if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
+    return fetch(url, {
+      signal,
+      cache: 'no-store',
+      headers: {
+        Authorization: 'Bearer ' + token
+      }
+    });
+  }
+  async function downloadWorkbook(metadata, token) {
+    let url = metadata['@microsoft.graph.downloadUrl'];
+    if (!url) {
+      const response = await graph(graphRoot + '/drives/' + encodeURIComponent(metadata.parentReference.driveId) + '/items/' + encodeURIComponent(metadata.id), token);
+      if (!response.ok) throw Error('Workbook metadata unavailable (' + response.status + ').');
+      url = (await response.json())['@microsoft.graph.downloadUrl'];
+    }
+    if (!url || new URL(url).protocol !== 'https:') throw Error('No secure workbook download available.');
+    const response = await fetch(url, {
+      signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw Error('Workbook download failed (' + response.status + ').');
+    return parse(await response.arrayBuffer(), false);
+  }
+  async function resolveWorkbook(token) {
+    const response = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
+    if (!response.ok) throw Error('IT SharePoint site returned ' + response.status + '.');
+    const site = await response.json();
+    let url = graphRoot + '/sites/' + encodeURIComponent(site.id) + '/drives?$select=id,webUrl';
+    while (url) {
+      const response = await graph(url, token);
+      if (!response.ok) throw Error('SharePoint libraries returned ' + response.status + '.');
+      const data = await response.json();
+      const library = data.value.find(item => item.webUrl && fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/, '')) === fold(libraryPath));
+      if (library) {
+        driveRoot = graphRoot + '/drives/' + encodeURIComponent(library.id);
+        return driveRoot + '/root:/' + [...folderPath, workbookName].map(encodeURIComponent).join('/');
+      }
+      url = data['@odata.nextLink'];
+    }
+    throw Error('IT Shared Documents is unavailable.');
+  }
+
+  async function readPrimary(token){
+    const endpoint=await resolveWorkbook(token);
+    const response=await graph(endpoint, token);
+    if(!response.ok)throw Error('MDL workbook returned '+response.status+'.');
+    const metadata=await response.json();
+    const next=await downloadWorkbook(metadata,token);
+    if(!next.some(tab=>fold(tab.name)==='mdl'&&tab.records.length))throw Error('The MDL sheet has no inventory rows.');
+    return {next,driveRoot,name:metadata.name,url:metadata.webUrl,readAt:Date.now()};
+  }
+  return {readPrimary,downloadWorkbook,graph};
+}
+export function warmInventory({account,userId,getToken}){
+  if(!account||!userId)return;
+  const controller=new AbortController();
+  const owner=userId+':'+fold(account);
+  const entry={owner,controller,until:Date.now()+60000};
+  pendingInventory=entry;
+  const clear=()=>{if(pendingInventory===entry)pendingInventory=null};
+  setTimeout(()=>{if(pendingInventory===entry)pendingInventory=null},60000);
+  import(parserUrl).catch(()=>{});
+  entry.read=Promise.resolve().then(()=>getToken(false)).then(token=>{
+    controller.signal.throwIfAborted();
+    return workbookClient(controller.signal).readPrimary(token);
+  });
+  entry.read.catch(clear);
+}
+function takeWarm(owner){
+  const item=pendingInventory;
+  if(!item||item.owner!==owner||Date.now()>item.until)return null;
+  return item.read;
+}
+
 export async function mountRoster(view, signal, {
   node,
   getToken,
@@ -192,7 +278,7 @@ export async function mountRoster(view, signal, {
     limit = 8,
     mode = 'overview',
     sourceNotes = [],
-    workbookEndpoint, driveRoot, attSource = null,
+    driveRoot, attSource = null,
     attToken = null,
     factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}},
     factoryEtag = null,
@@ -291,10 +377,34 @@ export async function mountRoster(view, signal, {
     ...Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]))
   });
 
-  function rebuild() { scope=null;limit=8;
-    const current = Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]));
-    records = mergeAssets(tabs.filter(tab => activeSheets.has(fold(tab.name))).flatMap(tab => tab.records));
+  const owner=userId&&account?userId+':'+fold(account):'';
+  const freshness=node('div','','inventory-freshness');
+  freshness.setAttribute('role','status');
+  universal.append(freshness);
+  const dateText=time=>new Date(time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
+  let primaryAt=0,preview=false,version=0;
+  function restore(){
+    if(!owner||!lastInventory||lastInventory.owner!==owner||Date.now()-lastInventory.time>15*60000)return;
+    records=lastInventory.items;primaryAt=lastInventory.time;preview=true;
+    sourceNotes=['Previous view from this sign-in'];
+    prepareControls();
+    freshness.textContent='Last read · '+dateText(primaryAt)+' · Checking for updates…';
+  }
+  function remember(){
+    if(!owner||preview||!records.length||!primaryAt||signal.aborted)return;
+    lastInventory={owner,time:primaryAt,items:records};
+  }
+  const rowId=r=>r.sources[0].sheet+'|'+r.sources[0].row+'|'+(r.serial||r.tag||r.device);
+  function rebuild(){
+    const next=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records));
+    if(!next.length)return;
+    records=next;
+    version++;
     applyEdits();updateBatches();
+    prepareControls();
+  }
+  function prepareControls(){
+    const current = Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]));
     for (const key of ['location', 'type', 'manufacturer']) options(selectors[key], 'All ' + ({
       type: 'device families',
       manufacturer: 'manufacturers',
@@ -454,6 +564,13 @@ export async function mountRoster(view, signal, {
 @container(max-width:680px){.night .command,.night .attention{grid-template-columns:1fr}.night .sites{grid-template-columns:repeat(2,minmax(0,1fr))}.night .fleet .core{min-height:190px}.night .mdl-header{scroll-margin-top:220px}.night .server{max-width:115px;bottom:10%}.night .fleet .mix{padding:12px 7px}.night .fleet .column{font-size:10px}.night .fleet .site-card{padding:11px}.night .site-name b{font-size:13px}.night .it-tabs button{flex:1 1 30%;font-size:12px;padding:8px 5px}.night .attention button{padding:7px 14px}.night .fleet .chip{font-size:12px}}
 @container(max-width:365px){.night .sites{grid-template-columns:1fr}.night .it-tabs button{flex-basis:43%}.night .columns{gap:1px}}
 }`;
+  style.textContent+=`
+.night .inventory-freshness{margin:5px 2px 0;font:500 12px/1.45 system-ui;color:#cee4ff}
+.night .first-inventory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+.night .first-inventory div{padding:22px;background:#22416b;border-radius:15px;color:white}
+.night .first-inventory i{display:block;height:12px;margin-top:16px;background:linear-gradient(100deg,#416499,#547db2,#416499);border-radius:9px}
+.night .first-inventory i:nth-child(3){width:76%}.night .first-inventory i:last-child{width:55%}
+`;
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
@@ -471,7 +588,7 @@ export async function mountRoster(view, signal, {
     const add=(parent,tag,txt='',cls='')=>{const el=node(tag,txt,cls);parent.append(el);return el};
     const button=(parent,label,fn,cls='')=>{const b=add(parent,'button',label,cls);b.onclick=fn;return b};
     const drill=(title,items)=>{
-      go(4,true,{title,items:new Set(items)});
+      go(4,true,{title,items:new Set(items.map(rowId))});
     };
     const types=counts(records,'type'),locations=counts(records,'location'),brands=counts(records,'manufacturer');
     const named=values=>values.filter(([k])=>k!=='Unclassified').length;
@@ -628,11 +745,16 @@ export async function mountRoster(view, signal, {
     sources.hidden=searching||mode!=='sources';
     explorer.hidden=!results;
     controls.hidden=mode!=='assets';
-    const visible=filterAssets(scope&&!searching?records.filter(r=>scope.items.has(r)):records,filters());
+    const visible=filterAssets(scope&&!searching?records.filter(r=>scope.items.has(rowId(r))):records,filters());
+    if(visible.length&&limit>visible.length)limit=Math.ceil(visible.length/8)*8;
     status.textContent=results?(scope&&!searching?scope.title+' · ':'')+visible.length+' matching assets':'';
     if(loading&&!records.length){
-      status.textContent='Loading current inventory sources…';
-      overview.replaceChildren(node('p','Reading workbooks and matching assets…'));
+      status.textContent=searching?'Search ready. Matches will appear as inventory arrives.':'';
+      const welcome=node('div','','first-inventory');
+      for(const name of ['Equipment','Manufacturers','Locations']){
+        const block=node('div');block.append(node('strong',name),node('i'),node('i'),node('i'));welcome.append(block);
+      }
+      overview.replaceChildren(welcome);
       return;
     }
     if(!overview.hidden)dashboard();
@@ -672,6 +794,7 @@ export async function mountRoster(view, signal, {
   }
 
   function showDetails(record) {
+    const openedVersion=version;
     const dialog = node('dialog', '', 'operation-dialog mdl-detail'),
       head = node('div', '', 'mdl-detail-heading'),
       title = node('h2', record.title),
@@ -740,8 +863,8 @@ export async function mountRoster(view, signal, {
     if(panes.has('Dell configuration'))form.append(panes.get('Dell configuration'));
     form.append(panes.get('Sources'),actions);
     select('Equipment');
-    edit.disabled=!ready||!record.key;
-    message.textContent=!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
+    edit.disabled=preview||loading||!ready||!record.key;
+    message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
       for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
@@ -760,7 +883,8 @@ export async function mountRoster(view, signal, {
           changes[k]=v||(['type','manufacturer'].includes(k)?'Unclassified':'');
         }
         if(!Object.keys(changes).length)throw Error('No changes to save.');
-        await persist(record,changes);dialog.close();rebuild();status.textContent='Changes saved in your OneDrive.';
+        if(openedVersion!==version||loading||preview)throw Error('Inventory changed. Reopen the asset to review the latest values.');
+        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved in your OneDrive.';
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
@@ -806,51 +930,8 @@ export async function mountRoster(view, signal, {
     dialog.showModal();
   }
 
-  function graph(url, token) {
-    if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
-    return fetch(url, {
-      signal,
-      cache: 'no-store',
-      headers: {
-        Authorization: 'Bearer ' + token
-      }
-    });
-  }
-  async function downloadWorkbook(metadata, token) {
-    let url = metadata['@microsoft.graph.downloadUrl'];
-    if (!url) {
-      const response = await graph(graphRoot + '/drives/' + encodeURIComponent(metadata.parentReference.driveId) + '/items/' + encodeURIComponent(metadata.id), token);
-      if (!response.ok) throw Error('Workbook metadata unavailable (' + response.status + ').');
-      url = (await response.json())['@microsoft.graph.downloadUrl'];
-    }
-    if (!url || new URL(url).protocol !== 'https:') throw Error('No secure workbook download available.');
-    const response = await fetch(url, {
-      signal,
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      cache: 'no-store'
-    });
-    if (!response.ok) throw Error('Workbook download failed (' + response.status + ').');
-    return parse(await response.arrayBuffer(), false);
-  }
-  async function resolveWorkbook(token) {
-    const response = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
-    if (!response.ok) throw Error('IT SharePoint site returned ' + response.status + '.');
-    const site = await response.json();
-    let url = graphRoot + '/sites/' + encodeURIComponent(site.id) + '/drives?$select=id,webUrl';
-    while (url) {
-      const response = await graph(url, token);
-      if (!response.ok) throw Error('SharePoint libraries returned ' + response.status + '.');
-      const data = await response.json();
-      const library = data.value.find(item => item.webUrl && fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/, '')) === fold(libraryPath));
-      if (library) {
-        driveRoot = graphRoot + '/drives/' + encodeURIComponent(library.id);
-        return driveRoot + '/root:/' + [...folderPath, workbookName].map(encodeURIComponent).join('/');
-      }
-      url = data['@odata.nextLink'];
-    }
-    throw Error('IT Shared Documents is unavailable.');
-  }
+  const client=workbookClient(signal);
+  const {graph,downloadWorkbook}=client;
   async function findAtt(token) {
     const searchUrl = driveRoot + "/root/search(q='AT%26T')?$select=id,name,webUrl,parentReference,lastModifiedDateTime";
     const response = await graph(searchUrl, token);
@@ -1170,41 +1251,65 @@ export async function mountRoster(view, signal, {
     }
   };
   async function load(interactive = false) {
-    loading=true;refresh.disabled = true;
-    status.textContent = 'Loading current inventory sources…';
+    if(refresh.disabled)return;
+    loading=true;refresh.disabled=true;
+    const savedTime=primaryAt;
+    let received=false;
+    freshness.textContent=records.length?'Last read · '+dateText(primaryAt)+' · Checking for updates…':'Connecting to the inventory workbook…';
     try {
-      const token = await getToken(interactive);
-      workbookEndpoint ||= await resolveWorkbook(token);
-      const response = await graph(workbookEndpoint, token);
-      if (!response.ok) throw Error('MDL workbook returned ' + response.status + '.');
-      const metadata = await response.json();
-      const next = await downloadWorkbook(metadata, token);
-      if (!next.some(tab => fold(tab.name) === 'mdl')) throw Error('The source workbook has no MDL sheet.');
-      tabs = setTabs(next, metadata.name);
-      source.href = metadata.webUrl;
-      source.hidden = false;
-      sourceNotes = ['MDL and Device Inventory loaded'];
-      try {
-        attSource ||= await findAtt(token);
-        if (attSource) {
-          await attachAtt(await downloadWorkbook(attSource, attToken || token), attSource.name);
-          attLink.href = attSource.webUrl;
-          attLink.hidden = false;
-        } else sourceNotes.push('AT&T workbook connection needed');
-      } catch (error) {
-        sourceNotes.push(error.message);
-      }
-      if (!tabs.some(tab => fold(tab.name) === 'at&t list')) await loadAttSnapshot();
-      else await checkSnapshot();
-      await Promise.all([loadFactory(),loadEdits()]);
+      const warm=!savedTime&&!interactive&&takeWarm(owner);
+      const tokenRead=Promise.resolve().then(()=>getToken(interactive));
+      const primary=warm?warm.catch(()=>tokenRead.then(client.readPrimary)):tokenRead.then(client.readPrimary);
+      const editsRead=loadEdits();
+      const factoryRead=loadFactory();
+      const [result,token]=await Promise.all([primary,tokenRead]);
+      if(warm&&pendingInventory?.read===warm)pendingInventory=null;
       signal.throwIfAborted();
+      driveRoot=result.driveRoot;
+      const fresh=setTabs(result.next,result.name);
+      const oldAtt=tabs.filter(t=>fold(t.name)==='at&t list');
+      tabs=fresh.some(t=>fold(t.name)==='at&t list')?fresh:fresh.concat(oldAtt);
+      source.href=result.url;source.hidden=false;
+      primaryAt=result.readAt;
+      sourceNotes=['MDL and Device Inventory loaded'];
+      preview=false;
+      received=true;
       rebuild();
-      sourceStatus.textContent = sourceNotes.join(' · ');
-    } catch (error) {
-      if (!signal.aborted) status.textContent = error.message;
+      if(!savedTime)remember();
+      freshness.textContent='Inventory · '+dateText(primaryAt)+' · Updating supplemental records…';
+      const enrich=async()=>{
+        try {
+          attSource ||= await findAtt(token);
+          if(attSource){
+            const data=await downloadWorkbook(attSource,attToken||token);
+            signal.throwIfAborted();
+            await attachAtt(data,attSource.name);
+            attLink.href=attSource.webUrl;attLink.hidden=false;
+          }else sourceNotes.push('AT&T workbook connection needed');
+        }catch(error){sourceNotes.push(error.message)}
+        if(!tabs.some(tab=>fold(tab.name)==='at&t list'))await loadAttSnapshot();
+        else await checkSnapshot();
+      };
+      await Promise.all([enrich(),factoryRead,editsRead]);
+      signal.throwIfAborted();
+      loading=false;
+      rebuild();
+      remember();
+      sourceStatus.textContent=sourceNotes.join(' · ');
+      freshness.textContent='Inventory updated · '+dateText(primaryAt)+(sourceNotes.some(x=>/multiple|needed|unavailable|failed/i.test(x))?' · Check Sources & specifications':'');
+    } catch(error){
+      if(signal.aborted)return;
+      if(!received&&/\b(401|403)\b/.test(error.message)){
+        records=[];tabs=[];preview=false;primaryAt=0;
+        lastInventory=null;
+        list.replaceChildren();
+        ui.querySelectorAll('dialog').forEach(d=>d.close());
+      }
+      freshness.textContent=records.length?'Refresh incomplete · Showing inventory from '+dateText(primaryAt||savedTime):'Inventory unavailable';
+      status.textContent=error.message;
     } finally {
-      loading=false;refresh.disabled = false;
-      if(!records.length)overview.replaceChildren(node('p','No inventory loaded. Check Sources & specifications or refresh inventory.'));
+      loading=false;refresh.disabled=false;
+      if(!records.length)overview.replaceChildren(node('p','Check Sources & specifications or refresh inventory.'));
     }
   }
   refresh.onclick = () => load();
@@ -1234,5 +1339,6 @@ export async function mountRoster(view, signal, {
     draw();
   };
   go(Math.max(0,routes.indexOf(new URL(location.href).searchParams.get('inventory'))),false);
+  restore();
   await load();
 }
