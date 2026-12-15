@@ -128,7 +128,7 @@ export async function mountRoster(view, signal, {
   getToken,
   getPersonalToken, account, userId
 }) {
-  const ui = node('section', '', 'mdl-roster');
+  const ui = node('section', '', 'mdl-roster night');
   const header = node('header', '', 'mdl-header');
   const heading = node('div');
   heading.append(node('h1', 'IT Inventory'), node('p', 'Hardware, mobile devices, and cellular assets in one workspace.'));
@@ -148,9 +148,9 @@ export async function mountRoster(view, signal, {
   search.placeholder = 'Search tag, serial, IMEI, device, or employee';
   search.setAttribute('aria-label', search.placeholder);
   const universal=node('label','','mdl-field inventory-search');
-  universal.append(node('span','Universal search'),search);
+  universal.append(search);
   search.placeholder='Search all equipment by employee, tag, serial, IMEI, model or location';
-  search.setAttribute('aria-label','Universal search');
+  search.setAttribute('aria-label','Search inventory');
   const selectors = {
     source: node('select'),
     location: node('select'),
@@ -222,7 +222,7 @@ export async function mountRoster(view, signal, {
       history.pushState({...history.state},'',url);
     }
     mode=i===4?'assets':i===5?'sources':'overview';
-    heading.firstChild.textContent=i?section:'IT Inventory';
+    heading.firstChild.textContent=i?'IT Inventory · '+section:'IT Inventory';
     heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports'][i];
     overview.hidden=mode!=='overview';explorer.hidden=mode!=='assets';sources.hidden=mode!=='sources';
     navButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
@@ -369,6 +369,86 @@ export async function mountRoster(view, signal, {
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
 `;
   style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
+  style.textContent+=`@media screen{
+.mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#293e62;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#acbedc;--line:#293e62;--panel:linear-gradient(130deg,#142545,#0d1932);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#172b75,transparent 56%),#060f20;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
+.night .mdl-header{align-items:center;padding:5px 2px;background:none;border:0;box-shadow:none;gap:12px;overflow:visible;scroll-margin-top:80px}
+.night .mdl-header h1{font-size:clamp(26px,3vw,35px);letter-spacing:-.04em;margin:0}
+.night .mdl-header p{display:none}
+.night .mdl-actions :is(button,a),.night .mdl-actions a:first-child,.night .mdl-controls button,.night .it-sources button,.night .mdl-workspace>button{background:#182c51;color:#ecf5ff;border:1px solid #385783;border-radius:10px;min-height:37px;padding:8px 13px}
+.night .it-tabs{padding:5px;border-radius:15px;background:#060e20b5;gap:4px;border:1px solid #273e64}
+.night .it-tabs button{flex:auto;background:none;border:0;border-radius:10px;min-height:38px;color:#c2d0ea;font-size:14px;padding:9px 11px}
+.night .it-tabs button:hover{background:#1c3356;color:white}
+.night .it-tabs button[aria-pressed=true]{color:white;background:linear-gradient(115deg,#263e96,#326ae0);box-shadow:inset 0 1px #78adff80,0 3px 14px #2260ff40}
+.night .inventory-search{background:none;padding:0;border:none;position:relative}
+.night .inventory-search:before{content:'';position:absolute;left:18px;top:15px;border:2px solid #8fbcff;border-radius:50%;width:12px;height:12px;pointer-events:none}
+.night .inventory-search:after{content:'';position:absolute;left:31px;top:30px;width:8px;height:2px;background:#8fbcff;transform:rotate(45deg);pointer-events:none}
+.night .mdl-field :is(select,input),.night .fleet input,.night .it-sources input{background:#09162d;border:1px solid #354f77;color:white;border-radius:11px;max-width:100%}
+.night .inventory-search input{padding:10px 16px 10px 49px;min-height:49px}
+.night input::placeholder{color:#98afd0;opacity:1}
+.night .mdl-status:empty{display:none}
+.night .mdl-status,.night .it-panel p,.night .mdl-result small,.night .mdl-detail dt,.night .asset-fields label{color:var(--muted)}
+.night .fleet,.night .it-panel,.night .it-panel h2,.night .mdl-result strong,.night .mdl-detail h3{color:#f4f8ff}
+.night .fleet{gap:16px;letter-spacing:0}
+.night .fleet :is(button,article),.night :is(.mdl-controls,.it-panel,.mdl-workspace,.mdl-detail,.mdl-detail dl div,.mdl-empty){background:var(--panel);border:1px solid var(--line);color:#f4f8ff;box-shadow:none}
+.night .fleet small{color:var(--muted);opacity:1}
+.night .fleet h2{font-size:18px;letter-spacing:-.025em;margin:0 0 12px}
+.night .fleet button:is(:hover,:focus-visible),.night .mdl-result:hover{border-color:#60cbff;background-color:#182f56;box-shadow:0 0 18px #3c99ff21}
+.night :is(button,a,input,select):focus-visible,.night .inventory-search input:focus{outline:2px solid var(--sky);outline-offset:2px}
+.night .command{display:grid;grid-template-columns:1fr 1.65fr 1.13fr;gap:14px;min-width:0}
+.night .command>*{min-width:0}
+.night .fleet .core{position:relative;isolation:isolate;overflow:hidden;padding:22px;background:radial-gradient(ellipse at 90% 60%,#197be4aa,transparent 52%),linear-gradient(135deg,#263e96,#101a38);border-color:#4668bf;display:flex;flex-direction:column;align-items:start;justify-content:center}
+.core:before{content:'';position:absolute;inset:0;background:radial-gradient(#accbff40 1px,transparent 1.2px) 0 0/15px 15px;mask-image:linear-gradient(110deg,transparent,#000);z-index:-2}
+.night .eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;color:#cdeaff}
+.night .core strong{font-size:clamp(46px,5.7cqw,76px);line-height:1.16;margin:9px 0 4px}
+.night .caption{font-size:13px;color:#e1eeff;text-shadow:0 1px 4px #05132f}
+.night .pill,.night .fleet .chip{border:1px solid #45639b;background:#112750;color:#d5f5ff;border-radius:24px;padding:7px 14px;font-size:13px}
+.night .pill{margin-top:24px}
+.server{position:absolute;bottom:22%;right:4%;width:36%;aspect-ratio:1;z-index:-1;filter:drop-shadow(0 0 15px #47ceff80)}
+.server i{position:absolute;left:12%;width:76%;aspect-ratio:1;transform:scaleY(.53) rotate(45deg);border:2px solid #82faff;border-radius:12%;background:linear-gradient(135deg,#55ebff,#3973ff 55%,#23378a);box-shadow:4px 4px #205ccc,8px 8px #112964,10px 10px #54e8ff}
+.server i:last-child:after{content:'';position:absolute;inset:22%;border:3px double #c8ffff;border-radius:16%;background:#2258d7}
+.night .columns{display:flex;gap:3px;background:repeating-linear-gradient(0deg,#81aafa20 0 1px,transparent 1px 36px) 0 0/100% 180px no-repeat}
+.night .fleet .column,.night .fleet .maker,.night .fleet .rank{border:0;background:none;box-shadow:none}
+.night .fleet .column{display:flex;flex-direction:column;flex:1;align-items:stretch;text-align:center;padding:0;font-size:12px;color:#bed0ee;line-height:1.2;border-radius:6px}
+.night .plot{display:flex;flex-direction:column;align-items:center;justify-content:end;height:180px;margin-bottom:11px;gap:6px;color:white;font-size:14px}
+.plot i{width:62%;max-width:38px;background:linear-gradient(var(--tone),color-mix(in srgb,var(--tone),#2039bb 64%));border-radius:7px 7px 2px 2px;box-shadow:inset 0 2px 0 #ffffff65,0 0 16px color-mix(in srgb,var(--tone) 23%,transparent);transform-origin:bottom}
+.night .spectrum{display:flex;gap:3px;height:10px;border-radius:5px;overflow:hidden;margin:16px 0 12px}
+.night .spectrum i{min-width:3px}
+.night .fleet .maker{display:grid;width:100%;grid-template-columns:8px 1fr auto 48px;gap:9px;align-items:center;padding:5px 0;font-size:13px;border-radius:4px}
+.night .maker small{text-align:right;font-size:12px}
+.maker i{width:8px;height:8px;border-radius:2px}
+.night .fleet :is(.column,.maker,.rank):hover{background:#274679}
+.night .attention,.night .sites{display:grid;gap:12px}
+.night .attention{grid-template-columns:repeat(3,1fr)}
+.night .attention button{display:flex;align-items:center;gap:14px;padding:12px 18px;font-weight:550;font-size:14px}
+.night .attention strong{font-size:25px;color:#ffc686}
+.night .attention button:nth-child(2) strong{color:#bca5ff}
+.night .attention button:last-child strong{color:var(--sky)}
+.night .site-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.night .site-top h2{margin:0}
+.night .site-top input{width:240px;padding:11px}
+.night .sites{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px}
+.night .fleet .site-card{padding:16px;border-radius:15px;background:radial-gradient(ellipse at 100% 0,#263e9675,transparent 70%),var(--panel);line-height:1.4}
+.night .site-name,.night .site-count{display:flex;align-items:center;gap:10px}
+.night .site-name{min-height:40px}
+.night .site-name b{float:none;color:#f2f8ff;padding:0;background:none;font-size:15px}
+.night .site-count{align-items:baseline;gap:7px;margin-top:6px}
+.night .site-card .spectrum{height:7px;margin:9px 0}
+.night .site-card small{font-size:12px}
+.night .building{flex:none;width:32px;height:34px;border-radius:9px;background:#274e88;position:relative}
+.building:before,.building:after{content:'';position:absolute;bottom:7px;width:11px;height:20px;left:7px;border:1.5px solid #7de7ff;background:repeating-linear-gradient(#9be7ff 0 2px,transparent 2px 5px) center/5px 70% no-repeat;border-radius:2px}
+.building:after{height:13px;left:17px;background:#285193;width:8px}
+.night .fleet .rank b,.night .mdl-open,.night .mdl-detail-body a,.night .it-sources a{color:var(--sky)}
+.night .fleet .bar,.night .fleet .years button,.night .mdl-detail dl,.night .mdl-result,.night .asset-fields input:disabled{background:#0a1731;color:#c1d3f3;border-color:var(--line)}
+.night .fleet .tower i,.night .asset-edit button{background:linear-gradient(#3ccafc,#3355d5)}
+.night .mdl-result:hover,.night .mdl-result:focus-visible{background:#1c3460}
+.night .asset-fields input{background:#183864;color:white}
+.night .service-plaque{border-color:var(--sky);background:#172b75}
+.night .service-plaque small{color:var(--sky)}
+@media(prefers-reduced-motion:no-preference){.night .plot i{animation:riseFleet .46s ease-out both}@keyframes riseFleet{from{transform:scaleY(.05)}}}
+@container(max-width:960px){.night .command{grid-template-columns:1fr 1.5fr}.night .makers{grid-column:1/-1}.night .sites{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:680px){.night .command,.night .attention{grid-template-columns:1fr}.night .sites{grid-template-columns:repeat(2,minmax(0,1fr))}.night .fleet .core{min-height:190px}.night .server{max-width:115px;bottom:10%}.night .fleet .mix{padding:12px 7px}.night .fleet .column{font-size:10px}.night .fleet .site-card{padding:11px}.night .site-name b{font-size:13px}.night .it-tabs button{flex:1 1 30%;font-size:12px;padding:8px 5px}.night .attention button{padding:7px 14px}.night .fleet .chip{font-size:12px}}
+@container(max-width:365px){.night .sites{grid-template-columns:1fr}.night .it-tabs button{flex-basis:43%}.night .columns{gap:1px}}
+}`;
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
@@ -398,29 +478,82 @@ export async function mountRoster(view, signal, {
     const metric=(name,value,note,fn)=>{
       const b=button(cards,name,fn);add(b,'strong',String(value));add(b,'small',note);
     };
-    if(section==='Dashboard'){
-      metric('Total equipment',records.length,'Open asset explorer',()=>go(4));
-      metric('Manufacturers',named(brands),named(types)+' equipment families',()=>go(1));
-      metric('Locations',named(locations),'Inventory labels',()=>go(2));
-      metric('Lifecycle',scheduled.length,'Planned replacements',()=>go(3));
-    }
-    if(section==='Locations'){
-      cards.remove();
-      const box=add(root,'article');
-      add(box,'h2',named(locations)+' location labels');
-      add(box,'small','Includes departments and storage sites. Select a label to view its equipment.');
-      const input=add(box,'input');input.type='search';input.placeholder='Find a location';input.style.cssText='width:100%;margin:14px 0';
-      const grid=add(box,'div','','sites');
-      for(const [key,n] of locations.sort(([a],[b])=>a.localeCompare(b))){
-        const items=records.filter(r=>(r.location||'Unclassified')===key);
-        const b=button(grid,'',()=>drill(key,items));
-        add(b,'b',String(n));add(b,'span',key==='Unclassified'?'Missing location':key);
-        b.title=counts(items,'type').map(([k,v])=>k+' · '+v).join('\n');
+    const colors=['#50dcff','#718bff','#b099ff','#43e2b1','#ffbc74','#f889bc','#98adc8'];
+    const tint=key=>key==='Unclassified'?'#ffb571':colors[Math.max(0,types.findIndex(([k])=>k===key))%colors.length];
+    function stack(parent,entries){
+      const strip=add(parent,'span','','spectrum');
+      for(const [k,n,c] of entries){
+        const v=add(strip,'i');v.style.cssText='flex:'+n+';background:'+c;v.title=k+' · '+n;
       }
-      input.oninput=()=>{for(const b of grid.children)b.hidden=!compact(b.textContent).includes(compact(input.value))};
+    }
+    function sites(parent,full){
+      const panel=add(parent,'section','','directory');
+      const top=add(panel,'div','','site-top');
+      add(top,'h2',full?'All locations':'Largest locations');
+      if(full){
+        const input=add(top,'input');input.type='search';input.placeholder='Filter locations';input.setAttribute('aria-label','Filter locations');
+        input.oninput=()=>{let matches=0;for(const b of grid.children){b.hidden=!compact(b.title).includes(compact(input.value));if(!b.hidden)matches++}empty.hidden=matches>0};
+        add(panel,'small',named(locations)+' location labels, including departments and storage sites. Missing locations are listed separately.');
+      }else button(top,'All '+named(locations)+' locations',()=>go(2),'chip');
+      const grid=add(panel,'div','','sites');
+      const selected=full?[...locations].sort(([a],[b])=>a.localeCompare(b)):locations.filter(([k])=>k!=='Unclassified').slice(0,4);
+      for(const [key,n] of selected){
+        const items=records.filter(r=>(r.location||'Unclassified')===key);
+        const b=button(grid,'',()=>drill(key,items),'site-card');
+        const name=key==='Unclassified'?'Missing location':key;
+        const mix=counts(items,'type');
+        const title=add(b,'span','','site-name');add(title,'i','','building');add(title,'b',name);
+        const count=add(b,'span','','site-count');add(count,'strong',String(n));add(count,'small',n===1?'device':'devices');
+        stack(b,mix.map(([k,v])=>[k,v,tint(k)]));
+        add(b,'small',mix[0][0]+' · '+mix[0][1]+(mix.length>1?'   + '+(mix.length-1)+' more '+(mix.length===2?'type':'types'):''));
+        b.title=name+'\n'+mix.map(([k,v])=>k+' · '+v).join('\n');
+      }
+      const empty=add(panel,'p','No matching locations.');empty.hidden=true;
+    }
+    if(section==='Locations'){cards.remove();sites(root,true);return}
+    if(section==='Dashboard'){
+      cards.remove();
+      const row=add(root,'div','','command');
+      const hero=button(row,'',()=>go(4),'core');
+      add(hero,'span','Total equipment','eyebrow');
+      add(hero,'strong',records.length.toLocaleString());
+      add(hero,'span','Across '+named(locations)+' location labels','caption');
+      const tower=add(hero,'span','','server');
+      tower.setAttribute('aria-hidden','true');
+      for(let i=0;i<4;i++)add(tower,'i').style.bottom=(i*17)+'px';
+      add(hero,'span','Browse assets','pill');
+      const mix=add(row,'article','','mix');
+      add(mix,'h2','Equipment mix');
+      const columns=add(mix,'div','','columns');
+      const peak=types[0]?.[1]||1;
+      for(const [k,n] of types){
+        const b=button(columns,'',()=>drill(k,records.filter(r=>r.type===k)),'column');
+        b.title=k+' · '+n+' devices · '+(100*n/records.length).toFixed(1)+'%';
+        b.setAttribute('aria-label',b.title);
+        const plot=add(b,'span','','plot');
+        add(plot,'b',String(n));
+        add(plot,'i').style.cssText='--tone:'+tint(k)+';height:'+Math.max(3,n/peak*79)+'%';
+        add(b,'span',({'Laptop / 2-in-1':'2-in-1','Micro desktop':'Micro','All-in-one':'AIO','Desktop / tower':'Tower','Unclassified':'Other'})[k]||k);
+      }
+      const brandsBox=add(row,'article','','makers');
+      add(brandsBox,'h2','Manufacturers · '+named(brands));
+      stack(brandsBox,brands.map(([k,v],i)=>[k,v,colors[i%7]]));
+      for(const [i,[k,n]] of brands.entries()){
+        const b=button(brandsBox,'',()=>drill(k,records.filter(r=>r.manufacturer===k)),'maker');
+        add(b,'i').style.background=colors[i%7];add(b,'span',k);add(b,'b',String(n));add(b,'small',(n*100/records.length).toFixed(1)+'%');
+      }
+      const alerts=add(root,'div','','attention');
+      for(const [name,items,fn] of [
+        ['Need classification',missing,()=>drill('Classification review',missing)],
+        ['Dell warranties unknown',dell.filter(r=>!coverage(r)),()=>drill('Warranty unknown',dell.filter(r=>!coverage(r)))],
+        ['Planned replacements',scheduled,()=>go(3)]
+      ]){
+        const b=button(alerts,'',fn);add(b,'strong',String(items.length));add(b,'span',name);
+      }
+      sites(root,false);
       return;
     }
-    if(section==='Equipment'||section==='Dashboard'){
+    if(section==='Equipment'){
       if(section==='Equipment')cards.remove();
       const pair=add(root,'div','','pair');
       for(const [key,title,values] of [['type','Equipment mix',types],['manufacturer','Manufacturers',brands]]){
@@ -431,7 +564,7 @@ export async function mountRoster(view, signal, {
           add(b,'b',n+'  ·  '+(100*n/records.length).toFixed(1)+'%');
           add(b,'span',label==='Unclassified'?'Unclassified · Review':label);
           const fill=add(add(b,'span','','bar'),'i');
-          fill.style.background=label==='Unclassified'?'#bd5541':key==='type'?'linear-gradient(90deg,#ee6321,#ffac55)':'linear-gradient(90deg,#254158,#468d99)';
+          fill.style.background=label==='Unclassified'?'#bd5541':key==='type'?tint(label):'linear-gradient(90deg,#485ce2,#69defe)';
           fill.style.width=100*n/records.length+'%';
         }
       }
@@ -491,14 +624,14 @@ export async function mountRoster(view, signal, {
     explorer.hidden=!results;
     controls.hidden=mode!=='assets';
     const visible=filterAssets(scope&&!searching?records.filter(r=>scope.items.has(r)):records,filters());
-    status.textContent=results?(scope&&!searching?scope.title+' · ':'')+visible.length+' matching assets':records.length+' unified assets';
+    status.textContent=results?(scope&&!searching?scope.title+' · ':'')+visible.length+' matching assets':'';
     if(loading&&!records.length){
       status.textContent='Loading current inventory sources…';
       overview.replaceChildren(node('p','Reading workbooks and matching assets…'));
       return;
     }
     if(!overview.hidden)dashboard();
-    rosterStatus.textContent = visible.length + ' assets · ' + sourceNotes.join(' · ');
+    rosterStatus.textContent = sourceNotes.join(' · ');
     list.replaceChildren();
     if (results)
       for (const record of visible.slice(limit-8, limit)) {
