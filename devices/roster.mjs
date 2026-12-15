@@ -99,6 +99,9 @@ export function readRoster(workbook, utils) {
       record.title = record.device || get(record, 'model') || record.type || record.tag || record.serial || cells.find(Boolean);
       record.search = fold(cells.join(' '));
       record.identifiers = [record.tag, record.device, record.serial].map(compact).filter(Boolean);
+      // A lone counter in the Device Type column is not equipment.
+      if (fold(name) === 'device inventory' && String(record.type).trim() === '1' &&
+          fields.filter(field => String(field.value ?? '').trim()).length === 1) continue;
       records.push(record);
     }
     return {
