@@ -21,6 +21,9 @@ form{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .toolbar button{min-width:44px;padding-inline:10px;font-size:1.2rem}
 #accountName{max-width:32ch;overflow-wrap:anywhere}
 #signout{white-space:nowrap}
+.app-header .account{display:grid;grid-template-columns:minmax(0,auto) auto;justify-items:end;justify-content:end;row-gap:3px}
+.portal-build-stamp{grid-column:1/-1;font-size:11px;color:#c4c4c4;white-space:nowrap}
+body.hr-workspace-active .app-header #signout{grid-column:2}
 #nav{position:fixed;inset:0 auto 0 0;width:var(--rail);display:flex;flex-direction:column;gap:6px;padding:22px 16px;background:var(--charcoal);overflow:auto;z-index:2}
 #nav button{background:transparent;color:#ededed;text-align:left}
 #nav button[aria-current=page]{background:#636363;color:white}
@@ -766,7 +769,17 @@ body.hr-workspace-active .triton-hr .hr-card strong{font-size:26px}
 body.hr-workspace-active .triton-hr .hr-controls button{flex:1 1 140px;min-height:44px;white-space:normal}
 body.hr-workspace-active .triton-hr :is(select,input,textarea){font-size:16px}
 }
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=66eaab3"></script><script>const el = id => document.getElementById(id);
+const published = new Date(document.lastModified);
+if (location.hostname === 'bsscvb-maker.github.io' && Number.isFinite(published.getTime())) {
+  const stamp = el('portalBuildStamp');
+  stamp.dateTime = published.toISOString();
+  stamp.textContent = 'Portal updated ' + new Intl.DateTimeFormat('en-US', {
+    timeZone:'America/New_York', month:'short', day:'numeric', year:'numeric',
+    hour:'numeric', minute:'2-digit', timeZoneName:'short'
+  }).format(published);
+  stamp.hidden = false;
+}
 function node(tag,text,cls) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -4144,6 +4157,9 @@ async function completeMicrosoftSignIn(result) {
   }
   const expires = Date.now() + sessionDuration;
   sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
+  history.replaceState(history.state, '', portalRoot);
+  selectRoute();
+  window.scrollTo(0, 0);
   startSession(result.account,expires);
   signIn.disabled = false;
 }
