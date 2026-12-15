@@ -149,8 +149,8 @@ export async function mountRoster(view, signal, {
   search.setAttribute('aria-label', search.placeholder);
   const universal=node('label','','mdl-field inventory-search');
   universal.append(search);
-  search.placeholder='Search all equipment by employee, tag, serial, IMEI, model or location';
-  search.setAttribute('aria-label','Search inventory');
+  search.placeholder='Search inventory…';
+  search.setAttribute('aria-label','Search inventory');search.title='Search by employee, tag, serial, IMEI, model or location';
   const selectors = {
     source: node('select'),
     location: node('select'),
@@ -177,9 +177,9 @@ export async function mountRoster(view, signal, {
   controls.append(clear);
   const status = node('p', 'Loading IT inventory…', 'mdl-status');
   status.setAttribute('role', 'status');
-  const overview = node('section', '', 'it-overview'),
-    explorer = node('section', '', 'mdl-workspace'),
-    sources = node('section', '', 'it-sources');
+  const overview = node('div', '', 'it-overview'),
+    explorer = node('div', '', 'mdl-workspace'),
+    sources = node('div', '', 'it-sources');
   explorer.hidden = sources.hidden = true;
   const list = node('div', '', 'mdl-results'),
     previous=node('button','Previous'), more = node('button', 'Next'),
@@ -371,7 +371,12 @@ export async function mountRoster(view, signal, {
   style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
   style.textContent+=`@media screen{
 .mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#293e62;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#acbedc;--line:#293e62;--panel:linear-gradient(130deg,#142545,#0d1932);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#172b75,transparent 56%),#060f20;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
-.night .mdl-header{align-items:center;padding:5px 2px;background:none;border:0;box-shadow:none;gap:12px;overflow:visible;scroll-margin-top:80px}
+.module-construction:has(~ .night){min-height:30px;background:#101a38;color:#acccff;border:1px solid #334f89;margin-bottom:9px}
+.module-construction:has(~ .night)::before,.module-construction:has(~ .night)::after,.module-construction:has(~ .night) .module-construction-ticker{display:none!important}
+.module-construction:has(~ .night) .module-construction-display{padding:6px;background:none}
+.module-construction:has(~ .night) .module-construction-display>strong:first-child{display:block!important;color:#b9d5ff;font:650 11px system-ui;letter-spacing:.15em;text-shadow:none}
+.night .it-overview,.night .directory,.night .it-sources{background:transparent!important;min-width:0;padding:0;border:none;box-shadow:none}
+.night .mdl-header{align-items:center;padding:5px 2px;background:none;border:0;box-shadow:none;gap:12px;overflow:visible;scroll-margin-top:145px}
 .night .mdl-header h1{font-size:clamp(26px,3vw,35px);letter-spacing:-.04em;margin:0}
 .night .mdl-header p{display:none}
 .night .mdl-actions :is(button,a),.night .mdl-actions a:first-child,.night .mdl-controls button,.night .it-sources button,.night .mdl-workspace>button{background:#182c51;color:#ecf5ff;border:1px solid #385783;border-radius:10px;min-height:37px;padding:8px 13px}
@@ -413,7 +418,7 @@ export async function mountRoster(view, signal, {
 .plot i{width:62%;max-width:38px;background:linear-gradient(var(--tone),color-mix(in srgb,var(--tone),#2039bb 64%));border-radius:7px 7px 2px 2px;box-shadow:inset 0 2px 0 #ffffff65,0 0 16px color-mix(in srgb,var(--tone) 23%,transparent);transform-origin:bottom}
 .night .spectrum{display:flex;gap:3px;height:10px;border-radius:5px;overflow:hidden;margin:16px 0 12px}
 .night .spectrum i{min-width:3px}
-.night .fleet .maker{display:grid;width:100%;grid-template-columns:8px 1fr auto 48px;gap:9px;align-items:center;padding:5px 0;font-size:13px;border-radius:4px}
+.night .fleet .maker{min-height:0;display:grid;width:100%;grid-template-columns:8px 1fr auto 48px;gap:9px;align-items:center;padding:5px 0;font-size:13px;border-radius:4px}
 .night .maker small{text-align:right;font-size:12px}
 .maker i{width:8px;height:8px;border-radius:2px}
 .night .fleet :is(.column,.maker,.rank):hover{background:#274679}
@@ -433,7 +438,7 @@ export async function mountRoster(view, signal, {
 .night .site-name b{float:none;color:#f2f8ff;padding:0;background:none;font-size:15px}
 .night .site-count{align-items:baseline;gap:7px;margin-top:6px}
 .night .site-card .spectrum{height:7px;margin:9px 0}
-.night .site-card small{font-size:12px}
+.night .site-card small{font-size:12px}.night .site-card .spectrum{position:relative}.night .site-card:focus-visible .spectrum i,.night .site-card:hover .spectrum i{filter:brightness(1.16)}
 .night .building{flex:none;width:32px;height:34px;border-radius:9px;background:#274e88;position:relative}
 .building:before,.building:after{content:'';position:absolute;bottom:7px;width:11px;height:20px;left:7px;border:1.5px solid #7de7ff;background:repeating-linear-gradient(#9be7ff 0 2px,transparent 2px 5px) center/5px 70% no-repeat;border-radius:2px}
 .building:after{height:13px;left:17px;background:#285193;width:8px}
@@ -446,7 +451,7 @@ export async function mountRoster(view, signal, {
 .night .service-plaque small{color:var(--sky)}
 @media(prefers-reduced-motion:no-preference){.night .plot i{animation:riseFleet .46s ease-out both}@keyframes riseFleet{from{transform:scaleY(.05)}}}
 @container(max-width:960px){.night .command{grid-template-columns:1fr 1.5fr}.night .makers{grid-column:1/-1}.night .sites{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@container(max-width:680px){.night .command,.night .attention{grid-template-columns:1fr}.night .sites{grid-template-columns:repeat(2,minmax(0,1fr))}.night .fleet .core{min-height:190px}.night .server{max-width:115px;bottom:10%}.night .fleet .mix{padding:12px 7px}.night .fleet .column{font-size:10px}.night .fleet .site-card{padding:11px}.night .site-name b{font-size:13px}.night .it-tabs button{flex:1 1 30%;font-size:12px;padding:8px 5px}.night .attention button{padding:7px 14px}.night .fleet .chip{font-size:12px}}
+@container(max-width:680px){.night .command,.night .attention{grid-template-columns:1fr}.night .sites{grid-template-columns:repeat(2,minmax(0,1fr))}.night .fleet .core{min-height:190px}.night .mdl-header{scroll-margin-top:220px}.night .server{max-width:115px;bottom:10%}.night .fleet .mix{padding:12px 7px}.night .fleet .column{font-size:10px}.night .fleet .site-card{padding:11px}.night .site-name b{font-size:13px}.night .it-tabs button{flex:1 1 30%;font-size:12px;padding:8px 5px}.night .attention button{padding:7px 14px}.night .fleet .chip{font-size:12px}}
 @container(max-width:365px){.night .sites{grid-template-columns:1fr}.night .it-tabs button{flex-basis:43%}.night .columns{gap:1px}}
 }`;
   ui.append(style);
@@ -487,7 +492,7 @@ export async function mountRoster(view, signal, {
       }
     }
     function sites(parent,full){
-      const panel=add(parent,'section','','directory');
+      const panel=add(parent,'div','','directory');
       const top=add(panel,'div','','site-top');
       add(top,'h2',full?'All locations':'Largest locations');
       if(full){
@@ -517,7 +522,7 @@ export async function mountRoster(view, signal, {
       const hero=button(row,'',()=>go(4),'core');
       add(hero,'span','Total equipment','eyebrow');
       add(hero,'strong',records.length.toLocaleString());
-      add(hero,'span','Across '+named(locations)+' location labels','caption');
+      add(hero,'span',named(locations)+' locations','caption');
       const tower=add(hero,'span','','server');
       tower.setAttribute('aria-hidden','true');
       for(let i=0;i<4;i++)add(tower,'i').style.bottom=(i*17)+'px';
@@ -861,7 +866,7 @@ export async function mountRoster(view, signal, {
   importAtt.type = 'file';
   importAtt.accept = '.xlsx,.xls,.csv';
   importAtt.setAttribute('aria-label', 'Load AT&T workbook');
-  const attSection = node('section', '', 'it-panel');
+  const attSection = node('div', '', 'it-panel');
   attSection.append(node('h2', 'Workbook sources'), sourceStatus, attLink, candidatePicker, node('p', 'Active sheets are MDL, Device Inventory, and AT&T List. Historical and recycle sheets are excluded.'), node('label', 'Load an AT&T workbook'), importAtt);
   const urlField = node('input');
   urlField.type = 'url';
@@ -1011,7 +1016,7 @@ export async function mountRoster(view, signal, {
       connectAtt.disabled = false;
     }
   };
-  const factorySection = node('section', '', 'it-panel');
+  const factorySection = node('div', '', 'it-panel');
   factorySection.append(node('h2', 'Dell factory specifications'), node('p', 'TechDirect API enrollment is required for automated retrieval. Factory exports can be loaded here and matched by service tag. Inventory OS remains separate from the shipped configuration.'));
   const factoryFile = node('input');
   factoryFile.type = 'file';
@@ -1022,7 +1027,7 @@ export async function mountRoster(view, signal, {
   saveFactory.disabled = true;
   factorySection.append(factoryFile, factoryStatus, saveFactory);
   if(admin){
-    const batch=node('section','','it-panel');
+    const batch=node('div','','it-panel');
     const sample=node('button','OptiPlex 3080 Micro · 7FM6WC3');
     sample.onclick=()=>openDellConfiguration(node,ui);
     batch.append(node('h2','Dell reference record'),node('p','Original example. Only exact service tag matches count toward fleet coverage.'),sample,node('h2','Warranty lookup batches'),node('p','Copy up to 100 distinct tags for each Dell lookup. Import a file with Service Tag and Warranty End Date (YYYY-MM-DD). Include additional factory columns when available.'));
