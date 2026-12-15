@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="sidebar-help-2s"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=6"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=it-2"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="priority-queue-20261215-2"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=6"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=it-2"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -1437,7 +1437,7 @@ async function renderDashboard(view) {
   });
   workspace.append(modules);
   dashboard.append(hero, metrics, attention, workspace);
-  if(canViewToddFiles){
+  if(microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com'){
     const queue=node('section','','operations-attention');queue.append(node('h2','My priority work queue'));const content=node('div');content.append(node('p','Loading private initiatives…'));queue.append(content);hero.after(queue);
     (async()=>{try{const token=await operationsToken();const data=await readOperations(null,token,signal,'todd-accomplishments.json');if(signal.aborted)return;content.replaceChildren();const rank={'In progress':0,'Awaiting external dependency':1,'Scoping':2,'Needs confirmation':3};const items=data.records.filter(r=>Object.hasOwn(rank,r.state)).sort((a,b)=>rank[a.state]-rank[b.state]||String(b.date).localeCompare(String(a.date)));if(!items.length)content.append(node('p','No open initiatives.'));for(const [state,label] of [['In progress','1 · Active work'],['Awaiting external dependency','2 · External dependencies'],['Scoping','3 · Planning & scoping'],['Needs confirmation','4 · Review status']]){const group=items.filter(r=>r.state===state);if(!group.length)continue;const details=document.createElement('details');details.open=state==='In progress';details.append(node('summary',label+' ('+group.length+')'));for(const item of group){const button=node('button','','attention-row');button.append(node('strong',item.title),node('small',item.state));button.onclick=()=>go('Accomplishments & Reviews');details.append(button);}content.append(details);}}catch(e){if(!signal.aborted)content.replaceChildren(node('p','Private work queue unavailable. Open Performance & Business Impact to retry.'));}})();
   }
@@ -4161,11 +4161,9 @@ async function completeMicrosoftSignIn(result) {
   }
   const expires = Date.now() + sessionDuration;
   sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
-  history.replaceState(history.state, '', portalRoot);
-  selectRoute();
-  window.scrollTo(0, 0);
-  startSession(result.account,expires);
-  signIn.disabled = false;
+  const fresh=new URL(portalRoot);fresh.searchParams.set('fresh',String(Date.now()));
+  location.replace(fresh.href);
+  return;
 }
 
 function reportMicrosoftSignInError(error) {
