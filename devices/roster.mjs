@@ -42,6 +42,12 @@ const deviceFields = ['tag #', 'device type', 'type', 'device name', 'serial/ se
 const fold = value => String(value ?? '').trim().toLowerCase();
 const compact = value => fold(value).replace(/[^\p{L}\p{N}]/gu, '');
 const get = (record, ...keys) => keys.map(key => record.values.get(key)).find(Boolean) || '';
+function isAssetSource(record) {
+  const placeholder = value => /^don['’]?t contact$/i.test(String(value).trim());
+  return valid(get(record,'tag #','asset tag #')) ||
+    !placeholder(get(record,'device name')) ||
+    !placeholder(get(record,'serial/ service tag','serial #','service tag','serial number','serial'));
+}
 const columnLabel = index => {
   let name = '';
   for (let n = index + 1; n; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name;
@@ -548,8 +554,7 @@ export async function mountRoster(view, signal, {
   }
   const rowId=r=>r.sources[0].sheet+'|'+r.sources[0].row+'|'+(r.serial||r.tag||r.device);
   function rebuild(){
-    const next=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records));
-    if(!next.length)return;
+    const next=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records).filter(isAssetSource));
     records=next;
     for(const r of records)if(/^macbook\b/i.test(r.model))r.type='Laptop';
     version++;
@@ -1923,7 +1928,7 @@ export async function homeFleet(settings,signal){
   if(!read)throw Error('Account unavailable');
   const {next,readAt}=await read;
   signal.throwIfAborted();
-  const assets=mergeAssets(next.filter(t=>activeSheets.has(fold(t.name))).flatMap(t=>t.records));
+  const assets=mergeAssets(next.filter(t=>activeSheets.has(fold(t.name))).flatMap(t=>t.records).filter(isAssetSource));
   const families=new Map();
   for(const asset of assets){const {category}=describeAsset(asset);families.set(category,(families.get(category)||0)+1)}
   return {total:assets.length,unclassified:assets.filter(r=>r.type==='Unclassified'||r.manufacturer==='Unclassified').length,
