@@ -263,7 +263,7 @@ export async function mountRoster(view, signal, {
 .fleet button.active{background:linear-gradient(120deg,#171c25,#354152);color:white;box-shadow:inset 0 4px var(--accent)}
 .fleet strong{display:block;font-size:clamp(21px,2vw,32px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .fleet h2{font-size:19px;color:inherit;margin:0 0 12px}
-.fleet small{font-size:13px;display:block;opacity:.84}
+.fleet button.active small{color:#f4f7fa;opacity:1}.fleet small{font-size:13px;display:block;opacity:.84}
 .fleet .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}
 .fleet .bar{display:block;background:#e9edf1;border-radius:8px;height:8px;margin-top:10px}
 .fleet i{display:block;border-radius:inherit;height:100%}
@@ -343,7 +343,9 @@ export async function mountRoster(view, signal, {
     }
     if(section!=='Equipment'){
       const box=add(root,'article');
+      if(!scheduled.length&&section==='Dashboard')box.style.order='1';
       add(box,'h2','Replacement forecast · USD');
+      if(!scheduled.length)add(box,'p','No replacement years recorded. Set dates and prices in Lifecycle to estimate annual spending.');
       const years=[base,base+1,base+2,base+3,base+4,...scheduled.map(x=>x.due).filter(y=>y>base+3)];
       const groups=[...new Set(years)].sort().map(y=>[y,scheduled.filter(x=>x.due===y)]);
       const earlier=scheduled.filter(x=>x.due<base);
@@ -356,7 +358,7 @@ export async function mountRoster(view, signal, {
         b.disabled=!xs.length;
         const missing=xs.filter(x=>!x.cost).length;
         add(b,'strong',total(xs)?money(total(xs)):'—');
-        const tower=add(b,'span','','tower');
+        const tower=add(b,'span','','tower');if(!scheduled.length)tower.style.display='none';
         add(tower,'i').style.height=100*total(xs)/peak+'%';
         add(b,'small',xs.length+' devices'+(missing?' · '+missing+' unpriced':''));
       }
