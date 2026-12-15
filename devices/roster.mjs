@@ -602,15 +602,83 @@ export async function mountRoster(view, signal, {
 @container(max-width:760px){.night .directory .sites{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:470px){.night .directory .sites{grid-template-columns:minmax(0,1fr)}}
 `;
+  style.textContent+=`
+.night .life-report{display:grid;gap:14px;min-width:0;font-variant-numeric:tabular-nums}
+.night .life-heading,.night .life-foot,.night .life-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+.night .life-heading h2{margin:0;letter-spacing:-.03em}
+.night .life-heading>div>small{font-size:11px;font-weight:750;letter-spacing:.16em;color:#9ddfff}
+.night .life-tools{justify-content:flex-start;gap:5px}
+.night .fleet .life-tools button,.night .fleet .life-foot button{padding:7px 12px;min-height:34px;background:#17345b;border:1px solid #5475a8;border-radius:9px;color:#dfedff;font-size:13px;font-weight:600}
+.night .fleet .life-tools button[aria-pressed=true]{background:#3263c1;border-color:#6eabff;color:#fff}
+.night .life-report button:disabled{opacity:1;cursor:default;transform:none;box-shadow:none}
+.night .life-kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.night .fleet .life-kpis button{padding:14px 18px;border-top:3px solid var(--life-color);background:linear-gradient(120deg,#284f83,#1b385e);font-weight:600}
+.night .life-kpis strong{color:var(--life-color);font-size:clamp(23px,3.3cqw,38px);line-height:1.25;letter-spacing:-.04em}
+.night .life-kpis small{font-weight:400}
+.night .life-report article{background:linear-gradient(120deg,#20426e,#182f56);padding:18px 22px}
+.night .life-annual{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 10px}
+.night .fleet .life-year{display:flex;align-items:center;flex-direction:column;gap:4px;text-align:center;padding:12px 4px;background:#112d50;border:1px solid #416698;border-radius:12px}
+.night .fleet .life-year:enabled:hover{border-color:#52ddff;background:#214a7c}
+.night .life-year-label{color:#c6e4ff;font-weight:750;font-size:clamp(15px,2cqw,22px)}
+.night .life-scale{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:88%;height:142px;border-bottom:1px solid #6595c7;background:repeating-linear-gradient(0deg,#b9e2ff19 0 1px,transparent 1px 35px)}
+.night .life-scale i{display:block;width:52%;border-radius:7px 7px 0 0;min-height:3px}
+.night .life-scale strong{font-size:27px;line-height:34px}
+.night .life-year:disabled .life-scale{height:100%;min-height:55px;justify-content:center;background:none;border:0}
+.night .life-year:disabled strong{color:#95abc9}
+.night .life-year:disabled small{display:none}
+.night .life-year small{color:white;font-weight:650}
+.night .life-year .life-unpriced{color:#ffd394;font-size:12px}
+.night .life-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:5px}
+.night .fleet .life-legend button{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;background:transparent;border:0;padding:6px 9px;font-size:13px;border-radius:8px;min-height:34px}
+.night .life-legend i{width:9px;height:9px;border-radius:3px}
+.night .life-legend b{font-size:16px}
+.night .fleet .life-legend button:hover{background:#2e5688}
+.night .life-details{padding:9px 15px;background:#19345b;border:1px solid #416698;border-radius:12px;min-width:0}
+.night .life-details summary{font-size:16px}
+.night .life-details .life-tools{margin:10px 0}
+.night .life-scroll{overflow:auto;max-height:440px;margin-bottom:12px}
+.night .life-scroll table{border-collapse:collapse;width:100%;color:#f3f8ff}
+.night .life-scroll :is(td,th){background:#19345b;color:#eef6ff;white-space:nowrap;border-bottom:1px solid #42638d;text-align:center;padding:5px;font-size:13px}
+.night .life-scroll tr th:first-child{text-align:left}
+.night .life-scroll thead th{position:sticky;top:0;z-index:1;background:#112847;padding:10px 5px}
+.night .fleet .life-scroll button{padding:5px 10px;min-height:32px;background:#295384;border:none;border-radius:7px;color:white;font-weight:600}
+.night .fleet .life-scroll button:disabled{background:none;color:#b8cce5}
+.night .life-asof{text-align:right}
+@container(max-width:650px){
+.night .life-kpis{grid-template-columns:1fr 1fr;gap:7px}
+.night .fleet .life-kpis button,.night .life-report article{padding:12px}
+.night .life-annual{gap:4px}
+.night .fleet .life-year{padding:9px 1px}
+.night .life-year small{font-size:11px;overflow-wrap:anywhere}
+.night .life-legend{grid-template-columns:1fr 1fr}
+.night .fleet .life-legend button{font-size:12px;padding:4px}
+.night .life-tools button{flex:auto}
+}
+@media print{
+
+body:has(.life-report):not(:has(.it-overview[hidden])) :is(.app-header,#nav,footer,.module-construction,.records-hub-back,.mdl-header,.it-tabs,.inventory-search,.mdl-status,.life-tools,.life-details,.workspace-photo-label){display:none!important}
+body:has(.life-report):not(:has(.it-overview[hidden])) :is(main,#view,.mdl-roster,.it-overview,.fleet,.life-report){display:block!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;background:white!important;box-shadow:none!important;border:0!important;overflow:visible!important}
+body:has(.life-report) .life-report :is(article,button,strong,small,span,b,h2){background:white!important;color:#142d53!important;box-shadow:none!important;border-color:#a8bdd8!important;opacity:1}
+body:has(.life-report) .life-report :is(.life-heading,.life-kpis,.life-annual,.life-legend){display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;justify-content:space-between}
+body:has(.life-report) .life-report :is(.life-kpis,.life-annual)>button{flex:1;display:grid;align-content:center;text-align:center;padding:10px}
+body:has(.life-report) .life-report .life-legend button{padding:5px;font-size:11px;min-height:24px}
+body:has(.life-report) .life-report .life-legend b{margin-left:6px}
+body:has(.life-report) .life-report article{padding:10px;break-inside:avoid}
+body:has(.life-report) .life-report strong{display:block;font-size:23px}
+body:has(.life-report) .life-report .life-scale i{display:none}
+}
+`;
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
+  let lifeStart=base,lifeMode='Planned replacements',lifeGroup='type',lifeExpanded=false;
+  const today=new Date().toLocaleDateString('sv-SE');
   function estimate(r){
     const fields=(...keys)=>r.sources.map(s=>get(s,...keys)).find(Boolean)||'';
     const year=v=>Number(String(v).match(/\b(?:19|20)\d{2}\b/)?.[0])||0;
     const due=year(r.dueYear)||year(fields('replacement year','replacement date','planned replacement year','end of life year','end of life date','eol date','eol year'));
     const raw=(r.price||fields('replacement cost','replacement price')).replace(/[$,\s]/g,'');
-    const cost=Number(raw)>0?Number(raw):0;
+    const cost=Number.isFinite(Number(raw))&&Number(raw)>0?Number(raw):0;
     return {due,cost};
   }
   // Read the same private directory as Records & Resources. Never delay inventory for it.
@@ -692,11 +760,7 @@ export async function mountRoster(view, signal, {
     const missing=records.filter(r=>[r.type,r.manufacturer].includes('Unclassified'));
     const data=records.map(r=>({r,...estimate(r),w:coverage(r)})),scheduled=data.filter(x=>x.due);
     const dell=records.filter(r=>r.manufacturer==='Dell');
-    const known=dell.filter(coverage);
     const cards=add(root,'div','','tiles');
-    const metric=(name,value,note,fn)=>{
-      const b=button(cards,name,fn);add(b,'strong',String(value));add(b,'small',note);
-    };
     const colors=['#50dcff','#718bff','#b099ff','#43e2b1','#ffbc74','#f889bc','#98adc8'];
     const tint=key=>key==='Unclassified'?'#ffb571':colors[Math.max(0,types.findIndex(([k])=>k===key))%colors.length];
     function stack(parent,entries){
@@ -857,36 +921,114 @@ export async function mountRoster(view, signal, {
         return;
       }
     }
-    if(section==='Lifecycle'){
-      const today=new Date().toISOString().slice(0,10);
-      for(const [label,items] of [['Coverage ended',known.filter(r=>coverage(r).end<today)],['Review within 180 days',known.filter(r=>coverage(r).review<=today&&coverage(r).end>=today)],['More than 180 days left',known.filter(r=>coverage(r).review>today)],['Warranty unknown',dell.filter(r=>!coverage(r))]]){
-        metric(label,items.length,'Dell devices',()=>drill(label,items));
-      }
-      const review=add(root,'article');add(review,'h2','Dell warranty review');
-      add(review,'p',known.length+' of '+dell.length+' Dell devices have a recorded warranty end date. Review repair costs, performance and support options six months before coverage ends. Only planned replacements count toward spending.');
-      for(const r of known.sort((a,b)=>coverage(a).end.localeCompare(coverage(b).end)).slice(0,6)){
-        button(review,r.serial+' · Review '+coverage(r).review+' · Coverage ends '+coverage(r).end,()=>showDetails(r),'rank');
-      }
+    if(section!=='Lifecycle')return;
+    cards.remove();
+    const report=add(root,'div','','life-report');
+    const warranty=lifeMode==='Warranty expirations';
+    const rows=data.map(x=>({...x,year:warranty?Number(x.w?.end.slice(0,4))||0:x.due}));
+    const unknown=rows.filter(x=>!x.year),dated=rows.filter(x=>x.year);
+    const years=Array.from({length:5},(_,i)=>lifeStart+i);
+    const groups=years.map(y=>rows.filter(x=>x.year===y));
+    const period=groups.flat(),before=dated.filter(x=>x.year<lifeStart),after=dated.filter(x=>x.year>lifeStart+4);
+    const total=items=>items.reduce((sum,x)=>sum+x.cost,0);
+    const amount=items=>total(items)?money(total(items)):'—';
+    const open=(label,items)=>drill(label,items.map(x=>x.r));
+    const count=(items,missing=unknown)=>items.length?String(items.length):missing.length?'—':'0';
+    const title=add(report,'div','','life-heading');
+    const caption=add(title,'div');
+    add(caption,'small','TRITON STONE GROUP   /   IT');
+    add(caption,'h2',lifeMode+' · '+lifeStart+'–'+(lifeStart+4));
+    const actions=add(title,'div','','life-tools');
+    for(const mode of ['Planned replacements','Warranty expirations']){
+      const b=button(actions,mode,()=>{lifeMode=mode;dashboard()});
+      b.setAttribute('aria-pressed',String(mode===lifeMode));
     }
-    const box=add(root,'article');
-    add(box,'h2','End-of-life forecast');
-    add(box,'small','Planned replacement spending in USD · First replacement per device');
-    const years=[...new Set([base,base+1,base+2,base+3,base+4,...scheduled.map(x=>x.due)])].sort();
-    const total=xs=>xs.reduce((v,x)=>v+x.cost,0);
-    const groups=years.map(y=>[y,scheduled.filter(x=>x.due===y)]);
-    const peak=Math.max(1,...groups.map(([,xs])=>total(xs)));
-    const grid=add(box,'div','','years');
-    for(const [y,xs] of groups){
-      const b=button(grid,String(y),()=>drill('End of life · '+y,xs.map(x=>x.r)));
-      b.disabled=!xs.length;
-      add(b,'strong',total(xs)?money(total(xs)):'Pending');
-      if(scheduled.length){const tower=add(b,'span','','tower');add(tower,'i').style.height=100*total(xs)/peak+'%'}
-      const unpriced=xs.filter(x=>!x.cost).length;
-      add(b,'small',xs.length?xs.length+' planned'+(unpriced?' · '+unpriced+' unpriced':''):'No dates assigned');
+    button(actions,'Print',()=>window.print());
+    const kpis=add(report,'div','','life-kpis');
+    function kpi(label,value,items,accent,note){
+      const b=button(kpis,'',()=>open(label,items));
+      b.style.cssText='--life-color:'+accent;b.disabled=!items.length;
+      add(b,'span',label);add(b,'strong',value);add(b,'small',note);
     }
-    const unknown=data.filter(x=>!x.due);
-    button(box,unknown.length+' devices without a planned replacement date',()=>drill('Unscheduled',unknown.map(x=>x.r)),'rank');
-    add(box,'small','Totals exclude unpriced devices. Warranty expiration alone does not set a replacement date.');
+    const range=lifeStart+'–'+(lifeStart+4);
+    kpi('Total equipment',String(rows.length),rows,'#68dbff','All locations');
+    kpi(warranty?'Expiring':'Planned',count(period),period,'#63e3c0',range);
+    kpi(warranty?'Warranty unknown':'Unscheduled',String(unknown.length),unknown,'#ffd08d',unknown.length?'Date missing':'All dates recorded');
+    if(warranty){
+      const ended=dated.filter(x=>x.w.end<today),review=dated.filter(x=>x.w.review<=today&&x.w.end>=today);
+      kpi('Expired',String(ended.length),ended,'#ff96b1','Known warranties');
+      kpi('Due for review',String(review.length),review,'#bcaaff','Within 180 days');
+    }else{
+      const priced=period.filter(x=>x.cost);
+      kpi('Estimated spend',amount(period),period,'#bcaaff',period.length?priced.length+' of '+period.length+' priced':range+' · USD');
+    }
+    const chart=add(report,'article','','life-chart');
+    const heading=add(chart,'div','','life-heading');
+    add(heading,'h2',warranty?'Devices by warranty end year':'Devices by replacement year');
+    const nav=add(heading,'div','','life-tools');
+    button(nav,'Previous 5',()=>{lifeStart-=5;dashboard()}).disabled=lifeStart<=1905;
+    if(lifeStart!==base)button(nav,'Reset',()=>{lifeStart=base;dashboard()});
+    button(nav,'Next 5',()=>{lifeStart+=5;dashboard()}).disabled=lifeStart>=2095;
+    const annual=add(chart,'div','','life-annual');
+    const peak=Math.max(1,...groups.map(g=>g.length));
+    groups.forEach((items,i)=>{
+      const year=String(years[i]),b=button(annual,'',()=>open(lifeMode+' · '+year,items),'life-year');
+      b.disabled=!items.length;
+      add(b,'span',year,'life-year-label');
+      const bar=add(b,'span','','life-scale');
+      add(bar,'strong',count(items));
+      if(items.length){
+        const col=add(bar,'i');col.style.height=74*items.length/peak+'%';col.style.background='linear-gradient('+colors[i]+',#365ab7)';
+      }
+      const unpriced=items.filter(x=>!x.cost).length;
+      if(!warranty)add(b,'small',amount(items));
+      if(unpriced&&!warranty)add(b,'small',unpriced+' unpriced','life-unpriced');
+      b.title=year+' · '+(items.length?items.length+' devices':unknown.length?'No dates recorded':'0 devices');
+      b.setAttribute('aria-label',b.title);
+    });
+    const foot=add(chart,'div','','life-foot');
+    add(foot,'small',unknown.length?'—  No recorded forecast. Missing dates are excluded.':'All devices have a recorded date.');
+    if(before.length)button(foot,'Before '+lifeStart+' · '+before.length,()=>open('Before '+lifeStart,before));
+    if(after.length)button(foot,'After '+(lifeStart+4)+' · '+after.length,()=>open('After '+(lifeStart+4),after));
+    const mix=add(report,'article','','life-mix');
+    const mixHead=add(mix,'div','','life-heading');
+    add(mixHead,'h2',unknown.length?'Missing dates by equipment type':'Equipment by type');
+    const chartRows=unknown.length?unknown:rows;
+    const mixTypes=counts(chartRows.map(x=>x.r),'type');
+    add(mixHead,'small',chartRows.length+' devices');
+    stack(mix,mixTypes.map(([k,n])=>[k,n,tint(k)]));
+    const legend=add(mix,'div','','life-legend');
+    for(const [k,n] of mixTypes){
+      const b=button(legend,'',()=>open((unknown.length?'Missing dates · ':'')+k,chartRows.filter(x=>x.r.type===k)));
+      add(b,'i').style.background=tint(k);add(b,'span',k);add(b,'b',String(n));
+    }
+    const details=add(report,'details','','life-details');
+    add(details,'summary','Lifecycle reports');
+    details.open=lifeExpanded;
+    details.ontoggle=()=>{if(details.isConnected)lifeExpanded=details.open};
+    const controls=add(details,'div','','life-tools');
+    for(const [label,key] of [['Equipment type','type'],['Location','location'],['Manufacturer','manufacturer']]){
+      const b=button(controls,label,()=>{lifeGroup=key;lifeExpanded=true;dashboard()});
+      b.setAttribute('aria-pressed',String(lifeGroup===key));
+    }
+    const wrap=add(details,'div','','life-scroll');
+    const table=add(wrap,'table'),head=add(add(table,'thead'),'tr');
+    const groupLabel={type:'Equipment type',location:'Location',manufacturer:'Manufacturer'}[lifeGroup];
+    for(const label of [groupLabel,...years,'Other years','Unknown','Total'])add(head,'th',String(label));
+    const body=add(table,'tbody');
+    for(const [name] of counts(records,lifeGroup)){
+      const tr=add(body,'tr'),subset=rows.filter(x=>(x.r[lifeGroup]||'Unclassified')===name);
+      const missing=subset.filter(x=>!x.year);
+      add(tr,'th',name==='Unclassified'&&lifeGroup==='location'?'Missing location':name);
+      const buckets=[...years.map(y=>subset.filter(x=>x.year===y)),subset.filter(x=>x.year&&!years.includes(x.year)),missing,subset];
+      buckets.forEach((items,i)=>{
+        const label=[...years,'Other years','Unknown','All'][i];
+        const b=button(add(tr,'td'),i<6?count(items,missing):String(items.length),()=>open(name+' · '+label,items));
+        b.disabled=!items.length;
+      });
+    }
+    add(details,'small',warranty?'Warranty expiration triggers a review. It does not schedule a replacement.':'Each device counts once. Totals include only recorded replacement prices.');
+    add(report,'small','As of '+new Date().toLocaleDateString('en-US',{dateStyle:'medium'})+' · '+(preview?'Previous inventory':loading?'Refreshing inventory':'IT Inventory'),'life-asof');
   }
   function draw(){
     const searching=!!search.value.trim(),results=searching||mode==='assets';
