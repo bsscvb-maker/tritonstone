@@ -147,6 +147,10 @@ export async function mountRoster(view, signal, {
   search.type = 'search';
   search.placeholder = 'Search tag, serial, IMEI, device, or employee';
   search.setAttribute('aria-label', search.placeholder);
+  const universal=node('label','','mdl-field inventory-search');
+  universal.append(node('span','Universal search'),search);
+  search.placeholder='Search all equipment by employee, tag, serial, IMEI, model or location';
+  search.setAttribute('aria-label','Universal search');
   const selectors = {
     source: node('select'),
     location: node('select'),
@@ -157,7 +161,6 @@ export async function mountRoster(view, signal, {
     quality: node('select')
   };
   for (const [control, label] of [
-      [search, 'Universal search'],
       [selectors.source, 'Source'],
       
       [selectors.type, 'Device family'],
@@ -182,7 +185,7 @@ export async function mountRoster(view, signal, {
     previous=node('button','Previous'), more = node('button', 'Next'),
     rosterStatus = node('p', '', 'mdl-status');
   explorer.append(rosterStatus, list, previous, more);
-  ui.append(header, nav, controls, status, overview, explorer, sources);
+  ui.append(header, nav, universal, controls, status, overview, explorer, sources);
   view.append(ui);
   let tabs = [],
     records = [],
@@ -365,6 +368,7 @@ export async function mountRoster(view, signal, {
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
 `;
+  style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
@@ -481,18 +485,22 @@ export async function mountRoster(view, signal, {
     add(box,'small','Totals exclude unpriced devices. Warranty expiration alone does not set a replacement date.');
   }
   function draw(){
+    const searching=!!search.value.trim(),results=searching||mode==='assets';
+    overview.hidden=searching||mode!=='overview';
+    sources.hidden=searching||mode!=='sources';
+    explorer.hidden=!results;
     controls.hidden=mode!=='assets';
-    const visible=filterAssets(scope?records.filter(r=>scope.items.has(r)):records,filters());
-    status.textContent=mode==='assets'?(scope?scope.title+' · ':'')+visible.length+' matching assets':records.length+' unified assets';
+    const visible=filterAssets(scope&&!searching?records.filter(r=>scope.items.has(r)):records,filters());
+    status.textContent=results?(scope&&!searching?scope.title+' · ':'')+visible.length+' matching assets':records.length+' unified assets';
     if(loading&&!records.length){
       status.textContent='Loading current inventory sources…';
       overview.replaceChildren(node('p','Reading workbooks and matching assets…'));
       return;
     }
-    if(mode==='overview')dashboard();
+    if(!overview.hidden)dashboard();
     rosterStatus.textContent = visible.length + ' assets · ' + sourceNotes.join(' · ');
     list.replaceChildren();
-    if (mode === 'assets')
+    if (results)
       for (const record of visible.slice(limit-8, limit)) {
         const row = node('button', '', 'mdl-result'),
           identity = node('span', '', 'mdl-identity'),
@@ -507,11 +515,11 @@ export async function mountRoster(view, signal, {
         row.onclick = () => showDetails(record);
         list.append(row);
       }
-    if (mode === 'assets' && !visible.length) list.append(node('p', 'No matching assets. Clear a filter or try another identifier.', 'mdl-empty'));
+    if (results && !visible.length) list.append(node('p', 'No matching assets. Clear a filter or try another identifier.', 'mdl-empty'));
     previous.hidden=limit<=8;
     previous.onclick=()=>{limit-=8;draw()};
     if(visible.length)rosterStatus.textContent+=' · Page '+limit/8+' of '+Math.ceil(visible.length/8);
-    more.hidden = mode !== 'assets' || visible.length <= limit;
+    more.hidden = !results || visible.length <= limit;
   }
 
   function detailsGroup(body, title, fields) {
@@ -1033,7 +1041,8 @@ export async function mountRoster(view, signal, {
     draw();
   };
   search.onkeydown = event => {
-    if (event.key === 'Enter') {
+    if(event.key==='Escape'){search.value='';search.oninput();return}
+    if (event.key === 'Enter' && search.value.trim()) {
       draw();
       list.querySelector('button')?.click();
     }
