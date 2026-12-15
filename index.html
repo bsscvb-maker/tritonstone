@@ -2229,8 +2229,9 @@ function appendConstructionNotice(view){
     const display = node('div', '', 'module-construction-display');
     display.setAttribute('aria-hidden', 'true');
     const ticker = node('strong', '', 'module-construction-ticker');
-    ticker.append(node('span', '◆ Under construction'), node('span', '◆ Under construction'));
-    display.append(node('strong', 'Under construction'), ticker);
+    const message = '◆ Under construction ◆';
+    ticker.append(node('span', message), node('span', message));
+    display.append(node('strong', message), ticker);
     notice.append(display);
     view.append(notice);
 }
