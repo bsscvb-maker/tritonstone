@@ -2615,7 +2615,7 @@ function render() {
       back.onclick = () => go('Files - Todd');
       view.append(back);
       if (current === 'Accomplishments & Reviews') {
-        import(new URL('files-todd/accomplishments.mjs?v=performance-20261215-4',portalRoot)).then(({mount})=>{
+        import(new URL('files-todd/accomplishments.mjs?v=performance-20261215-5',portalRoot)).then(({mount})=>{
           if(!resourceRequest.signal.aborted)return mount(view,resourceRequest.signal,{node,getToken:operationsToken,read:readOperations,endpoint:operationsEndpoint});
         }).catch(error=>{view.append(node('p','Accomplishments could not load. '+error.message));});
       } else if (current === 'Accounts') {
