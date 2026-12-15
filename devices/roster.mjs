@@ -126,7 +126,7 @@ async function parse(bytes, required = true) {
 export async function mountRoster(view, signal, {
   node,
   getToken,
-  getPersonalToken
+  getPersonalToken, account, userId
 }) {
   const ui = node('section', '', 'mdl-roster');
   const header = node('header', '', 'mdl-header');
@@ -142,12 +142,6 @@ export async function mountRoster(view, signal, {
   header.append(heading, actions);
   const nav = node('nav', '', 'it-tabs');
   nav.setAttribute('aria-label', 'IT Inventory views');
-  const dashboardTab = node('button', 'Dashboard'),
-    assetsTab = node('button', 'Asset explorer'),
-    sourcesTab = node('button', 'Sources & specifications');
-  const configurationTab = node('button', 'Dell configuration · 7FM6WC3');
-  configurationTab.onclick = () => openDellConfiguration(node, ui);
-  nav.append(dashboardTab, assetsTab, sourcesTab, configurationTab);
   const controls = node('div', '', 'mdl-controls');
   const search = node('input');
   search.type = 'search';
@@ -185,9 +179,9 @@ export async function mountRoster(view, signal, {
     sources = node('section', '', 'it-sources');
   explorer.hidden = sources.hidden = true;
   const list = node('div', '', 'mdl-results'),
-    previous=node('button','‹ Previous'), more = node('button', 'Next ›'),
+    previous=node('button','Previous'), more = node('button', 'Next'),
     rosterStatus = node('p', '', 'mdl-status');
-  explorer.append(node('h2', 'Asset explorer'), rosterStatus, list, previous, more);
+  explorer.append(rosterStatus, list, previous, more);
   ui.append(header, nav, controls, status, overview, explorer, sources);
   view.append(ui);
   let tabs = [],
@@ -207,21 +201,86 @@ export async function mountRoster(view, signal, {
   const options = (input, label, values) => input.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
   const counts = (items, key) => [...items.reduce((map, row) => map.set(row[key] || 'Unclassified', (map.get(row[key] || 'Unclassified') || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
 
-  function switchView(next) {
-    mode = next;
-    overview.hidden = next !== 'overview';
-    explorer.hidden = next !== 'assets';
-    sources.hidden = next !== 'sources';
-    for (const [button, value] of [
-        [dashboardTab, 'overview'],
-        [assetsTab, 'assets'],
-        [sourcesTab, 'sources']
-      ]) button.setAttribute('aria-pressed', String(value === next));
-    draw();
+  const sections=['Dashboard','Equipment','Locations','Lifecycle','Asset explorer','Sources & specifications'];
+  let section='Dashboard',scope=null;
+  const admin=fold(account)==='thumphrey@tritonstone.com';
+  const routes=['dashboard','equipment','locations','lifecycle','assets','sources'];
+  const navButtons=sections.map((name,i)=>{
+    const btn=node('button',name);
+    btn.onclick=()=>go(i);
+    nav.append(btn);return btn;
+  });
+  function go(i,save=true,subset=null){
+    section=sections[i];scope=subset;limit=8;
+    if(save){
+      const url=new URL(location.href);url.searchParams.set('inventory',routes[i]);
+      history.pushState({...history.state},'',url);
+    }
+    mode=i===4?'assets':i===5?'sources':'overview';
+    heading.firstChild.textContent=i?section:'IT Inventory';
+    heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports'][i];
+    overview.hidden=mode!=='overview';explorer.hidden=mode!=='assets';sources.hidden=mode!=='sources';
+    navButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
+    search.value='';for(const [key,input] of Object.entries(selectors))input.value=key==='sort'?'title':'';
+    draw();if(save)header.scrollIntoView({block:'start'});
   }
-  dashboardTab.onclick = () => {section='Dashboard';switchView('overview')};
-  assetsTab.onclick = () => switchView('assets');
-  sourcesTab.onclick = () => switchView('sources');
+  const hardware=['tag','serial','imei','manufacturer','type','model','touch','os','device','warranty','dueYear','price'];
+  const assignment=['person','location'];
+  const allowed=admin?[...assignment,...hardware]:assignment;
+  const uniqueKey=r=>['serial','imei','tag','device'].filter(k=>valid(r[k])&&!/contact|guest|warehouse|reception/i.test(r[k])).map(k=>k+'='+compact(r[k])).join('|');
+  let edits={},editTag='',ready=false;
+  const editPath=graphRoot+'/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-inventory-edits.json';
+  async function editToken(write){
+    const token=await getPersonalToken(write);
+    const profile=await graph(graphRoot+'/me/drive?$select=owner',token);
+    if(!profile.ok||!userId||fold((await profile.json()).owner?.user?.id)!==fold(userId))throw Error('Could not verify the signed-in OneDrive owner.');
+    return token;
+  }
+  async function loadEdits(){
+    ready=false;
+    try{
+      const response=await graph(editPath,await editToken(false));
+      if(response.status===404){edits={};editTag='';ready=true;return}
+      if(!response.ok)throw Error();
+      const meta=await response.json();
+      const res=await fetch(meta['@microsoft.graph.downloadUrl'],{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+      if(!res.ok||!meta.eTag)throw Error();
+      const data=await res.json();if(!data.edits||data.owner!==userId)throw Error();
+      edits=data.edits;editTag=meta.eTag;ready=true;
+    }catch{sourceNotes.push('Private edits unavailable. Check the OneDrive connection.')}
+  }
+  function applyEdits(){
+    const keys=records.map(r=>uniqueKey(r)||(admin?'review:'+r.sources.map(s=>[s.sheet,s.row,get(s,'device name'),get(s,'name'),get(s,'location')].join(':')).join('|'):''));
+    records.forEach((r,i)=>{
+      r.key=keys[i]&&keys.indexOf(keys[i])===keys.lastIndexOf(keys[i])?keys[i]:'';
+      if(!r.key||!edits[r.key])return;
+      for(const k of allowed)if(typeof edits[r.key][k]==='string')r[k]=edits[r.key][k];
+      r.title=r.device||r.model||r.type;
+      r.identifiers=[r.tag,r.serial,r.imei,r.device].filter(valid).map(compact);
+      r.search=fold([...hardware,...assignment].map(k=>r[k]).join(' '));
+    });
+  }
+  async function persist(r,changes){
+    if(!ready||!r.key||Object.keys(changes).some(k=>!allowed.includes(k)))throw Error('Refresh the inventory and check the asset identifier.');
+    const next={...edits,[r.key]:{...edits[r.key],...changes}};
+    const token=await editToken(true);
+    const res=await fetch(editPath+':/content',{method:'PUT',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',[editTag?'If-Match':'If-None-Match']:editTag||'*'},body:JSON.stringify({owner:userId,edits:next})});
+    if(!res.ok)throw Error('Save failed ('+res.status+'). Refresh before retrying.');
+    editTag=(await res.json()).eTag;edits=next;ready=!!editTag;
+  }
+  const dellTag=r=>r.manufacturer==='Dell'&&/^[a-z0-9]{7}$/i.test(r.serial);
+  function coverage(r){
+    const values=dellTag(r)?factory[compact(r.serial)]?.values||{}:{};
+    const keys=['warranty end date','warranty expiration date','warranty expiry','warranty end','warranty expiration','coverage end date','service end date'];
+    const raw=r.warranty||Object.entries(values).find(([k])=>keys.includes(fold(k)))?.[1]||r.sources.map(s=>get(s,...keys)).find(Boolean)||'';
+    const iso=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/),us=String(raw).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(!iso&&!us)return null;
+    const [y,m,d]=(iso?iso.slice(1):[us[3],us[1],us[2]]).map(Number);
+    const date=new Date(Date.UTC(y,m-1,d));
+    if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
+    const review=new Date(date);review.setUTCDate(d-180);
+    return {end:date.toISOString().slice(0,10),review:review.toISOString().slice(0,10)};
+  }
   const filters = () => ({
     query: search.value,
     ...Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]))
@@ -230,6 +289,7 @@ export async function mountRoster(view, signal, {
   function rebuild() { scope=null;limit=8;
     const current = Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]));
     records = mergeAssets(tabs.filter(tab => activeSheets.has(fold(tab.name))).flatMap(tab => tab.records));
+    applyEdits();
     for (const key of ['location', 'type', 'manufacturer']) options(selectors[key], 'All ' + ({
       type: 'device families',
       manufacturer: 'manufacturers',
@@ -251,7 +311,6 @@ export async function mountRoster(view, signal, {
     draw();
   }
 
-  let section='Dashboard', scope=null, page=0;
   const style=node('style');
   style.textContent=`
 .mdl-roster [hidden]{display:none!important}
@@ -284,23 +343,36 @@ export async function mountRoster(view, signal, {
 .fleet .pager button{padding:6px 12px}
 .mdl-roster details.it-panel>summary{cursor:pointer;font-weight:700;padding:10px}
 `;
+  style.textContent+=`
+.fleet .sites,.asset-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:9px}
+.fleet .sites button{padding:11px;border-radius:9px;font-size:13px;font-weight:650;line-height:24px}
+.fleet .sites b,.fleet .rank b{float:right;color:#254459;font-variant-numeric:tabular-nums}
+.fleet .sites b{padding:0 7px;background:#edf1f4;border-radius:6px}
+.fleet .tiles button{border-top:3px solid #ed7129}
+.fleet .years{margin:14px 0}.fleet .years button:disabled{opacity:1;color:#596779;cursor:default}
+.asset-fields label{font-size:13px;font-weight:600;color:#405166}
+.asset-fields input{width:100%;box-sizing:border-box;color:#202a33;border:1px solid #d1dae1;border-radius:7px;background:white;padding:10px;margin-top:5px}
+.asset-fields input:disabled{background:#edf0f3;color:#505a66;opacity:1}
+.asset-edit button,.mdl-roster .service-plaque{margin-top:14px;background:#232930;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}
+.asset-edit button:disabled{opacity:.55}
+.mdl-roster .service-plaque{display:grid;gap:5px;width:100%;text-align:left;border-left:6px solid #f67529}
+.mdl-roster .service-plaque strong{font:700 26px monospace;letter-spacing:4px;color:white}
+.mdl-roster .service-plaque small{color:#ffc193;letter-spacing:2px}
+@media(min-width:850px){.mdl-roster .mdl-result{grid-template-columns:1fr 1.2fr 1fr 5.3rem}}
+.mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
+.mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
+.mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
+`;
   ui.append(style);
-  const palette=['#f6742e','#336b83','#488e86','#8572ac','#c89a41','#66778b'];
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
-  const planKey='triton.inventory.scenario.v1';
-  let plan=Object.create(null);
-  try{Object.assign(plan,JSON.parse(localStorage.getItem(planKey)))}catch{}
   function estimate(r){
     const fields=(...keys)=>r.sources.map(s=>get(s,...keys)).find(Boolean)||'';
     const year=v=>Number(String(v).match(/\b(?:19|20)\d{2}\b/)?.[0])||0;
-    const p=plan[r.type]||{};
-    const bought=year(fields('purchase date','purchase year','in service date','in-service date'));
-    const due=year(fields('replacement year','replacement date','planned replacement year'))||
-      (bought&&p.life?bought+p.life:p.first||0);
-    const raw=fields('replacement cost','replacement price').replace(/[$,\s]/g,'');
-    const cost=Number(raw)>0?Number(raw):p.cost||0;
-    return {due,cost,bought};
+    const due=year(r.dueYear)||year(fields('replacement year','replacement date','planned replacement year','end of life year','end of life date','eol date','eol year'));
+    const raw=(r.price||fields('replacement cost','replacement price')).replace(/[$,\s]/g,'');
+    const cost=Number(raw)>0?Number(raw):0;
+    return {due,cost};
   }
   function dashboard(){
     const root=node('div','','fleet');
@@ -308,104 +380,104 @@ export async function mountRoster(view, signal, {
     const add=(parent,tag,txt='',cls='')=>{const el=node(tag,txt,cls);parent.append(el);return el};
     const button=(parent,label,fn,cls='')=>{const b=add(parent,'button',label,cls);b.onclick=fn;return b};
     const drill=(title,items)=>{
-      clear.onclick();scope={title,items:new Set(items)};switchView('assets');
+      go(4,true,{title,items:new Set(items)});
     };
-    const types=counts(records,'type'), locations=counts(records,'location');
-    const data=records.map(r=>({r,...estimate(r)}));
-    const scheduled=data.filter(x=>x.due);
-    const tiles=add(root,'div','','tiles');
-    for(const [name,value,note] of [
-      ['Dashboard',records.length,'Unified assets'],
-      ['Equipment',types.length,'Device families'],
-      ['Locations',locations.filter(([k])=>k!=='Unclassified').length,'Recorded locations'],
-      ['Lifecycle',scheduled.length,'Scheduled replacements']
-    ]){
-      const b=button(tiles,name+'   ↗',()=>{section=name;page=0;dashboard()},section===name?'active':'');
-      add(b,'strong',value.toLocaleString());add(b,'small',note);
-    }
-    function paging(box,total,size,current,change){
-      if(total<=size)return;
-      const row=add(box,'div','','pager');
-      button(row,'‹ Previous',()=>change(current-1)).disabled=!current;
-      add(row,'span',(current+1)+' / '+Math.ceil(total/size));
-      button(row,'Next ›',()=>change(current+1)).disabled=(current+1)*size>=total;
+    const types=counts(records,'type'),locations=counts(records,'location'),brands=counts(records,'manufacturer');
+    const named=values=>values.filter(([k])=>k!=='Unclassified').length;
+    const missing=records.filter(r=>[r.type,r.manufacturer].includes('Unclassified'));
+    const data=records.map(r=>({r,...estimate(r),w:coverage(r)})),scheduled=data.filter(x=>x.due);
+    const dell=records.filter(r=>r.manufacturer==='Dell');
+    const known=dell.filter(coverage);
+    const cards=add(root,'div','','tiles');
+    const metric=(name,value,note,fn)=>{
+      const b=button(cards,name,fn);add(b,'strong',String(value));add(b,'small',note);
+    };
+    if(section==='Dashboard'){
+      metric('Total equipment',records.length,'Open asset explorer',()=>go(4));
+      metric('Manufacturers',named(brands),named(types)+' equipment families',()=>go(1));
+      metric('Locations',named(locations),'Inventory labels',()=>go(2));
+      metric('Lifecycle',scheduled.length,'Planned replacements',()=>go(3));
     }
     if(section==='Locations'){
-      const grid=add(root,'div','','tiles');
-      page=Math.min(page,Math.max(0,Math.ceil(locations.length/8)-1));
-      for(const [key,n] of locations.slice(page*8,page*8+8)){
-        const items=records.filter(r=>(r.location||'Unclassified')===key);
-        const b=button(grid,key==='Unclassified'?'Location missing':key,()=>drill(key,items));
-        add(b,'strong',n+' assets');add(b,'small',counts(items,'type').slice(0,3).map(([k,v])=>k+' · '+v).join(' / '));
-        const line=add(b,'span','','bar');add(line,'i').style.cssText='background:#ef7136;width:'+100*n/locations[0][1]+'%';
-      }
-      paging(root,locations.length,8,page,n=>{page=n;dashboard()});return;
-    }
-    if(section!=='Equipment'){
+      cards.remove();
       const box=add(root,'article');
-      if(!scheduled.length&&section==='Dashboard')box.style.order='1';
-      add(box,'h2','Replacement forecast · USD');
-      if(!scheduled.length)add(box,'p','No replacement years recorded. Set dates and prices in Lifecycle to estimate annual spending.');
-      const years=[base,base+1,base+2,base+3,base+4,...scheduled.map(x=>x.due).filter(y=>y>base+3)];
-      const groups=[...new Set(years)].sort().map(y=>[y,scheduled.filter(x=>x.due===y)]);
-      const earlier=scheduled.filter(x=>x.due<base);
-      if(earlier.length)groups.unshift(['Before '+base,earlier]);
-      const total=xs=>xs.reduce((v,x)=>v+x.cost,0);
-      const peak=Math.max(1,...groups.map(([,xs])=>total(xs)));
-      const chart=add(box,'div','','years');
-      for(const [y,xs] of groups){
-        const b=button(chart,String(y),()=>drill('Due '+y,xs.map(x=>x.r)));
-        b.disabled=!xs.length;
-        const missing=xs.filter(x=>!x.cost).length;
-        add(b,'strong',total(xs)?money(total(xs)):'—');
-        const tower=add(b,'span','','tower');if(!scheduled.length)tower.style.display='none';
-        add(tower,'i').style.height=100*total(xs)/peak+'%';
-        add(b,'small',xs.length+' devices'+(missing?' · '+missing+' unpriced':''));
+      add(box,'h2',named(locations)+' location labels');
+      add(box,'small','Includes departments and storage sites. Select a label to view its equipment.');
+      const input=add(box,'input');input.type='search';input.placeholder='Find a location';input.style.cssText='width:100%;margin:14px 0';
+      const grid=add(box,'div','','sites');
+      for(const [key,n] of locations.sort(([a],[b])=>a.localeCompare(b))){
+        const items=records.filter(r=>(r.location||'Unclassified')===key);
+        const b=button(grid,'',()=>drill(key,items));
+        add(b,'b',String(n));add(b,'span',key==='Unclassified'?'Missing location':key);
+        b.title=counts(items,'type').map(([k,v])=>k+' · '+v).join('\n');
       }
-      const unknown=data.filter(x=>!x.due);
-      button(box,unknown.length+' unscheduled ›',()=>drill('Unscheduled',unknown.map(x=>x.r)),'rank');
-      add(box,'small','First replacement per asset. Bars show priced amounts only. A dash means no priced estimate. Includes all loaded inventory statuses.');
-      if(section==='Dashboard')button(box,'Edit lifecycle assumptions →',()=>{section='Lifecycle';dashboard()},'rank');
-      else{
-        const form=add(root,'article');
-        add(form,'h2','Lifecycle assumptions');
-        add(form,'p','Workbook replacement dates and costs take priority. Otherwise use purchase year + lifespan. First due year applies to every remaining undated asset in that family. Leave blank to exclude unknowns.');
-        const editor=add(form,'form');
-        const inputs=[];
-        for(const [key,n] of types){
-          const row=add(editor,'div','','edit');add(row,'b',key+' · '+n);
-          for(const [k,label,min,max] of [['life','Life (years)',1,50],['first','First due year',2000,2099],['cost','Unit price ($)',0.01,1e8]]){
-            const input=add(add(row,'label',label),'input');
-            Object.assign(input,{type:'number',min,max,step:k==='cost'?'.01':'1',value:plan[key]?.[k]||''});
-            inputs.push({key,k,input});
-          }
+      input.oninput=()=>{for(const b of grid.children)b.hidden=!compact(b.textContent).includes(compact(input.value))};
+      return;
+    }
+    if(section==='Equipment'||section==='Dashboard'){
+      if(section==='Equipment')cards.remove();
+      const pair=add(root,'div','','pair');
+      for(const [key,title,values] of [['type','Equipment mix',types],['manufacturer','Manufacturers',brands]]){
+        const box=add(pair,'article');
+        add(box,'h2',title+' · '+named(values));
+        for(const [label,n] of values){
+          const b=button(box,'',()=>drill(label,records.filter(r=>(r[key]||'Unclassified')===label)),'rank');
+          add(b,'b',n+'  ·  '+(100*n/records.length).toFixed(1)+'%');
+          add(b,'span',label==='Unclassified'?'Unclassified · Review':label);
+          const fill=add(add(b,'span','','bar'),'i');
+          fill.style.background=label==='Unclassified'?'#bd5541':key==='type'?'linear-gradient(90deg,#ee6321,#ffac55)':'linear-gradient(90deg,#254158,#468d99)';
+          fill.style.width=100*n/records.length+'%';
         }
-        add(editor,'p','Scenario saved in this browser only. Workbook unchanged.');
-        add(editor,'button','Apply forecast');
-        editor.onsubmit=e=>{e.preventDefault();for(const {key,k,input} of inputs)(plan[key]??={})[k]=Number(input.value);
-          dashboard();try{localStorage.setItem(planKey,JSON.stringify(plan))}catch{add(root,'p','Browser storage unavailable. Changes apply for this session only.')}};
+      }
+      if(missing.length){
+        const box=add(root,'article');add(box,'h2','Classification review · '+missing.length);
+        const grid=add(box,'div','','tiles');
+        for(const r of missing){
+          const b=button(grid,valid(r.tag)?'Asset '+r.tag:r.device||'Missing asset tag',()=>showDetails(r));
+          add(b,'small',[r.type,r.location].filter(Boolean).join(' · '));
+          add(b,'small',['manufacturer','type'].filter(k=>r[k]==='Unclassified').join(' and ')+' missing');
+        }
+      }
+      if(section==='Equipment'){
+        const box=add(root,'article');add(box,'h2','Dell configuration coverage');
+        const group=add(box,'div','','tiles');
+        for(const [name,items] of [['Imported specifications',dell.filter(r=>dellTag(r)&&factory[compact(r.serial)])],['Awaiting import',dell.filter(r=>dellTag(r)&&!factory[compact(r.serial)])],['Missing or invalid tag',dell.filter(r=>!dellTag(r))]]){
+          add(button(group,name,()=>drill(name,items)),'strong',items.length);
+        }
         return;
       }
     }
-    const pair=add(root,'div','','pair');
-    for(const [key,title] of [['type','Equipment mix'],['manufacturer','Manufacturers']]){
-      const box=add(pair,'article'),values=counts(records,key);
-      add(box,'h2',title);
-      const ring=add(box,'div','','ring');let start=0;
-      const stops=values.map(([,n],i)=>{const a=start;start+=100*n/records.length;return palette[i%6]+' '+a+'% '+start+'%'});
-      if(stops.length)ring.style.background='conic-gradient('+stops.join(',')+')';
-      add(ring,'strong',records.length);
-      const rows=add(box,'div');
-      function show(p){
-        rows.replaceChildren();
-        values.slice(p*5,p*5+5).forEach(([label,n],i)=>{
-          const b=button(rows,label+'  ·  '+n+'  ('+Math.round(100*n/records.length)+'%)',()=>drill(label,records.filter(r=>(r[key]||'Unclassified')===label)),'rank');
-          add(add(b,'span','','bar'),'i').style.cssText='background:'+palette[(p*5+i)%6]+';width:'+100*n/records.length+'%';
-        });paging(rows,values.length,5,p,show);
-      }show(0);
+    if(section==='Lifecycle'){
+      const today=new Date().toISOString().slice(0,10);
+      for(const [label,items] of [['Coverage ended',known.filter(r=>coverage(r).end<today)],['Review within 180 days',known.filter(r=>coverage(r).review<=today&&coverage(r).end>=today)],['More than 180 days left',known.filter(r=>coverage(r).review>today)],['Warranty unknown',dell.filter(r=>!coverage(r))]]){
+        metric(label,items.length,'Dell devices',()=>drill(label,items));
+      }
+      const review=add(root,'article');add(review,'h2','Dell warranty review');
+      add(review,'p',known.length+' of '+dell.length+' Dell devices have a recorded warranty end date. Review repair costs, performance and support options six months before coverage ends. Only planned replacements count toward spending.');
+      for(const r of known.sort((a,b)=>coverage(a).end.localeCompare(coverage(b).end)).slice(0,6)){
+        button(review,r.serial+' · Review '+coverage(r).review+' · Coverage ends '+coverage(r).end,()=>showDetails(r),'rank');
+      }
     }
+    const box=add(root,'article');
+    add(box,'h2','End-of-life forecast');
+    add(box,'small','Planned replacement spending in USD · First replacement per device');
+    const years=[...new Set([base,base+1,base+2,base+3,base+4,...scheduled.map(x=>x.due)])].sort();
+    const total=xs=>xs.reduce((v,x)=>v+x.cost,0);
+    const groups=years.map(y=>[y,scheduled.filter(x=>x.due===y)]);
+    const peak=Math.max(1,...groups.map(([,xs])=>total(xs)));
+    const grid=add(box,'div','','years');
+    for(const [y,xs] of groups){
+      const b=button(grid,String(y),()=>drill('End of life · '+y,xs.map(x=>x.r)));
+      b.disabled=!xs.length;
+      add(b,'strong',total(xs)?money(total(xs)):'Pending');
+      if(scheduled.length){const tower=add(b,'span','','tower');add(tower,'i').style.height=100*total(xs)/peak+'%'}
+      const unpriced=xs.filter(x=>!x.cost).length;
+      add(b,'small',xs.length?xs.length+' planned'+(unpriced?' · '+unpriced+' unpriced':''):'No dates assigned');
+    }
+    const unknown=data.filter(x=>!x.due);
+    button(box,unknown.length+' devices without a planned replacement date',()=>drill('Unscheduled',unknown.map(x=>x.r)),'rank');
+    add(box,'small','Totals exclude unpriced devices. Warranty expiration alone does not set a replacement date.');
   }
-
   function draw(){
     controls.hidden=mode!=='assets';
     const visible=filterAssets(scope?records.filter(r=>scope.items.has(r)):records,filters());
@@ -418,11 +490,13 @@ export async function mountRoster(view, signal, {
         const row = node('button', '', 'mdl-result'),
           identity = node('span', '', 'mdl-identity'),
           asset = node('span');
-        asset.append(node('strong', record.title), node('small', [record.tag && 'Tag ' + record.tag, record.serial && 'Serial ' + record.serial, record.type].filter(Boolean).join(' · ')));
+        asset.append(node('strong',record.model||record.device||record.type),node('small',record.manufacturer+' · '+record.type));
         identity.append(asset);
-        const assignment = node('span');
-        assignment.append(node('strong', record.person || 'Unassigned'), node('small', record.manufacturer + (record.conflicts.length ? ' · Review source differences' : '')));
-        row.append(identity, assignment, node('span', record.location || 'Unspecified', 'mdl-location'), node('span', 'Details ›', 'mdl-open'));
+        const assignment=node('span');
+        assignment.append(node('strong',record.person||'Unassigned'),node('small',record.location||'Location missing'));
+        const ids=node('span');
+        ids.append(node('strong','Asset '+(valid(record.tag)?record.tag:'—')),node('small',(record.manufacturer==='Dell'?'Service tag ':'Serial ')+(valid(record.serial)?record.serial:'—')));
+        row.append(assignment,identity,ids,node('span','Details','mdl-open'));
         row.onclick = () => showDetails(record);
         list.append(row);
       }
@@ -455,42 +529,80 @@ export async function mountRoster(view, signal, {
     head.append(title, close);
     const body = node('div', '', 'mdl-detail-body');
     dialog.append(head, body);
-    detailsGroup(body, 'Unified asset', [
-      ['Asset tag', record.tag],
-      ['Serial / service tag', record.serial],
-      ['IMEI', record.imei],
-      ['Employee', record.person],
-      ['Location', record.location],
-      ['Manufacturer', record.manufacturer],
-      ['Device family', record.type],
-      ['Planned replacement',String(estimate(record).due||'Unscheduled')],
-      ['Replacement estimate',estimate(record).cost?money(estimate(record).cost):'Unpriced'],
-      ['Model', record.model],
-      ['Touchscreen', record.touch],
-      ['Operating system in inventory', record.os],
-      ['Cellular number / status', record.phone]
-    ]);
-    if (record.conflicts.length) body.append(node('h3', 'Source review'), node('p', record.conflicts.join(' ')));
-    if (record.manufacturer === 'Dell') {
-      if (compact(record.serial) === '7fm6wc3') {
-        const full = node('button', 'View complete Dell configuration');
-        full.onclick = () => openDellConfiguration(node, ui);
-        body.append(full);
-      }
-      const spec = factory[compact(record.serial)];
-      if (spec) {
-        detailsGroup(body, 'Dell factory configuration', Object.entries(spec.values).filter(([, value]) => valid(value)));
-        body.append(node('p', 'Imported ' + spec.importedAt + ' · ' + spec.source + '. Factory configuration may differ from current hardware.'));
-      } else body.append(node('h3', 'Dell factory configuration'), node('p', 'Factory specifications have not been imported for this service tag.'));
-      if (/^[a-z0-9]{7}$/i.test(record.serial)) {
-        const link = node('a', 'Dell support for this service tag');
-        link.href = 'https://www.dell.com/support/home/en-us/product-support/servicetag/' + encodeURIComponent(record.serial) + '/overview';
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        body.append(link);
+    const form=node('form','','asset-edit'),edit=node('button','Edit'),save=node('button','Save changes'),message=node('p');
+    edit.type='button';save.type='submit';save.hidden=true;body.append(form);
+    const inputs=new Map();
+    function fields(title,keys){
+      form.append(node('h3',title));const grid=node('div','','asset-fields');form.append(grid);
+      for(const [k,label] of keys){
+        const field=node('label',label),input=node('input');
+        input.value=valid(record[k])?record[k]:'';
+        input.placeholder='Not recorded';input.disabled=true;input.maxLength=150;
+        if(!allowed.includes(k))field.title='Web administrator only';
+        field.append(input);grid.append(field);inputs.set(k,input);
       }
     }
-    for (const source of record.sources) detailsGroup(body, source.sheet + ' · ' + source.sourceName + ' · row ' + source.row, source.fields.filter(field => valid(field.value)).map(field => [field.label, field.value]));
+    fields('Assignment',[['person','Assigned employee'],['location','Location']]);
+    fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Device family'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
+    if(admin){
+      fields('Lifecycle records',[['warranty','Confirmed warranty end'],['dueYear','Planned replacement year'],['price','Replacement cost (USD)']]);
+      inputs.get('warranty').type='date';
+      Object.assign(inputs.get('dueYear'),{type:'number',min:2000,max:2099});
+      Object.assign(inputs.get('price'),{type:'number',min:0.01,step:0.01});
+    }
+    form.append(edit,save,message);
+    edit.disabled=!ready||!record.key;
+    message.textContent=!record.key?'A unique identifier is required for editing.':!ready?'Private editing unavailable. Refresh inventory to retry.':admin?'Web administrator · Equipment and assignment editing':'Equipment fields are managed by the web administrator.';
+    edit.onclick=()=>{
+      edit.hidden=true;save.hidden=false;
+      for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
+      message.textContent='Changes save to your private Triton OneDrive. The shared workbook stays unchanged.';
+    };
+    form.onsubmit=async e=>{
+      e.preventDefault();save.disabled=true;
+      try{
+        const changes={};
+        for(const [k,input] of inputs){
+          if(!allowed.includes(k)||input.value.trim()===(valid(record[k])?record[k]:''))continue;
+          let v=input.value.trim();
+          if(['tag','serial','imei'].includes(k)&&v&&records.some(r=>r!==record&&compact(r[k])===compact(v)))throw Error('That identifier belongs to another asset.');
+          if(k==='location')v=v.toUpperCase();
+          if(k==='manufacturer'&&fold(v)==='dell')v='Dell';
+          changes[k]=v||(['type','manufacturer'].includes(k)?'Unclassified':'');
+        }
+        if(!Object.keys(changes).length)throw Error('No changes to save.');
+        await persist(record,changes);dialog.close();rebuild();status.textContent='Changes saved in your OneDrive.';
+      }catch(error){message.textContent=error.message;save.disabled=false}
+    };
+    const w=coverage(record),est=estimate(record);
+    if(record.manufacturer==='Dell'){
+      const plaque=node('button','','service-plaque');
+      plaque.append(node('small','DELL   /   SERVICE TAG'),node('strong',dellTag(record)?record.serial.toUpperCase():'Check identifier'),node('span','View configuration'));
+      body.append(plaque);
+      plaque.onclick=()=>{
+        if(!dellTag(record)){message.textContent='A seven-character Dell service tag is required.';return}
+        if(compact(record.serial)==='7fm6wc3'){openDellConfiguration(node,ui);return}
+        const spec=factory[compact(record.serial)];
+        const modal=node('dialog','','operation-dialog mdl-detail'),top=node('div','','mdl-detail-heading'),done=node('button','Close');
+        done.onclick=()=>modal.close();top.append(node('h2','Dell · '+record.serial),done);
+        const content=node('div','','mdl-detail-body');modal.append(top,content);
+        detailsGroup(content,'Inventory configuration',[['Model',record.model],['Device family',record.type],['Operating system',record.os],['Touchscreen',record.touch],['Warranty end',w?.end]]);
+        if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p',spec.source+' · '+spec.importedAt))}
+        else content.append(node('p','Factory specifications have not been imported for this service tag.'));
+        const a=node('a','Open Dell support for '+record.serial);
+        a.href='https://www.dell.com/support/home/en-us/product-support/servicetag/'+encodeURIComponent(record.serial)+'/overview';a.target='_blank';a.rel='noopener noreferrer';
+        content.append(a);ui.append(modal);modal.onclose=()=>modal.remove();modal.showModal();
+      };
+    }
+    detailsGroup(body,'Lifecycle',[['Warranty end',w?.end],['Review date',w?.review],['Planned replacement',est.due||'Unscheduled'],['Replacement estimate',est.cost?money(est.cost):'Unpriced']]);
+    if(record.conflicts.length)body.append(node('p',record.conflicts.join(' ')));
+    if(record.manufacturer==='Unclassified'||record.type==='Unclassified'){
+      const raw=record.sources[0];
+      detailsGroup(body,'Classification review',[['Source manufacturer',get(raw,'manufacturer','make')],['Source device type',get(raw,'device type','type')],['Source model',get(raw,'model')],['Source device name',get(raw,'device name')]]);
+    }
+    const trace=node('details');trace.append(node('summary','Source references'));
+    for(const s of record.sources)trace.append(node('p',s.sheet+' · row '+s.row));
+    body.append(trace);
     ui.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {
       once: true
@@ -761,7 +873,7 @@ export async function mountRoster(view, signal, {
   const saveFactory = node('button', 'Save specifications privately');
   saveFactory.disabled = true;
   factorySection.append(factoryFile, factoryStatus, saveFactory);
-  sources.append(factorySection);
+  if(admin)sources.append(factorySection);
   const factoryPath = graphRoot + '/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-factory-specifications.json';
   factoryFile.onchange = async () => {
     try {
@@ -777,7 +889,7 @@ export async function mountRoster(view, signal, {
           const serial = get(row, 'service tag', 'serial/ service tag', 'serial number', 'serial #', 'serial');
           if (!/^[a-z0-9]{7}$/i.test(serial)) continue;
           next[compact(serial)] = {
-            values: Object.fromEntries(row.fields.filter(field => valid(field.value)).map(field => [field.label, field.value])),
+            values: {...next[compact(serial)]?.values,...Object.fromEntries(row.fields.filter(field => valid(field.value)).map(field => [field.label, field.value]))},
             source: file.name,
             importedAt: new Date().toISOString()
           };
@@ -873,7 +985,7 @@ export async function mountRoster(view, signal, {
       }
       if (!tabs.some(tab => fold(tab.name) === 'at&t list')) await loadAttSnapshot();
       else await checkSnapshot();
-      await loadFactory();
+      await Promise.all([loadFactory(),loadEdits()]);
       signal.throwIfAborted();
       rebuild();
       sourceStatus.textContent = sourceNotes.join(' · ');
@@ -896,7 +1008,7 @@ export async function mountRoster(view, signal, {
   };
   search.onkeydown = event => {
     if (event.key === 'Enter') {
-      switchView('assets');
+      draw();
       list.querySelector('button')?.click();
     }
   };
@@ -908,6 +1020,6 @@ export async function mountRoster(view, signal, {
     limit += 8;
     draw();
   };
-  switchView('overview');
+  go(Math.max(0,routes.indexOf(new URL(location.href).searchParams.get('inventory'))),false);
   await load();
 }
