@@ -2656,7 +2656,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=4c3a2ab', portalRoot))
+    import(new URL('devices/roster.mjs?v=2762c10', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, getToken: getSharePointToken, getPersonalToken: operationsToken});
