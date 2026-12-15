@@ -217,7 +217,7 @@ export async function mountRoster(view, signal, {
   const ui = node('section', '', 'mdl-roster night');
   const header = node('header', '', 'mdl-header');
   const heading = node('div');
-  heading.append(node('h1', 'IT Inventory'), node('p', 'Hardware, mobile devices, and cellular assets in one workspace.'));
+  heading.append(node('h1', 'IT Assets'), node('p', 'Hardware, mobile devices, and cellular assets in one workspace.'));
   const actions = node('div', '', 'mdl-actions');
   const source = node('a', 'Open MDL workbook');
   source.target = '_blank';
@@ -227,7 +227,7 @@ export async function mountRoster(view, signal, {
   actions.append(source, refresh);
   header.append(heading, actions);
   const nav = node('nav', '', 'it-tabs');
-  nav.setAttribute('aria-label', 'IT Inventory views');
+  nav.setAttribute('aria-label', 'IT Assets views');
   const controls = node('div', '', 'mdl-controls');
   const search = node('input');
   search.type = 'search';
@@ -235,7 +235,7 @@ export async function mountRoster(view, signal, {
   search.setAttribute('aria-label', search.placeholder);
   const universal=node('label','','mdl-field inventory-search');
   universal.append(search);
-  search.placeholder='Search inventory…';
+  search.placeholder='Search IT assets…';
   search.setAttribute('aria-label','Search inventory');search.title='Search by employee, tag, serial, IMEI, model or location';
   const selectors = {
     source: node('select'),
@@ -261,7 +261,7 @@ export async function mountRoster(view, signal, {
   }
   const clear = node('button', 'Clear filters');
   controls.append(clear);
-  const status = node('p', 'Loading IT inventory…', 'mdl-status');
+  const status = node('p', 'Loading IT assets…', 'mdl-status');
   status.setAttribute('role', 'status');
   const overview = node('div', '', 'it-overview'),
     explorer = node('div', '', 'mdl-workspace'),
@@ -322,7 +322,7 @@ export async function mountRoster(view, signal, {
       history.pushState({...history.state},'',url);
     }
     mode=i===4?'assets':i===5?'sources':'overview';
-    heading.firstChild.textContent=i?'IT Inventory · '+section:'IT Inventory';
+    heading.firstChild.textContent=i?'IT Assets · '+section:'IT Assets';
     heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports'][i];
     overview.hidden=mode!=='overview';explorer.hidden=mode!=='assets';sources.hidden=mode!=='sources';
     navButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
@@ -1039,7 +1039,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       });
     }
     add(details,'small',warranty?'Warranty expiration triggers a review. It does not schedule a replacement.':'Each device counts once. Totals include only recorded replacement prices.');
-    add(report,'small','As of '+new Date().toLocaleDateString('en-US',{dateStyle:'medium'})+' · '+(preview?'Previous inventory':loading?'Refreshing inventory':'IT Inventory'),'life-asof');
+    add(report,'small','As of '+new Date().toLocaleDateString('en-US',{dateStyle:'medium'})+' · '+(preview?'Previous inventory':loading?'Refreshing inventory':'IT Assets'),'life-asof');
   }
   function draw(){
     const searching=!!search.value.trim(),results=searching||mode==='assets';
