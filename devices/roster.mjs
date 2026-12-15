@@ -933,6 +933,33 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     const drill=(title,items)=>{
       go(4,true,{title,items:new Set(items.map(rowId))});
     };
+    const unassigned=asset=>!valid(asset.person) ||
+      /^(unassigned|available|spare|in stock|open)$/i.test(asset.person.trim());
+    const available=asset=>unassigned(asset) && valid(asset.location) &&
+      !asset.sources.some(source=>/reserved|in transit|repair|retired|disposed|lost|stolen|recycl|damaged|unavailable|decommission/i.test(get(source,'status')));
+    const openAvailability=(title,items)=>{
+      const dialog=node('dialog','','operation-dialog mdl-detail');
+      const heading=add(dialog,'div','','mdl-detail-heading');
+      add(heading,'h2',title);
+      button(heading,'Close',()=>dialog.close());
+      const body=add(dialog,'div','','mdl-detail-body');
+      if(!items.length)add(body,'p','No available equipment at recorded locations.');
+      const groups=new Map();
+      for(const asset of items){
+        const site=asset.location;
+        if(!groups.has(site))groups.set(site,[]);
+        groups.get(site).push(asset);
+      }
+      for(const [site,assets] of [...groups].sort(([left],[right])=>left.localeCompare(right))){
+        button(body,site+' · '+assets.length+' available',()=>{
+          dialog.close();
+          drill(site+' · '+title,assets);
+        },'branch-info-button');
+      }
+      ui.append(dialog);
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+      dialog.showModal();
+    };
     const inventory=demo?sampleFleet().filter(r=>fold(search.value).split(/\s+/).every(w=>fold([r.tag,r.type,r.manufacturer,r.location,r.dueYear,r.warranty].join(' ')).includes(w))):records;
     if(demo)inventory.forEach(describeAsset);
     const types=counts(inventory,'category'),locations=counts(records,'location'),brands=counts(records,'manufacturer');
@@ -970,10 +997,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       function card(host,key,items,branch,possible,only=false){
         const name=only?branch.code||branch.branchName:key==='Unclassified'?'Missing location':key;
         const mix=counts(items,'category'),n=items.length;
-        const unassigned=items.filter(asset=>!valid(asset.person) ||
-          /^(unassigned|available|spare|in stock|open)$/i.test(asset.person.trim()));
-        const available=unassigned.filter(asset=>!asset.sources.some(source=>
-          /reserved|in transit|repair|retired|disposed|lost|stolen|recycl|damaged|unavailable|decommission/i.test(get(source,'status'))));
+        const freeItems=items.filter(available);
+        const assigned=n-items.filter(unassigned).length;
         const inspect=()=>drill(name,items);
         const info=()=>branchDetails(branch,name,items,possible,inspect);
         const wrapper=add(host,'div','','directory-card');
@@ -1003,11 +1028,11 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           b.setAttribute('aria-label','View equipment for '+name+' · '+n+' devices');
         }
         if(!only){
-          add(wrapper,'small',`${n-unassigned.length} assigned · ${unassigned.length} unassigned`,'location-info');
-          const free=button(wrapper,`${available.length} available equipment`,
-            ()=>drill(name+' · Available equipment',available),'branch-info-button');
-          free.disabled=available.length===0;
-          free.setAttribute('aria-label',`View ${available.length} available devices at ${name}`);
+          add(wrapper,'small',`${assigned} assigned · ${n-assigned} unassigned`,'location-info');
+          const free=button(wrapper,`${freeItems.length} available equipment`,
+            ()=>drill(name+' · Available equipment',freeItems),'branch-info-button');
+          free.disabled=freeItems.length===0;
+          free.setAttribute('aria-label',`View ${freeItems.length} available devices at ${name}`);
         }
         if(branch)button(wrapper,possible?'Review possible match':'Branch details',info,'branch-info-button').setAttribute('aria-label','Branch details for '+name);
         blocks.push([wrapper,compact([name,branch?.branchName,...Object.values(data)].join(' '))]);
@@ -1037,6 +1062,28 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     }
     if(section==='Locations'){cards.remove();sites(root,true);return}
     if(section==='Dashboard'){
+      const availability=add(root,'div','','directory');
+      const availabilityTop=add(availability,'div','','site-top');
+      add(availabilityTop,'h2','Equipment availability');
+      const allFree=records.filter(available);
+      button(availabilityTop,'Available inventory · '+allFree.length,
+        ()=>openAvailability('Available inventory',allFree),'chip');
+      const availabilityCards=add(availability,'div','','tiles');
+      for(const [category,total] of types){
+        const free=allFree.filter(asset=>asset.category===category);
+        const card=add(availabilityCards,'article');
+        const top=add(card,'div','','site-top');
+        add(top,'h3',category);
+        const open=()=>openAvailability('Available '+category.toLowerCase(),free);
+        const count=button(top,free.length+' available',open,'chip');
+        count.style.color='#83f3be';
+        add(card,'strong',total.toLocaleString()+' total');
+        const bar=button(card,'',open,'bar');
+        bar.setAttribute('aria-label','View '+free.length+' available '+category.toLowerCase()+' by location');
+        const percent=100*free.length/total;
+        bar.style.cssText='box-shadow:none;min-height:12px;height:12px;padding:0;width:100%;border:0;background:linear-gradient(90deg,#48d899 '+percent+'%,#3278d5 '+percent+'%)';
+      }
+      root.prepend(availability);
       cards.remove();
       const row=add(root,'div','','command');
       const hero=button(row,'',()=>go(4),'core');
