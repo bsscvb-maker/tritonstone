@@ -234,7 +234,7 @@ function takeWarm(owner){
 export async function mountRoster(view, signal, {
   node,
   getToken,
-  getPersonalToken, account, userId, loadBranches, manageLocations, locationDocuments
+  getPersonalToken, getWorkbookWriteToken, account, userId, loadBranches, manageLocations, locationDocuments
 }) {
   const ui = node('section', '', 'mdl-roster night');
   const header = node('header', '', 'mdl-header');
@@ -441,7 +441,7 @@ export async function mountRoster(view, signal, {
   }
 
   async function appendWorkbookEdit(key, changes) {
-    const token = await getPersonalToken(true);
+    const token = await getWorkbookWriteToken();
     const endpoint = driveRoot + '/items/' + encodeURIComponent(workbookId) + '/workbook';
     async function request(path, method = 'GET', data) {
       return fetch(endpoint + path, {
@@ -453,7 +453,10 @@ export async function mountRoster(view, signal, {
     const sheet = '/worksheets/' + encodeURIComponent(portalSheet);
     const table = '/tables/' + portalTable;
     async function ensure(response) {
-      if (!response.ok) throw Error('Excel save failed (' + response.status + '). Refresh inventory before retrying.');
+      if (response.ok) return;
+      const details = await response.json().catch(()=>null);
+      const code = details?.error?.code;
+      throw Error('Excel request failed (' + response.status + (code ? ' · ' + code : '') + ').');
     }
     const fields = JSON.stringify(changes);
     if (fields.length > 32767) throw Error('This change exceeds the Excel cell limit.');
