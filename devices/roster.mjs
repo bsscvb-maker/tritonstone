@@ -11,6 +11,7 @@ function describeAsset(r){
   r.category=/laptop|notebook|2[- ]?in[- ]?1|convertible|detachable/.test(form)?'Laptops':
     /desktop|tower|all[- ]in[- ]one|micro pc/.test(form)?'Desktops':
     /tablet|ipad/.test(form)?'Tablets':
+    /smartphone|iphone|\bphone\b/.test(form)?'Phones':
     !valid(form)||form==='unclassified'?'Requires Review':r.type;
   const model=String(r.model||'').trim().replace(/\s+/g,' ');
   r.modelGroup=!valid(model)||/don.t contact/i.test(model)?'Model not recorded':
@@ -552,6 +553,18 @@ export async function mountRoster(view, signal, {
     if(!owner||preview||!records.length||!primaryAt||signal.aborted)return;
     lastInventory={owner,time:primaryAt,items:records};
   }
+  const personName=value=>fold(value).replace(/[.,]/g,'').replace(/\s+/g,' ');
+  function devicesForPerson(record){
+    const name=personName(record.person);
+    const parts=name.split(' ');
+    if(parts.length<2)return records.filter(asset=>personName(asset.person)===name);
+    const peers=records.filter(asset=>{
+      const words=personName(asset.person).split(' ');
+      return words.length>=2 && words[0]===parts[0] && words.at(-1)===parts.at(-1);
+    });
+    const middles=new Set(peers.map(asset=>personName(asset.person).split(' ').slice(1,-1).map(word=>word[0]).join('')).filter(Boolean));
+    return middles.size>1 ? peers.filter(asset=>personName(asset.person)===name) : peers;
+  }
   const rowId=r=>r.sources[0].sheet+'|'+r.sources[0].row+'|'+(r.serial||r.tag||r.device);
   function rebuild(){
     const next=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records).filter(isAssetSource));
@@ -636,6 +649,7 @@ export async function mountRoster(view, signal, {
 .mdl-roster .service-plaque strong{font:700 26px monospace;letter-spacing:4px;color:white}
 .mdl-roster .service-plaque small{color:#ffc193;letter-spacing:2px}
 @media(min-width:850px){.mdl-roster .mdl-result{grid-template-columns:1fr 1.2fr 1fr 5.3rem}}
+.mdl-roster .mdl-person-link{display:block;text-align:left;padding:0;min-height:unset;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
@@ -1341,17 +1355,29 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     list.replaceChildren();
     if (results)
       for (const record of visible.slice(limit-8, limit)) {
-        const row = node('button', '', 'mdl-result'),
+        const row = node('div', '', 'mdl-result'),
           identity = node('span', '', 'mdl-identity'),
           asset = node('span');
         asset.append(node('strong',record.model||record.device||record.type),node('small',record.manufacturer+' · '+record.type));
         identity.append(asset);
         const assignment=node('span');
-        assignment.append(node('strong',record.person||'Unassigned'),node('small',record.location||'Location missing'));
+        if(valid(record.person)&&!/^(unassigned|available|spare|in stock|open)$/i.test(record.person)){
+          const person=node('button',record.person,'mdl-person-link');
+          person.type='button';
+          person.setAttribute('aria-label','View devices for '+record.person);
+          person.onclick=()=>{
+            const devices=devicesForPerson(record);
+            go(4,true,{title:record.person+' · Assigned devices',items:new Set(devices.map(rowId))});
+          };
+          assignment.append(person);
+        }else assignment.append(node('strong','Unassigned'));
+        assignment.append(node('small',record.location||'Location missing'));
         const ids=node('span');
         ids.append(node('strong','Asset '+(valid(record.tag)?record.tag:'—')),node('small',(record.manufacturer==='Dell'?'Service tag ':'Serial ')+(valid(record.serial)?record.serial:'—')));
-        row.append(assignment,identity,ids,node('span','Details','mdl-open'));
-        row.onclick = () => showDetails(record);
+        const details=node('button','Details','mdl-open');
+        details.type='button';details.setAttribute('aria-label','Details for '+record.title);
+        details.onclick=()=>showDetails(record);
+        row.append(assignment,identity,ids,details);
         list.append(row);
       }
     if (results && !visible.length) list.append(node('p', 'No matching assets. Clear a filter or try another identifier.', 'mdl-empty'));
@@ -1513,6 +1539,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   const client=workbookClient(signal);
   const {graph,downloadWorkbook}=client;
   async function findAtt(token) {
+    const preferred=await graph(sharedPath('AT&T List(2).xlsx'),token);
+    if(preferred.ok){attToken=null;return preferred.json()}
+    if(preferred.status!==404)throw Error('Shared AT&T workbook returned '+preferred.status+'.');
     const searchUrl = driveRoot + "/root/search(q='AT%26T')?$select=id,name,webUrl,parentReference,lastModifiedDateTime";
     const response = await graph(searchUrl, token);
     if (!response.ok) throw Error('AT&T source search returned ' + response.status + '.');
@@ -1857,7 +1886,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       freshness.textContent='Inventory · '+dateText(primaryAt)+' · Updating supplemental records…';
       const enrich=async()=>{
         try {
-          attSource ||= await findAtt(token);
+          attSource = await findAtt(token) || attSource;
           if(attSource){
             const data=await downloadWorkbook(attSource,attToken||token);
             signal.throwIfAborted();
