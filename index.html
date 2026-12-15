@@ -1385,7 +1385,7 @@ function renderDashboard(view) {
   const training=panel(add(side,'article','','ops-box'),'Security training','KnowBe4',route('KnowBe4'));
   const fleet=panel(add(side,'article','','ops-box'),'Equipment mix','IT Assets',it('equipment'));
   const shortcuts=add(page,'div','','ops-links');
-  for(const [label,fn] of [['Task Tracker',route('Task Tracker')],['Shipments',route('Shipment Tracker')],['IT Assets',it('dashboard')],['Locations',it('locations')],['Lifecycle',it('lifecycle')],['Employee Resources',route('Employee Resources')]])btn(shortcuts,label,fn);
+  for(const [label,fn] of [['Task Tracker',route('Task Tracker')],['Shipments',route('Shipment Tracker')],['IT Assets',it('dashboard')],['Locations',it('locations')],['Lifecycle',it('lifecycle')]])btn(shortcuts,label,fn);
   const token=operationsToken();
   const read=async(name,file)=>readOperations(name,await token,signal,file);
   const jobs=[];
@@ -1617,7 +1617,7 @@ function selectRoute() {
   rotateWorkspacePhoto(location.pathname);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
-    ? 'Employee Resources' : route;
+    ? 'Employee Resources' : route==='Triton Pulse'?'HR: Triton Pulse':route;
   resourceIndex = route === 'Onboarding' || route === 'HR: Employee Onboarding Resources' ? 1 : 0;
 }
 
@@ -2553,7 +2553,7 @@ function render() {
   const personalFiles = !resourcesLink&&(current==='Files - Todd'||toddFilesHub.folders.some(([,route])=>route===current));
   const canViewToddFiles = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com';
   const assetChild=collectionRoute==='Device Inventory';
-  const activeModule=personalFiles?'Files - Todd':resourcesLink?collectionRoute:assetChild?'Records & Resources':parentHub||current;
+  const activeModule=personalFiles||(resourcesLink&&canViewToddFiles)?'Files - Todd':assetChild?'Records & Resources':parentHub||current;
   function navButton(name) {
     const label = {'Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
     const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Daily Work':'▣', 'People & Training':'☷', 'Records & Resources':'▤', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
@@ -2587,8 +2587,8 @@ function render() {
       const h=node('div',label,'portal-group-label');h.setAttribute('role','heading');h.setAttribute('aria-level','2');return h;
     };
     nav.replaceChildren(brand,navButton('Dashboard'),groupLabel('Company'),...Object.keys(collectionHubs).map(navButton),
-      navButton('Triton Pulse'),navButton('HR: Overview'),groupLabel('My Workspace'),
-      ...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('Employee Resources'),navButton('Standard Operating Procedures'));
+      navButton('HR: Overview'),
+      ...(canViewToddFiles?[groupLabel('My Workspace'),navButton('Files - Todd')]:[]));
   }
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
