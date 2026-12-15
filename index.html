@@ -2656,10 +2656,10 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=2762c10', portalRoot))
+    import(new URL('devices/roster.mjs?v=b7203f2', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
-        return mountRoster(view, signal, {node, getToken: getSharePointToken, getPersonalToken: operationsToken});
+        return mountRoster(view, signal, {node, getToken: getSharePointToken, getPersonalToken: operationsToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Device Inventory could not load. Refresh the portal to retry.')); });
   }
