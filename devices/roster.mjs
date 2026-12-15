@@ -201,6 +201,8 @@ export async function mountRoster(view, signal, {
   const options = (input, label, values) => input.replaceChildren(new Option(label, ''), ...values.map(value => new Option(value, value)));
   const counts = (items, key) => [...items.reduce((map, row) => map.set(row[key] || 'Unclassified', (map.get(row[key] || 'Unclassified') || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
 
+  // Keep portal navigation and action labels free of decorative arrows.
+  let loading=true,updateBatches=()=>{};
   const sections=['Dashboard','Equipment','Locations','Lifecycle','Asset explorer','Sources & specifications'];
   let section='Dashboard',scope=null;
   const admin=fold(account)==='thumphrey@tritonstone.com';
@@ -289,7 +291,7 @@ export async function mountRoster(view, signal, {
   function rebuild() { scope=null;limit=8;
     const current = Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]));
     records = mergeAssets(tabs.filter(tab => activeSheets.has(fold(tab.name))).flatMap(tab => tab.records));
-    applyEdits();
+    applyEdits();updateBatches();
     for (const key of ['location', 'type', 'manufacturer']) options(selectors[key], 'All ' + ({
       type: 'device families',
       manufacturer: 'manufacturers',
@@ -433,7 +435,7 @@ export async function mountRoster(view, signal, {
         const box=add(root,'article');add(box,'h2','Classification review · '+missing.length);
         const grid=add(box,'div','','tiles');
         for(const r of missing){
-          const b=button(grid,valid(r.tag)?'Asset '+r.tag:r.device||'Missing asset tag',()=>showDetails(r));
+          const b=button(grid,valid(r.tag)?'Asset '+r.tag:/contact/i.test(r.device)?'Placeholder · Review':r.device||'Missing asset tag',()=>showDetails(r));
           add(b,'small',[r.type,r.location].filter(Boolean).join(' · '));
           add(b,'small',['manufacturer','type'].filter(k=>r[k]==='Unclassified').join(' and ')+' missing');
         }
@@ -482,6 +484,11 @@ export async function mountRoster(view, signal, {
     controls.hidden=mode!=='assets';
     const visible=filterAssets(scope?records.filter(r=>scope.items.has(r)):records,filters());
     status.textContent=mode==='assets'?(scope?scope.title+' · ':'')+visible.length+' matching assets':records.length+' unified assets';
+    if(loading&&!records.length){
+      status.textContent='Loading current inventory sources…';
+      overview.replaceChildren(node('p','Reading workbooks and matching assets…'));
+      return;
+    }
     if(mode==='overview')dashboard();
     rosterStatus.textContent = visible.length + ' assets · ' + sourceNotes.join(' · ');
     list.replaceChildren();
@@ -873,7 +880,25 @@ export async function mountRoster(view, signal, {
   const saveFactory = node('button', 'Save specifications privately');
   saveFactory.disabled = true;
   factorySection.append(factoryFile, factoryStatus, saveFactory);
-  if(admin)sources.append(factorySection);
+  if(admin){
+    const batch=node('section','','it-panel');
+    const sample=node('button','OptiPlex 3080 Micro · 7FM6WC3');
+    sample.onclick=()=>openDellConfiguration(node,ui);
+    batch.append(node('h2','Dell reference record'),node('p','Original example. Only exact service tag matches count toward fleet coverage.'),sample,node('h2','Warranty lookup batches'),node('p','Copy up to 100 distinct tags for each Dell lookup. Import a file with Service Tag and Warranty End Date (YYYY-MM-DD). Include additional factory columns when available.'));
+    const batches=node('div','','mdl-actions');batch.append(batches);sources.append(batch,factorySection);
+    const showBatches=()=>{
+      const tags=[...new Set(records.filter(dellTag).map(r=>r.serial.toUpperCase()))].sort();
+      batches.replaceChildren();
+      for(let i=0;i<tags.length;i+=100){
+        const group=tags.slice(i,i+100);
+        const label='Copy tags '+(i+1)+'–'+(i+group.length);
+        const copy=node('button',label);
+        copy.onclick=async()=>{try{await navigator.clipboard.writeText(group.join('\\n'));copy.textContent=label+' · Copied'}catch{copy.textContent='Clipboard unavailable'}};
+        batches.append(copy);
+      }
+    };
+    updateBatches=showBatches;
+  }
   const factoryPath = graphRoot + '/me/drive/root:/Triton%20Management%20Portal/_System%20Administration/it-factory-specifications.json';
   factoryFile.onchange = async () => {
     try {
@@ -959,7 +984,7 @@ export async function mountRoster(view, signal, {
     }
   };
   async function load(interactive = false) {
-    refresh.disabled = true;
+    loading=true;refresh.disabled = true;
     status.textContent = 'Loading current inventory sources…';
     try {
       const token = await getToken(interactive);
@@ -992,7 +1017,8 @@ export async function mountRoster(view, signal, {
     } catch (error) {
       if (!signal.aborted) status.textContent = error.message;
     } finally {
-      refresh.disabled = false;
+      loading=false;refresh.disabled = false;
+      if(!records.length)overview.replaceChildren(node('p','No inventory loaded. Check Sources & specifications or refresh inventory.'));
     }
   }
   refresh.onclick = () => load();
