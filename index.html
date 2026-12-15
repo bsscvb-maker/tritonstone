@@ -249,7 +249,7 @@ body{background:var(--canvas);color:var(--ink);font-size:14px}
 .app-header{min-height:70px;padding:12px 26px;background:#193256;border-bottom:2px solid #438bff;gap:20px}
 .header-title{margin-right:16px}
 .header-title strong{font-size:14px;color:#f4f8ff;letter-spacing:.01em}
-.header-title::after{content:'Purchasing & Information Technology';display:block;color:#c6d9f6;font-size:11px;margin-top:3px}
+
 .toolbar button,.app-header #signout{min-height:34px;height:34px;border-radius:5px;background:#274672;border:1px solid #466589;color:#f4f8ff;font-size:13px}
 .toolbar button{min-width:34px;font-size:17px;padding:3px 8px}
 .app-header #accountName{font-size:11px;color:#c6d9f6}
@@ -717,7 +717,12 @@ body .speedship-alert h2{color:#ffdf91}
 #nav .portal-group-label::after{content:'';flex:auto;height:1px;background:#577da8}
 #nav:has(.portal-group-label){overflow-y:auto}
 @media(max-height:740px){#nav .portal-group-label{padding-top:6px}#nav:has(.portal-group-label)>button.nav-module{padding-block:7px}}
-</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
+ 
+.toolbar :is(#back,#forward){display:grid;place-items:center;padding:0}
+#nav .nav-icon.badge-art{width:33px;height:33px;flex:0 0 33px;border-radius:9px;border:1.5px solid #ffffffce;background:linear-gradient(145deg,#ffffff32,transparent 55%,#08153742),var(--tile);box-shadow:inset 0 1px 2px #ffffff55,0 3px 7px #03163666;color:white}
+#nav button:is(:hover,:focus-visible,[aria-current=page]) .badge-art{border-color:white;box-shadow:0 0 12px var(--tile),inset 0 1px 2px #ffffff88}
+#nav .badge-art+span{white-space:normal;line-height:1.25}
+</style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="forward" title="Forward" aria-label="Forward"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
 const portalBar=document.querySelector('body > header.app-header');
 if(portalBar&&window.ResizeObserver)new ResizeObserver(()=>{
   document.documentElement.style.setProperty('--portal-bar-height',portalBar.offsetHeight+'px');
@@ -1441,7 +1446,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=categories261215',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(import(new URL('devices/roster.mjs?v=hub261215b',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -1492,7 +1497,7 @@ const hrRoutes = new Map(hrSections.map(section => ['HR: ' + section, section]))
 const routes = new Map([
   ...Array.from(hrRoutes, ([name, section]) => [name, '?hr=' + encodeURIComponent(section)]),
   ['Dashboard',''],
-  ['Asset Management','devices/?inventory=management'],
+  ['Asset Management','devices/?inventory=dashboard'],
   ['Triton Pulse','pulse/'],
   ['Daily Work','daily-work/'],
   ['People & Training','people-training/'],
@@ -1614,10 +1619,11 @@ function selectRoute() {
     ? hrRoute : location.pathname===new URL('devices/',portalRoot).pathname&&new URLSearchParams(location.search).get('inventory')==='management'
       ? 'Asset Management' : routeNames.get(location.pathname) ?? 'Dashboard';
   const legacy = new Map([['Daily Work','Task Tracker'],['People & Training','Employee Onboarding & Offboarding'],['Records & Resources','Asset Management']]);
-  if(legacy.has(route)){
-    route=legacy.get(route);
+  if(route==='Asset Management'||legacy.has(route)){
+    route=legacy.get(route) || route;
     history.replaceState(history.state,'',new URL(routes.get(route),portalRoot));
   }
+  if(route==='Asset Management') route='Device Inventory';
   rotateWorkspacePhoto(location.pathname);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
@@ -2530,11 +2536,28 @@ function render() {
   const canViewToddFiles = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com';
   const assetChild=collectionRoute==='Device Inventory';
   const activeModule=personalFiles||(resourcesLink&&canViewToddFiles)?'Files - Todd':assetChild?'Asset Management':collectionRoute;
+  function moduleBadge(name) {
+    const art = {
+      'Task Tracker':['#087cdc','M9 5H6v16h12V5h-3 M9 3h6v4H9z M8.5 13l2.5 2.5 5-5'],
+      'Shipment Tracker':['#008985','M2 17V6h12v11H9m5-8h4l4 5v3h-2m-6 0h2M4 17h-2 M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M5 10h5'],
+      'Employee Onboarding & Offboarding':['#7752dd','M3 5h18v14H3z M11 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M5.5 16q3.5-6 7 0 M15 10h3m-3 4h3'],
+      KnowBe4:['#cc4862','M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 11l3 3 5-5'],
+      'Asset Management':['#1266e5','M2 4h15v4M2 4v13h10M9 17v3m-4 0h7m3-10h7v11h-7z M18 18h1'],
+      Inventory:['#b76a0e','M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4'],
+      'Files - Todd':['#087fae','M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z'],
+      'HR: Overview':['#9847cc','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5q6 3 0 7m1 2q5 1 5 6']
+    }[name];
+    if(!art || hrSection) return null;
+    const tile=node('span','','nav-icon badge-art');
+    tile.style.setProperty('--tile',art[0]);
+    tile.innerHTML='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="'+art[1]+'"/></svg>';
+    return tile;
+  }
   function navButton(name) {
     const label = {'Employee Onboarding & Offboarding':'Onboarding & Offboarding','Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
     const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Asset Management':'▧', 'Employee Onboarding & Offboarding':'☷', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
-    const icon = node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
+    const icon = moduleBadge(name) || node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
     button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? ({'People Directory':'Employee Roster','Performance & Development':'Evaluations & Development'}[hrRoutes.get(name)] || hrRoutes.get(name)) : 'Triton HR') : label));
     button.onclick = () => go(name);
@@ -2605,7 +2628,7 @@ function render() {
       });
     return;
   }
-  const backTarget=assetChild?'Asset Management':resourcesLink&&canViewToddFiles?'Files - Todd':null;
+  const backTarget=resourcesLink&&canViewToddFiles?'Files - Todd':null;
   if (backTarget && current !== 'Shipping ETA') {
     const back = node('button', backTarget==='Files - Todd'?'Todd Files':backTarget, 'records-hub-back');
     back.onclick = () => go(backTarget);
@@ -2618,17 +2641,7 @@ function render() {
   if (construction.has(current)) {
     appendConstructionNotice(view);
   }
-  if(current==='Asset Management'){
-    renderCollectionHub(view,'Asset Management',{
-      description:'IT equipment, assignments, branch information and lifecycle planning.',
-      folders:[
-        ['IT Assets','Device Inventory','Search assets, check assignments and review equipment by manufacturer.','devices','dashboard'],
-        ['Locations','Device Inventory','View branch contacts, directions and assigned equipment.','branches','locations'],
-        ['Lifecycle','Device Inventory','Review replacement forecasts, budgets and warranty dates.','inventory','lifecycle']
-      ]
-    });
-  }
-  else if (current === 'Dashboard') renderDashboard(view);
+  if (current === 'Dashboard') renderDashboard(view);
   else if (personalFiles) {
     if (!canViewToddFiles) {
       go('Dashboard');
@@ -2676,7 +2689,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=categories261215', portalRoot))
+    import(new URL('devices/roster.mjs?v=hub261215b', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
@@ -3738,7 +3751,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=categories261215',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=hub261215b',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
