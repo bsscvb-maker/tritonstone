@@ -495,10 +495,6 @@ export async function mountRoster(view, signal, {
   style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
   style.textContent+=`@media screen{
 .mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#41608b;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#c4d6f0;--line:#41608b;--panel:linear-gradient(130deg,#234370,#19345a);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#264992,transparent 56%),#132747;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
-.module-construction:has(~ .night){min-height:30px;background:#1e3863;color:#acccff;border:1px solid #334f89;margin-bottom:9px}
-.module-construction:has(~ .night)::before,.module-construction:has(~ .night)::after,.module-construction:has(~ .night) .module-construction-ticker{display:none!important}
-.module-construction:has(~ .night) .module-construction-display{padding:6px;background:none}
-.module-construction:has(~ .night) .module-construction-display>strong:first-child{display:block!important;color:#b9d5ff;font:650 11px system-ui;letter-spacing:.15em;text-shadow:none}
 .night .it-overview,.night .directory,.night .it-sources{background:transparent!important;min-width:0;padding:0;border:none;box-shadow:none}
 .night .mdl-header{align-items:center;padding:5px 2px;background:none;border:0;box-shadow:none;gap:12px;overflow:visible;scroll-margin-top:145px}
 .night .mdl-header h1{font-size:clamp(26px,3vw,35px);letter-spacing:-.04em;margin:0}

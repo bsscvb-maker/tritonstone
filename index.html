@@ -701,7 +701,23 @@ body .speedship-alert h2{color:#ffdf91}
 @container(max-width:860px){.ops-home .ops-grid{grid-template-columns:1fr}.ops-home .ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:510px){.ops-home .ops-list time{display:none}.ops-home .ops-list summary{grid-template-columns:22px 1fr}.ops-home .ops-stat{padding:12px}.ops-home .ops-stat small{font-size:12px}.ops-home .ops-box{padding:13px}.ops-home .ops-stats{gap:8px}.ops-home .ops-stages{gap:4px}.ops-home .ops-stages button{padding:7px 5px}}
 @media(max-width:540px){.ops-home{padding:11px}}
+
+@media screen{
+  body > header.app-header{position:sticky;top:0;z-index:21;box-shadow:0 4px 14px #07182f38}
+  html{scroll-padding-top:calc(var(--portal-bar-height,82px) + 8px)}
+  .module-construction.hazard-notice{min-height:96px;border:2px solid #151616;background:#101113;color:#ffda22;box-shadow:0 4px 13px #080b1266,inset 0 0 0 1px #ffd123}
+  .module-construction.hazard-notice::before,.module-construction.hazard-notice::after{height:13px;background:repeating-linear-gradient(125deg,#ffcf16 0 17px,#101113 17px 34px);z-index:1}
+  .hazard-notice .module-construction-display{padding:20px 0;background:radial-gradient(circle,#ffc4001a 1px,transparent 1.6px) 0 0/5px 5px}
+  .hazard-notice .module-construction-display strong{color:#ffda22;font:900 clamp(18px,3vw,37px)/1.15 system-ui,sans-serif;letter-spacing:.085em;text-shadow:0 1px 8px #ffbe002e}
+  .hazard-notice .module-construction-ticker{animation-duration:9s!important}
+  .hazard-notice:hover .module-construction-ticker{animation-play-state:paused}
+  @media(max-width:600px){.module-construction.hazard-notice{min-height:70px}.module-construction.hazard-notice::before,.module-construction.hazard-notice::after{height:10px}}
+}
 </style><header class="app-header"><button id="mobileMenu" class="mobile-menu" aria-label="Open navigation" aria-controls="nav" aria-expanded="false">☰</button><div class="header-title"><strong>Triton Management Portal</strong></div><div class="toolbar"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back">←</button><button id="forward" title="Forward">→</button><button id="refresh" title="Refresh">↻</button></div><div class="account"><small id="accountName">Account</small><button id="signout">Sign out</button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="hrMobileTabs" class="hr-mobile-tabs" aria-label="HR quick navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="Triton Stone Group"><img class="brand-globe" src="https://tritonstone.com/wp-content/uploads/2023/04/TRITON-RISE-LOGO_209_PMS286c.png" alt="" aria-hidden="true"></div><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view"></div><span id="workspacePhotoLabel" class="workspace-photo-label"></span></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
+const portalBar=document.querySelector('body > header.app-header');
+if(portalBar&&window.ResizeObserver)new ResizeObserver(()=>{
+  document.documentElement.style.setProperty('--portal-bar-height',portalBar.offsetHeight+'px');
+}).observe(portalBar);
 const published = new Date(document.lastModified);
 if (location.hostname === 'bsscvb-maker.github.io' && Number.isFinite(published.getTime())) {
   const stamp = el('portalBuildStamp');
@@ -1421,7 +1437,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=home261215',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(import(new URL('devices/roster.mjs?v=hazard261215',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families.slice(0,3),other=data.total-top.reduce((n,x)=>n+x[1],0);
     if(other)top.push(['Other equipment',other]);
@@ -2196,6 +2212,19 @@ function loadNovemberPulse() {
   return request.promise;
 }
 
+function appendConstructionNotice(view){
+    const notice = node('div', '', 'module-construction');
+    if(current==='Device Inventory'||current==='Triton Pulse'||current==='HR: Triton Pulse')notice.classList.add('hazard-notice');
+    notice.setAttribute('role', 'group');
+    notice.setAttribute('aria-label', 'Under construction');
+    const display = node('div', '', 'module-construction-display');
+    display.setAttribute('aria-hidden', 'true');
+    const ticker = node('strong', '', 'module-construction-ticker');
+    ticker.append(node('span', '◆ Under construction'), node('span', '◆ Under construction'));
+    display.append(node('strong', 'Under construction'), ticker);
+    notice.append(display);
+    view.append(notice);
+}
 function renderTritonPulse(view, signal) {
   const cover = node('section', '', 'pulse-cover');
   const hero = node('div', '', 'pulse-hero');
@@ -2552,6 +2581,7 @@ function render() {
   if (!el('login').hidden) return;
   resourceRequest = new AbortController();
   if (hrSection === 'Triton Pulse') {
+    appendConstructionNotice(view);
     renderTritonPulse(view, resourceRequest.signal);
     return;
   }
@@ -2593,16 +2623,7 @@ function render() {
     'Club Records', 'Standard Operating Procedures', 'Shipment Tracker', 'Shipping ETA', 'KnowBe4', 'Triton Pulse'
   ]);
   if (construction.has(current)) {
-    const notice = node('div', '', 'module-construction');
-    notice.setAttribute('role', 'group');
-    notice.setAttribute('aria-label', 'Under construction');
-    const display = node('div', '', 'module-construction-display');
-    display.setAttribute('aria-hidden', 'true');
-    const ticker = node('strong', '', 'module-construction-ticker');
-    ticker.append(node('span', '◆ Under construction'), node('span', '◆ Under construction'));
-    display.append(node('strong', 'Under construction'), ticker);
-    notice.append(display);
-    view.append(notice);
+    appendConstructionNotice(view);
   }
   if (Object.hasOwn(collectionHubs, current)) renderCollectionHub(view, current);
   else if (current === 'Dashboard') renderDashboard(view);
@@ -2653,7 +2674,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=home261215', portalRoot))
+    import(new URL('devices/roster.mjs?v=hazard261215', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
@@ -3715,7 +3736,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=home261215',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=hazard261215',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
