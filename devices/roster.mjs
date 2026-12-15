@@ -22,6 +22,8 @@ function describeAsset(r){
   return r;
 }
 const workbookName = 'MDL - Todd Working.xlsx';
+const portalSheet = 'Portal Asset Changes';
+const portalTable = 'PortalAssetChanges';
 const graphRoot = 'https://graph.microsoft.com/v1.0';
 const siteHost = 'tritonstonela.sharepoint.com';
 const sitePath = '/sites/IT';
@@ -49,6 +51,7 @@ const columnLabel = index => {
 export function readRoster(workbook, utils) {
   return workbook.SheetNames.map(name => {
     const sheet = workbook.Sheets[name];
+    if (name === portalSheet) return {name,records:[],changes:utils.sheet_to_json(sheet,{header:1,blankrows:false})};
     const range = utils.decode_range(sheet['!ref'] || 'A1');
     const readRow = row => Array.from({
       length: range.e.c + 1
@@ -203,7 +206,7 @@ function workbookClient(signal){
     const metadata=await response.json();
     const next=await downloadWorkbook(metadata,token);
     if(!next.some(tab=>fold(tab.name)==='mdl'&&tab.records.length))throw Error('The MDL sheet has no inventory rows.');
-    return {next,driveRoot,name:metadata.name,url:metadata.webUrl,readAt:Date.now()};
+    return {next,driveRoot,itemId:metadata.id,name:metadata.name,url:metadata.webUrl,readAt:Date.now()};
   }
   return {readPrimary,downloadWorkbook,graph};
 }
@@ -418,26 +421,61 @@ export async function mountRoster(view, signal, {
   const assignment=['person','location'];
   const allowed=admin?[...assignment,...hardware]:assignment;
   const uniqueKey=r=>['serial','imei','tag','device'].filter(k=>valid(r[k])&&!/contact|guest|warehouse|reception/i.test(r[k])).map(k=>k+'='+compact(r[k])).join('|');
-  let edits={},editTag='',ready=false;
+  let edits=Object.create(null),ready=false,workbookId;
   const sharedPath = name => {
     if (!driveRoot) throw Error('Connect to IT SharePoint before accessing shared inventory records.');
     return driveRoot + '/root:/' + [...folderPath, name].map(encodeURIComponent).join('/');
   };
-  const editFile = 'it-inventory-edits.json';
-  async function loadEdits(token){
-    ready=false;
-    edits={};editTag='';
-    try{
-      const response=await graph(sharedPath(editFile),token);
-      if(response.status===404){ready=true;return}
-      if(!response.ok)throw Error('Shared inventory edits returned '+response.status+'.');
-      const meta=await response.json();
-      const res=await fetch(meta['@microsoft.graph.downloadUrl'],{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
-      if(!res.ok||!meta.eTag)throw Error('Shared inventory edits could not be read.');
-      const data=await res.json();
-      if(!data.edits||typeof data.edits!=='object'||Array.isArray(data.edits))throw Error('Shared inventory edits are invalid.');
-      edits=data.edits;editTag=meta.eTag;ready=true;
-    }catch(error){sourceNotes.push(error.message)}
+  function loadWorkbookEdits(tabs) {
+    const next = Object.create(null);
+    const rows = tabs.find(tab => tab.name === portalSheet)?.changes || [];
+    for (const [asset, fields] of rows.slice(1)) {
+      const change = JSON.parse(fields);
+      if (!asset || !change || typeof change !== 'object' || Array.isArray(change)) {
+        throw Error('Check the Portal Asset Changes worksheet.');
+      }
+      next[asset] = {...next[asset], ...change};
+    }
+    edits = next;
+    ready = true;
+  }
+
+  async function appendWorkbookEdit(key, changes) {
+    const token = await getPersonalToken(true);
+    const endpoint = driveRoot + '/items/' + encodeURIComponent(workbookId) + '/workbook';
+    async function request(path, method = 'GET', data) {
+      return fetch(endpoint + path, {
+        method, signal, cache:'no-store',
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:data === undefined ? undefined : JSON.stringify(data)
+      });
+    }
+    const sheet = '/worksheets/' + encodeURIComponent(portalSheet);
+    const table = '/tables/' + portalTable;
+    async function ensure(response) {
+      if (!response.ok) throw Error('Excel save failed (' + response.status + '). Refresh inventory before retrying.');
+    }
+    const fields = JSON.stringify(changes);
+    if (fields.length > 32767) throw Error('This change exceeds the Excel cell limit.');
+    const existing = await request(table);
+    if (existing.status === 404) {
+      const worksheet = await request(sheet);
+      if (worksheet.status === 404) await ensure(await request('/worksheets/add','POST',{name:portalSheet}));
+      else await ensure(worksheet);
+      const headers = await request(sheet + "/range(address='A1:C1')");
+      await ensure(headers);
+      const values = (await headers.json()).values?.[0];
+      const columns = ['Asset key','Changed fields','Saved at UTC'];
+      if (values?.every(value => value === '' || value == null)) {
+        await ensure(await request(sheet + "/range(address='A1:C1')",'PATCH',{values:[columns]}));
+      } else if (!columns.every((value,index) => value === values?.[index])) {
+        throw Error('Check the existing Portal Asset Changes worksheet headers.');
+      }
+      const created = await request(sheet + '/tables/add','POST',{address:'A1:C1',hasHeaders:true});
+      await ensure(created);
+      await ensure(await request('/tables/' + encodeURIComponent((await created.json()).id),'PATCH',{name:portalTable}));
+    } else await ensure(existing);
+    await ensure(await request(table + '/rows/add','POST',{values:[[key,fields,new Date().toISOString()]]}));
   }
   async function saveShared(name, data, etag) {
     const token = await getPersonalToken(true);
@@ -467,9 +505,8 @@ export async function mountRoster(view, signal, {
   }
   async function persist(r,changes){
     if(!ready||!r.key||Object.keys(changes).some(k=>!allowed.includes(k)))throw Error('Refresh the inventory and check the asset identifier.');
-    const next={...edits,[r.key]:{...edits[r.key],...changes}};
-    editTag=await saveShared(editFile,{edits:next},editTag);
-    edits=next;
+    await appendWorkbookEdit(r.key,changes);
+    edits[r.key]={...edits[r.key],...changes};
   }
   const dellTag=r=>r.manufacturer==='Dell'&&/^[a-z0-9]{7}$/i.test(r.serial);
   function coverage(r){
@@ -1345,7 +1382,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
       for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
-      message.textContent='Changes save to your shared Triton Device Inventory folder.';
+      message.textContent='Changes save to the Portal Asset Changes worksheet in MDL - Todd Working.xlsx.';
     };
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true;
@@ -1361,7 +1398,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         }
         if(!Object.keys(changes).length)throw Error('No changes to save.');
         if(openedVersion!==version||loading||preview)throw Error('Inventory changed. Reopen the asset to review the latest values.');
-        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to shared Triton inventory.';
+        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to MDL - Todd Working.xlsx.';
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
@@ -1452,6 +1489,31 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }))
     }));
   }
+  const verifyWorkbook = node('button','Test shared workbook write');
+  const workbookStatus = node('p');
+  workbookStatus.setAttribute('role','status');
+  verifyWorkbook.onclick = async () => {
+    if (!ready || loading || preview) {
+      workbookStatus.textContent = 'Wait for the working workbook to finish loading.';
+      return;
+    }
+    verifyWorkbook.disabled = true;
+    workbookStatus.textContent = 'Testing the shared workbook…';
+    try {
+      const key = 'write-test:' + crypto.randomUUID();
+      await appendWorkbookEdit(key,{});
+      const verified = await client.readPrimary(await getToken(false));
+      if (!verified.next.find(tab => tab.name === portalSheet)?.changes.some(([asset]) => asset === key)) {
+        throw Error('Excel accepted the write, but the test row has not appeared in the workbook download yet.');
+      }
+      workbookStatus.textContent = 'Verified: the test row was saved and read back from MDL - Todd Working.xlsx.';
+    } catch (error) {
+      workbookStatus.textContent = error.message;
+    } finally {
+      verifyWorkbook.disabled = false;
+    }
+  };
+  sources.append(verifyWorkbook,workbookStatus);
   const sourceStatus = node('p'),
     attLink = node('a', 'Open AT&T workbook');
   attLink.hidden = true;
@@ -1701,7 +1763,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   };
   async function load(interactive = false) {
     if(refresh.disabled)return;
-    loading=true;refresh.disabled=true;
+    loading=true;ready=false;refresh.disabled=true;
     void syncBranches();
     const savedTime=primaryAt;
     let received=false;
@@ -1714,6 +1776,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(warm&&pendingInventory?.read===warm)pendingInventory=null;
       signal.throwIfAborted();
       driveRoot=result.driveRoot;
+      workbookId=result.itemId;
+      loadWorkbookEdits(result.next);
       const fresh=setTabs(result.next,result.name);
       const oldAtt=tabs.filter(t=>fold(t.name)==='at&t list');
       tabs=fresh.some(t=>fold(t.name)==='at&t list')?fresh:fresh.concat(oldAtt);
@@ -1738,7 +1802,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         if(!tabs.some(tab=>fold(tab.name)==='at&t list'))await loadAttSnapshot();
         else await checkSnapshot();
       };
-      await Promise.all([enrich(),loadFactory(),loadEdits(token)]);
+      await Promise.all([enrich(),loadFactory()]);
       signal.throwIfAborted();
       loading=false;
       rebuild();
