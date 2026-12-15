@@ -115,99 +115,12 @@ body:has(.login:not([hidden])){overflow:hidden}
 
 nav button.brand{border:0;background:transparent;padding:8px;text-align:center}
 nav button.brand:hover:not(.active){background:#274672}
-.accounts-page{width:min(100%,980px);margin:0 auto}
-.accounts-heading{padding:24px 28px;border-color:#466589;background:linear-gradient(135deg,#274672,#213e68);color:#f4f8ff}
-.accounts-heading h1{margin:0}
-.accounts-search{align-items:end;margin:20px 0 14px}
-.accounts-search-field{display:grid;gap:6px;width:min(420px,100%)}
-.accounts-search-field label{font-weight:650;color:#d3e3ff}
-.accounts-search-field input{width:100%}
-.accounts-empty{display:grid;place-items:center;min-height:180px;border-style:dashed;background:#1c375c;color:#c6d9f6}
-.accounts-empty p{margin:0}
 
 
 /* Preserve Microsoft's four brand colors independently of the portal palette. */
 .microsoft-mark{display:block;flex:none;width:26px;height:26px;border-radius:5px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 19'%3E%3Cpath fill='%23f25022' d='M0 0h9v9H0z'/%3E%3Cpath fill='%237fba00' d='M10 0h9v9h-9z'/%3E%3Cpath fill='%2300a4ef' d='M0 10h9v9H0z'/%3E%3Cpath fill='%23ffb900' d='M10 10h9v9h-9z'/%3E%3C/svg%3E") center/19px 19px no-repeat;}
 
-.accounts-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.accounts-controls,.accounts-layout-controls{display:flex;align-items:center;gap:8px}
-.accounts-controls{justify-content:space-between;margin:10px 0 14px;color:#c6d9f6}
-.accounts-controls p{margin:0}
-.accounts-layout-controls [aria-pressed="true"]{background:#213e68;color:#f4f8ff}
-.accounts-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px;align-items:start}
-.accounts-results.accounts-list{grid-template-columns:1fr}
-.accounts-results .accounts-empty{grid-column:1/-1;border:1px dashed #466589;border-radius:10px}
-.accounts-card{border:1px solid #466589;border-radius:10px;overflow:hidden;background:#1c365c}
-.accounts-card summary{cursor:pointer;list-style:none;display:grid;justify-items:center;gap:10px;padding:18px;text-align:center}
-.accounts-card summary::-webkit-details-marker{display:none}
-.accounts-card summary:hover{background:#1c365c}
-.accounts-card summary:focus-visible{outline:3px solid #466589;outline-offset:-4px}
-.account-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:#213e68;color:#f4f8ff;font-size:1.1rem;font-weight:700}
-.account-title{display:grid;gap:4px;overflow-wrap:anywhere}
-.accounts-list summary{grid-template-columns:auto 1fr;justify-items:start;text-align:left}
-.account-detail{padding:12px 16px;border-top:1px solid #466589;overflow-wrap:anywhere}
-.account-detail p{margin:0 0 12px}
-.account-detail a{display:inline-block;border-radius:6px;padding:7px 10px;text-decoration:none}
-.account-detail .account-notes{margin:12px 0 0;color:#c6d9f6}
-
 header .account{margin-left:auto}
-.account-card-header{display:grid;justify-items:center;gap:10px;padding:20px 16px 12px;text-align:center}
-.account-mark-product{box-sizing:border-box;width:min(100%,152px);height:54px;padding:6px;background:#1c375c;color:#c6d9f6}
-.account-mark-product img{display:block;width:100%;height:100%;object-fit:contain}
-.account-action{text-align:center;padding:0 16px 16px}
-.account-action a{display:inline-block;border-radius:6px;padding:8px 12px;text-decoration:none}
-.accounts-card .account-detail summary{display:block;text-align:left;padding:0;margin-bottom:6px;color:#d3e3ff;font-size:.88rem}
-.accounts-card .account-detail summary:hover{background:transparent;text-decoration:underline}
-.accounts-list .account-card-header{grid-template-columns:auto 1fr;justify-items:start;align-items:center;text-align:left}
-.accounts-list .account-action{text-align:left}
-
-.accounts-layout-controls[hidden]{display:none}
-.accounts-card.account-card-header{width:100%;height:154px;display:grid;grid-template-rows:46px 42px 16px;align-content:center;align-items:center;gap:6px;padding:12px;color:#f4f8ff;background:#1c365c;border-color:#466589}
-.accounts-card.account-card-header small{color:#d3e3ff}
-.accounts-card.account-card-header:hover{background:#234370;border-color:#466589}
-.accounts-list .account-card-header{height:72px;grid-template-rows:1fr;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding-inline:14px}
-.account-icon{width:46px;height:46px;min-width:46px;overflow:hidden}
-.account-icon-loaded{background:#1c365c;border:1px solid #466589}
-.account-icon img{display:block;width:100%;height:100%;padding:4px;object-fit:contain;min-width:0;min-height:0}
-.account-icon-att{position:relative;background:#1c375c}
-.account-icon-att img{position:absolute;top:-18%;left:-73%;width:440%;height:auto;max-width:none;padding:0}
-.account-login{padding:20px}
-.account-login h2{margin:0}
-.account-login dt{font-weight:650}
-.account-login dd{margin:4px 0 0;overflow-wrap:anywhere}
-.account-login-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.account-login-actions a{padding:10px 14px;border-radius:6px;text-decoration:none}
-
-.account-site-heading{font-size:1rem;margin:16px 0}
-.accounts-results.account-site-logins{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),440px));gap:14px}
-.accounts-card.account-login{padding:20px;background:linear-gradient(145deg,#1c365c,#1c365c);border-color:#466589;color:#f4f8ff}
-.account-login h3{margin:0 0 14px;font-size:1rem}
-.account-login-fields{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:10px 14px;margin:0 0 16px}
-.account-login-fields dt{font-size:.88rem;color:#d3e3ff}
-.account-login-fields dd{margin:0;font-size:.92rem;overflow-wrap:anywhere}
-.account-password-source{background:#234370;border:1px solid #466589;border-radius:6px;padding:5px 8px;color:#d3e3ff}
-.account-login .account-login-actions{padding-top:12px;border-top:1px solid #46658966}
-.account-login .account-login-actions button,.account-login .account-login-actions a{background:#213e68;color:#f4f8ff;border:1px solid #466589;padding:7px 11px}
-.account-login .account-login-actions :is(button,a):hover{background:#213e68}
-.account-login .account-notes{color:#d3e3ff;margin:14px 0 0;font-size:.88rem}
-
-.account-login-fields .account-field{display:flex;align-items:center;gap:9px;min-height:34px}
-.account-field span{min-width:0;overflow-wrap:anywhere}
-.account-copy{position:relative;flex:0 0 34px;width:34px;height:34px;padding:0;color:#f4f8ff;background:#213e68;border:1px solid #466589}
-.account-copy:hover{background:#213e68}
-.account-copy::before,.account-copy::after{content:'';position:absolute;width:9px;height:9px;border:1px solid currentColor;border-radius:2px}
-.account-copy::before{left:10px;top:10px}
-.account-copy::after{left:13px;top:13px;background:inherit}
-
-.account-edit-dialog{width:min(92vw,480px);border:1px solid #466589;border-radius:12px;color:#f4f8ff;background:#1c365c;padding:22px}
-.account-edit-dialog::backdrop{background:#19325690}
-.account-edit-form{display:grid;gap:12px;margin:0}
-.account-edit-form h2,.account-edit-form p{margin:0}
-.account-edit-form label{display:grid;gap:5px;font-weight:600}
-.account-edit-form input,.account-edit-form textarea{width:100%;font:inherit}
-.account-edit-form textarea{padding:8px;border:1px solid #466589;border-radius:5px;min-height:76px}
-.account-edit-actions{display:flex;justify-content:flex-end;gap:8px}
-.accounts-heading{flex-wrap:wrap}
 
 .dashboard-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;max-width:760px}
 .dashboard-shortcut{display:grid;gap:7px;text-align:left;background:#1c365c;color:#f4f8ff;border:1px solid #466589;border-radius:10px;padding:18px}
@@ -222,7 +135,6 @@ header .account{margin-left:auto}
 .dashboard-shortcut strong{font-size:1.12rem;color:#d3e3ff}
 .dashboard-shortcut span{font-weight:400;line-height:1.45}
 .eta-stages{grid-template-columns:repeat(auto-fit,minmax(min(100%,146px),1fr))}
-.account-edit-dialog{max-height:calc(100dvh - 32px);overflow:auto}
 @media(max-width:900px){
   .app-header{margin:0;flex-wrap:wrap;padding-top:max(10px,env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));gap:8px}
   .header-title{flex:1 1 145px}
@@ -236,30 +148,16 @@ header .account{margin-left:auto}
   main,footer{margin-left:0}
   main{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))}
   footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  .accounts-controls{flex-wrap:wrap}
-  .accounts-card.account-card-header{height:auto;min-height:120px;grid-template-rows:auto auto auto}
-  .accounts-list .account-card-header{min-height:72px;grid-template-rows:auto}
-  .account-title{min-width:0}
-  .account-login-fields{grid-template-columns:1fr;gap:5px}
-  .account-login-fields dd{margin-bottom:8px}
-  .account-copy{flex-basis:44px;width:44px;height:44px}
-  .account-copy::before{left:15px;top:15px}
-  .account-copy::after{left:18px;top:18px}
-  .account-login-actions a,.account-detail a{min-height:44px;display:inline-flex;align-items:center}
   .hr-reader .hr-toc button,.hr-toolbar button{min-height:44px}
   .hr-reader .hr-toc{max-height:220px}
   .eta-actions{gap:12px}
 }
 @media(max-width:480px){
-  .dashboard-shortcuts,.accounts-results{grid-template-columns:1fr}
+  .dashboard-shortcuts{grid-template-columns:1fr}
   .dashboard-shortcut{min-height:90px}
   .eta-actions button{width:100%}
   .doc-row button{width:100%}
 }
-
-
-.account-login .account-login-actions button,.account-login .account-login-actions a,.account-copy{color:#f4f8ff}
-.account-copy:hover{color:#f4f8ff}
 .login .login-card{background:linear-gradient(145deg,#274672,#193256);border-color:#466589}
 .login .microsoft-login{background:#1c365c;color:#f4f8ff}
 .login .microsoft-login:hover{background:#1c365c}
@@ -282,29 +180,17 @@ footer{color:#f4f8ff}
 a{color:#68cfff}
 button{background:#234370;color:#f4f8ff;border-color:#466589}
 button:hover:not(:disabled){border-color:#438bff}
-.primary,.hr-tabs button.active,.accounts-layout-controls [aria-pressed=true]{background:#1e3984;color:#f4f8ff}
+.primary,.hr-tabs button.active{background:#1e3984;color:#f4f8ff}
 input,select,textarea{background:#1c365c;color:#f4f8ff;border-color:#466589}
 input::placeholder,textarea::placeholder{color:#c6d9f6}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline-color:#438bff}
 .dashboard-overview{background:#193256;border-color:#466589}
 .dashboard-overview p,.dashboard-overview small{color:#c6d9f6}
-.dashboard-shortcut,.accounts-card.account-card-header{background:#1c365c;color:#f4f8ff;border-color:#466589;box-shadow:0 3px 12px #0000001a}
-.dashboard-shortcut:hover,.accounts-card.account-card-header:hover{background:#234370;border-color:#438bff}
-.dashboard-shortcut strong,.accounts-search-field label{color:#f4f8ff}
+.dashboard-shortcut{background:#1c365c;color:#f4f8ff;border-color:#466589;box-shadow:0 3px 12px #0000001a}
+.dashboard-shortcut:hover{background:#234370;border-color:#438bff}
+.dashboard-shortcut strong{color:#f4f8ff}
 .dashboard-shortcut strong{color:#68cfff}
-.dashboard-shortcut span,.accounts-card.account-card-header small{color:#d3e3ff}
-.accounts-heading{background:#193256;border-color:#466589;color:#f4f8ff}
-.accounts-controls,.account-site-heading{color:#f4f8ff}
-.accounts-heading button{background:#274672;color:#f4f8ff;border-color:#466589}
-.account-icon-loaded{background:#1c365c;border-color:#466589}
-.accounts-card.account-login{background:#1c365c;border-color:#466589;color:#f4f8ff}
-.account-login-fields dt,.account-login .account-notes{color:#d3e3ff}
-.account-login .account-login-actions{border-top-color:#466589}
-.account-login .account-login-actions button,.account-login .account-login-actions a,.account-copy{background:#1e3984;color:#f4f8ff;border-color:#438bff}
-.account-login .account-login-actions :is(button,a):hover,.account-copy:hover{background:#1e3984}
-.account-edit-dialog{background:#1c365c;color:#f4f8ff;border-color:#466589}
-.account-edit-form textarea{border-color:#466589}
-.account-edit-dialog::backdrop{background:#132747b3}
+.dashboard-shortcut span{color:#d3e3ff}
 .login{background:radial-gradient(ellipse at 50% 25%,#1e3863 0%,#193256 55%,#132747 100%)}
 .login .login-card{background:#193256;border-color:#466589;box-shadow:0 24px 64px #00000055}
 .login .microsoft-login{background:#1c365c;color:#f4f8ff;border-color:#466589}
@@ -319,7 +205,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .hr-reader .hr-toc button:hover,.hr-reader .hr-toc button[aria-current=true]{background:#193565;color:#68cfff;border-left-color:#438bff}
 .hr-reader .hr-page{background:#1c365c;border-color:#466589;color:#f4f8ff}
 .hr-reader .hr-page summary,.hr-reader .hr-cover h4{color:#68cfff}
-.accounts-empty{background:#193256;color:#c6d9f6;border-color:#466589}
 .eta-console{background:#193256;color:#f4f8ff;border-color:#466589}
 .eta-subtitle,.eta-detail,.eta-stages li{color:#c6d9f6}
 .eta-actions a{color:#68cfff}
@@ -329,11 +214,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .eta-stages li[data-state=pending]{border-color:#438bff;color:#f4f8ff}
 @media(max-width:900px){#nav{border-top-color:#299e90}.hr-reader .hr-layout aside{border-bottom-color:#466589}}
 
-.app-header{border-bottom:2px solid #438bff}
-.accounts-heading,.dashboard-overview,.eta-console{background:#193256;border-radius:10px}
-.accounts-heading{border-left:4px solid #438bff}
-.accounts-card.account-card-header,.dashboard-shortcut{border-radius:9px;box-shadow:none}
-.accounts-card.account-card-header:hover,.dashboard-shortcut:hover{border-color:#438bff}
+.app-header{border-bottom:2px solid #438bff}.dashboard-overview,.eta-console{background:#193256;border-radius:10px}.dashboard-shortcut{border-radius:9px;box-shadow:none}.dashboard-shortcut:hover{border-color:#438bff}
 .login{background:#193256}
 .login .login-card{background:#193256;border:1px solid #466589;border-radius:14px}
 .login .login-mark{aspect-ratio:2.6/1}
@@ -341,19 +222,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 body{color:#f4f8ff}
 .app-header{border-bottom:3px solid #438bff}
 #nav{border-right:1px solid #466589}
-#nav button[aria-current=page]{background:#1e3984;box-shadow:inset 3px 0 #469cfe;color:#f4f8ff}
-.accounts-heading,.dashboard-overview,.eta-console{background:#193256;color:#f4f8ff;border-color:#466589}
-.accounts-heading{border-left:4px solid #438bff}
+#nav button[aria-current=page]{background:#1e3984;box-shadow:inset 3px 0 #469cfe;color:#f4f8ff}.dashboard-overview,.eta-console{background:#193256;color:#f4f8ff;border-color:#466589}
 .dashboard-shortcut strong{color:#68cfff}
 .dashboard-shortcut span{color:#d3e3ff}
-.accounts-search-field label{color:#f4f8ff}
 .dashboard-overview h1,.dashboard-overview h2,.dashboard-overview strong{color:#f4f8ff}
 .dashboard-overview .dashboard-shortcut strong{color:#68cfff}
 .login{background:#193256}
 .login .login-card{background:#193256;border-color:#466589;border-top:4px solid #438bff}
 .login .microsoft-login{background:#1c365c;color:#f4f8ff}
 .login .microsoft-login:hover{background:#1c365c}
-.accounts-controls,.account-site-heading{color:#f4f8ff}
 .eta-run{color:#f4f8ff}
 
 /* Portal shell — aligned with the companion portals. */
@@ -386,13 +263,8 @@ footer{color:#c6d9f6;font-size:11px;padding:12px 24px 20px}
 .dashboard-overview .dashboard-shortcut strong{font-size:16px;color:#68cfff}
 .dashboard-shortcut span{color:#c6d9f6;font-size:13px;line-height:1.65}
 .dashboard-shortcut:hover{background:#213e68;border-color:#438bff}
-.accounts-heading{background:linear-gradient(120deg,#274672,#193256);border:1px solid #466589;border-left:3px solid #438bff;padding:28px 32px;border-radius:10px}
-.accounts-card.account-card-header{background:#1c365c;border-color:#466589;color:#f4f8ff;border-radius:8px}
-.accounts-card.account-card-header:hover{background:#1c365c;border-color:#438bff}
-.accounts-card.account-card-header small{color:#c6d9f6}
-.accounts-controls,.account-site-heading,.accounts-search-field label{color:#d3e3ff}
 button{border-radius:6px}
-.primary,.hr-tabs button.active,.accounts-layout-controls [aria-pressed=true]{background:#275bd2;color:#f4f8ff}
+.primary,.hr-tabs button.active{background:#275bd2;color:#f4f8ff}
 .login{background:radial-gradient(ellipse at 50% 15%,#274672,#193256)}
 .login .login-card{border-top:3px solid #438bff;background:#193256;border-color:#466589;border-top-color:#438bff}
 @media(max-width:900px){
@@ -456,18 +328,6 @@ footer{padding-bottom:96px}
 /* Dark navy workspace and account tiles. */
 :root{--canvas:#132747;--surface:#1c365c}
 body{background:var(--canvas)}
-.accounts-card.account-card-header{
- background:linear-gradient(180deg,#1e3984 0%,#1e3984 29%,#193256 60%,#193256 100%);
- color:#f4f8ff;border:1px solid #438bff;box-shadow:0 3px 9px #15191c26;
-}
-.accounts-card.account-card-header:hover{
- background:linear-gradient(180deg,#275bd2 0%,#1e3984 29%,#274672 60%,#193256 100%);
- border-color:#438bff;
-}
-.accounts-card.account-card-header .account-title{color:#f4f8ff}
-.accounts-card.account-card-header small{color:#c6d9f6}
-.accounts-controls,.account-site-heading,.accounts-search-field label{color:#f4f8ff}
-.accounts-card.account-login{background:#234370;color:#f4f8ff;border-color:#466589}
 .operations-empty,.operation-record,.operations-attention,.dashboard-metric{background:#234370;border-color:#466589}
 .hr-reader{background:#234370}
 .hr-reader-header,.hr-reader .hr-layout aside{background:#234370}
@@ -490,12 +350,11 @@ footer{color:#f4f8ff}
 body{font-size:16px}
 button,input,select,textarea{touch-action:manipulation}
 .operations-controls input{font-size:16px}
-.operation-dialog,.account-edit-dialog{overscroll-behavior:contain}
+.operation-dialog{overscroll-behavior:contain}
 .operations-records>*{min-width:0}
 @media(min-width:901px) and (max-width:1180px){
 :root{--rail:226px} main{padding:24px}.app-header{padding:12px 18px;gap:10px}
 .header-title strong{font-size:14px}.app-header #accountName{max-width:22ch}
-.accounts-results{grid-template-columns:repeat(3,minmax(0,1fr))}
 .hr-reader .hr-layout{grid-template-columns:210px minmax(0,1fr)}
 }
 @media(max-width:900px){
@@ -512,16 +371,6 @@ body.mobile-nav-open #nav{transform:translateX(0)}
 .nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:29;border:0;border-radius:0;background:#0009}
 body.mobile-nav-open{overflow:hidden}
 main{padding:20px 14px}footer{padding-bottom:max(24px,env(safe-area-inset-bottom))}
-.accounts-heading{padding:22px;gap:16px}.accounts-heading h1{font-size:29px}
-.accounts-heading button{min-height:44px}
-.accounts-search-field{width:100%}.accounts-search input{width:100%;font-size:16px}
-.accounts-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.accounts-card.account-card-header{min-height:156px;grid-template-rows:46px minmax(38px,auto) 18px;padding:16px 10px}
-.accounts-card .account-title{font-size:14px;overflow-wrap:anywhere}
-.accounts-list .account-card-header{min-height:80px;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto}
-.accounts-list .account-card-header small{grid-column:2}
-.account-login-fields{grid-template-columns:1fr}.account-field{justify-content:space-between}
-.account-login-actions>*{min-height:44px}
 .hr-reader .hr-layout{display:block}.hr-reader .hr-layout aside{border:0;border-bottom:1px solid #466589;padding:14px}
 .hr-reader .hr-toc{max-height:180px;overflow-y:auto}
 .hr-reader .hr-toc button{font-size:14px;min-height:44px}
@@ -531,7 +380,7 @@ main{padding:20px 14px}footer{padding-bottom:max(24px,env(safe-area-inset-bottom
 .hr-tabs button{min-height:44px;font-size:14px}.hr-toolbar button{min-height:44px}
 .hr-reader .hr-cover{padding:32px 16px}
 .eta-console{padding:22px 18px}.eta-actions{flex-direction:column;align-items:stretch}.eta-actions a{min-height:44px;padding-block:10px}
-.operation-form input,.operation-form textarea,.operation-form select,.account-edit-form input,.account-edit-form textarea{font-size:16px}
+.operation-form input,.operation-form textarea,.operation-form select{font-size:16px}
 }
 @media(max-width:480px){
 .app-header .toolbar{order:3;width:100%;justify-content:center;border-top:1px solid #466589;padding-top:7px}
@@ -539,7 +388,7 @@ main{padding:20px 14px}footer{padding-bottom:max(24px,env(safe-area-inset-bottom
 .app-header #signout{font-size:12px}
 .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dashboard-metric{padding:15px 12px}.dashboard-metric span{font-size:13px;min-height:38px}
-.operation-dialog,.account-edit-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:20px}
+.operation-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);padding:20px}
 .operation-actions{position:sticky;bottom:-20px;background:#1c365c;padding:14px 0}.operation-actions button{flex:1}
 }
 
@@ -608,8 +457,7 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 .records-hub-card[hidden],.records-hub-empty[hidden]{display:none}
 .records-hub-card:hover,.records-hub-card:focus-visible{border-color:#438bff;outline:2px solid #438bff;outline-offset:1px}
 .records-hub-photo{display:block;position:relative;overflow:hidden;aspect-ratio:2;background-color:#274672}
-.records-hub-photo::before{content:'';position:absolute;left:0;right:0;top:50%;aspect-ratio:1;transform:translateY(-50%);background-image:url('/tritonstone/assets/records/collection-photos.webp');background-size:300% 200%}
-.records-photo-accounts::before{background-position:0 0}.records-photo-branches::before{background-position:50% 0}.records-photo-devices::before{background-position:100% 0}
+.records-hub-photo::before{content:'';position:absolute;left:0;right:0;top:50%;aspect-ratio:1;transform:translateY(-50%);background-image:url('/tritonstone/assets/records/collection-photos.webp');background-size:300% 200%}.records-photo-branches::before{background-position:50% 0}.records-photo-devices::before{background-position:100% 0}
 .records-photo-inventory::before{background-position:0 100%}.records-photo-employees::before{background-position:50% 100%}.records-photo-reference::before{background-position:100% 100%}
 .records-photo-tasks::before,.records-photo-shipments::before,.records-photo-onboarding::before,.records-photo-training::before{background-image:url('/tritonstone/assets/records/work-training-photos.webp');background-size:200% 200%}
 .records-photo-tasks::before{background-position:0 0}.records-photo-shipments::before{background-position:100% 0}
@@ -779,14 +627,11 @@ body{color:var(--ink);background:var(--canvas)}
 .login{background:radial-gradient(ellipse at 50% 0%,#264992,transparent 66%),#132747}
 .login .login-card{background:var(--triton-panel);border:1px solid #3c5794;border-top:3px solid #61dbff;box-shadow:0 24px 80px #0006}
 
-.triton-home .triton-home-hero,.accounts-heading,.operations-hero,.dashboard-overview,.eta-console,.triton-hr .hr-hero,.hr-insights .ix-hero,.inventory-report .inv-hero,.performance-dashboard header,.kb-report .kb-month-banner{background:var(--triton-hero);border-color:#3f63b3;color:#fff}
-.triton-home .dashboard-metric,.records-hub-card,.dashboard-shortcut,.operation-record,.branch-card,.operations-empty,.operation-dialog,.account-edit-dialog{background:var(--triton-panel);color:#f4f8ff;border-color:#2f4974;border-radius:14px}
+.triton-home .triton-home-hero,.operations-hero,.dashboard-overview,.eta-console,.triton-hr .hr-hero,.hr-insights .ix-hero,.inventory-report .inv-hero,.performance-dashboard header,.kb-report .kb-month-banner{background:var(--triton-hero);border-color:#3f63b3;color:#fff}
+.triton-home .dashboard-metric,.records-hub-card,.dashboard-shortcut,.operation-record,.branch-card,.operations-empty,.operation-dialog{background:var(--triton-panel);color:#f4f8ff;border-color:#2f4974;border-radius:14px}
 .triton-home .dashboard-metric small,.records-hub-copy,.dashboard-shortcut span{color:#bcd0ee}
 .triton-home .dashboard-metric strong,.records-hub-copy strong,.dashboard-shortcut strong{color:#fff}
-.triton-home .home-metric-tasks{--metric-color:#3160c8}.triton-home .home-metric-shipments{--metric-color:#087994}.triton-home .home-metric-devices{--metric-color:#6558c6}
-.accounts-card.account-card-header{background:radial-gradient(ellipse at 75% -20%,#3160c8,transparent 65%),var(--triton-panel);border-color:#385998;border-radius:15px}
-.accounts-card.account-card-header:hover,.records-hub-card:hover,.dashboard-shortcut:hover,.triton-home .dashboard-metric:hover{background:linear-gradient(125deg,#28519e,#1b365b);border-color:#61dbff;box-shadow:0 5px 18px #0c49cb3b}
-.account-icon-loaded,.account-icon-att{background:#f4f8ff}
+.triton-home .home-metric-tasks{--metric-color:#3160c8}.triton-home .home-metric-shipments{--metric-color:#087994}.triton-home .home-metric-devices{--metric-color:#6558c6}.records-hub-card:hover,.dashboard-shortcut:hover,.triton-home .dashboard-metric:hover{background:linear-gradient(125deg,#28519e,#1b365b);border-color:#61dbff;box-shadow:0 5px 18px #0c49cb3b}
 input::placeholder,textarea::placeholder{color:#9ab3d7;opacity:1}
 input,select,textarea{accent-color:#4281ff}
 :focus-visible{outline-color:#61dbff}
@@ -1525,7 +1370,6 @@ const routes = new Map([
   ['My Certificates','certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
-  ['Accounts','accounts/'],
   ['Employee Resources','employee-resources/'],
   ['Shipping ETA','shipping/'],
   ['Handbook','employee-resources/handbook/'],
@@ -1733,10 +1577,9 @@ function renderCollectionHub(view, title, {description, folders} = collectionHub
 
 
 const toddFilesHub = {
-  description: 'Your private accounts, certificates, and work documents.',
+  description: 'Your accomplishments, certificates, and work documents.',
   folders: [
     ['Accomplishments & Reviews', 'Accomplishments & Reviews', 'Work results, feedback, strengths, and development goals.', 'reference'],
-    ['Accounts', 'Accounts', 'Work system links and saved sign-in details.', 'accounts'],
     ['My Certificates', 'My Certificates', 'View and download your training certificates.', 'training'],
     ['Documents', 'Todd Documents', 'Open your other saved work files.', 'reference']
   ]
@@ -2662,8 +2505,6 @@ function render() {
         import(new URL('files-todd/accomplishments.mjs?v=sky261215',portalRoot)).then(({mount})=>{
           if(!resourceRequest.signal.aborted)return mount(view,resourceRequest.signal,{node,getToken:operationsToken,read:readOperations,endpoint:operationsEndpoint});
         }).catch(error=>{view.append(node('p','Accomplishments could not load. '+error.message));});
-      } else if (current === 'Accounts') {
-        renderAccounts(view, resourceRequest.signal);
       } else if (current === 'My Certificates') {
         const title = node('header', '', 'records-hub-heading certificate-page-title');
         title.append(node('h1', 'My Certificates'));
@@ -2823,429 +2664,6 @@ function renderShippingEta(view) {
   };
 }
 
-const accountIcons = new Map([
-  ['at&t premier','data:image/png;base64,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'],
-  ['adp','https://online.adp.com/favicon.ico'],
-  ['chatgpt','https://www.google.com/s2/favicons?domain=chatgpt.com&sz=128'],
-  ['microsoft 365','https://www.google.com/s2/favicons?domain=microsoft365.com&sz=128'],
-  ['microsoft entra admin','https://learn.microsoft.com/en-us/entra/fundamentals/media/new-name/microsoft-entra-id-icon.png'],
-  ['oceans insight','https://www.google.com/s2/favicons?domain=project44.com&sz=128'],
-  ['stoneprofits','https://www.stoneprofits.com/favicon.ico'],
-  ['workspace one uem','https://static.omnissa.com/sites/default/files/styles/image_to_webp/public/2026-08/Workspace_ONE_Logo_png.webp'],
-  ['worldwide express speedship','https://www.google.com/s2/favicons?domain=wwex.com&sz=128']
-]);
-let accountViewMode = 'grid';
-
-const accountVaultStorage = 'triton.accounts.vault.v1';
-let unlockedAccountVault;
-const encodeVaultBytes = bytes => btoa(String.fromCharCode(...bytes));
-const decodeVaultBytes = value => Uint8Array.from(atob(value),character => character.charCodeAt(0));
-
-async function deriveAccountVaultKey(passphrase,salt) {
-  const material = await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,
-    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-}
-
-async function writeAccountVault(key,salt,records,expected,signal) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const bytes = new TextEncoder().encode(JSON.stringify(records));
-  let encrypted;
-  try { encrypted = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes)); }
-  finally { bytes.fill(0); }
-  const encoded = JSON.stringify({salt:encodeVaultBytes(salt),iv:encodeVaultBytes(iv),data:btoa(Array.from(encrypted,byte => String.fromCharCode(byte)).join(''))});
-  const save = () => {
-    signal.throwIfAborted();
-    if (localStorage.getItem(accountVaultStorage) !== expected) throw Error('Vault changed in another tab. Reload and try again.');
-    localStorage.setItem(accountVaultStorage,encoded);
-  };
-  if (navigator.locks) await navigator.locks.request(accountVaultStorage,save);
-  else save();
-  return encoded;
-}
-
-// Explicit portal-wide removal requested by the owner. Apply before and after vault overrides.
-function isRemovedChatGptAccount(entry) {
-  const name = String(entry.name || '').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
-  let hostname = '';
-  try { hostname = new URL(entry.url).hostname.toLowerCase().replace(/^www\./,''); } catch {}
-  return name === 'chatgpt' || hostname === 'chatgpt.com' || hostname.endsWith('.chatgpt.com') || hostname === 'chat.openai.com';
-}
-
-function renderAccounts(view, signal) {
-  const page = node('div','','accounts-page');
-  const heading = node('section','','accounts-heading');
-  const refresh = node('button','Refresh');
-  const vaultButton = node('button','Unlock saved accounts');
-  const headingActions = node('div','','accounts-layout-controls');
-  headingActions.append(vaultButton,refresh);
-  heading.append(node('h1','Accounts'),headingActions);
-
-  const form = node('form','','accounts-search');
-  const field = node('div','','accounts-search-field');
-  const label = node('label','Find an account');
-  label.htmlFor = 'account-search';
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.id = 'account-search';
-  input.placeholder = 'Search website, username, or account name';
-  field.append(label,input);
-  form.append(field,node('button','Search','primary'));
-
-  const controls = node('div','','accounts-controls');
-  const status = node('p','');
-  status.setAttribute('role','status');
-  const list = node('button','List');
-  const grid = node('button','Grid');
-  const layout = node('div','','accounts-layout-controls');
-  layout.append(list,grid);
-  const back = node('button','← All websites');
-  back.hidden = true;
-  const removed = node('button','Removed accounts');
-  removed.hidden = true;
-  controls.append(back,status,removed,layout);
-  const results = node('div','','accounts-results');
-  const siteHeading = node('h2','','account-site-heading');
-  siteHeading.hidden = true;
-  page.append(heading,form,controls,siteHeading,results);
-  view.replaceChildren(page);
-
-  let entries = [];
-  let selected = '';
-  let ready = false;
-  let showingRemoved = false;
-
-  function editDialog(title,fields,buttonLabel,submit) {
-    const dialog = node('dialog','','account-edit-dialog');
-    const editor = node('form','','account-edit-form');
-    editor.append(node('h2',title));
-    const inputs = new Map();
-    for (const [label,type,value] of fields) {
-      const field = node('label',label);
-      const control = type === 'textarea' ? node('textarea','') : document.createElement('input');
-      if (type !== 'textarea') control.type = type;
-      if (type === 'password') control.autocomplete = 'new-password';
-      control.value = value;
-      field.append(control);
-      inputs.set(label,control);
-      editor.append(field);
-    }
-    const feedback = node('p','');
-    feedback.setAttribute('role','status');
-    const actions = node('div','','account-edit-actions');
-    const cancel = node('button','Cancel');
-    cancel.type = 'button';
-    cancel.onclick = () => dialog.close();
-    const save = node('button',buttonLabel,'primary');
-    actions.append(cancel,save);
-    editor.append(feedback,actions);
-    dialog.append(editor);
-    page.append(dialog);
-    dialog.addEventListener('close',() => {
-      for (const control of inputs.values()) control.value = '';
-      dialog.remove();
-    });
-    signal.addEventListener('abort',() => { if (dialog.open) dialog.close(); },{once:true});
-    dialog.addEventListener('cancel',event => { if (save.disabled) event.preventDefault(); });
-    editor.onsubmit = async event => {
-      event.preventDefault();
-      save.disabled = true;
-      cancel.disabled = true;
-      feedback.textContent = '';
-      try {
-        const afterSave = await submit(Object.fromEntries([...inputs].map(([label,input]) => [label,input.value])));
-        signal.throwIfAborted();
-        dialog.close();
-        draw();
-        afterSave?.();
-      } catch (error) {
-        if (!signal.aborted) feedback.textContent = error.message;
-      } finally { save.disabled = false; cancel.disabled = false; }
-    };
-    dialog.showModal();
-  }
-
-  function unlockVault(afterUnlock) {
-    const existing = localStorage.getItem(accountVaultStorage);
-    const fields = [['Vault passphrase','password','']];
-    if (!existing) fields.push(['Confirm passphrase','password','']);
-    editDialog(existing ? 'Unlock saved accounts' : 'Create a vault on this device',fields,existing ? 'Unlock' : 'Create vault',async values => {
-      const passphrase = values['Vault passphrase'];
-      if (!existing && (passphrase.length < 12 || passphrase !== values['Confirm passphrase'])) {
-        throw Error('Use at least 12 characters and enter the same passphrase twice.');
-      }
-      const envelope = existing && JSON.parse(existing);
-      const salt = envelope ? decodeVaultBytes(envelope.salt) : crypto.getRandomValues(new Uint8Array(16));
-      const key = await deriveAccountVaultKey(passphrase,salt);
-      let records = {};
-      if (envelope) {
-        try {
-          const plaintext = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:decodeVaultBytes(envelope.iv)},key,decodeVaultBytes(envelope.data)));
-          try { records = JSON.parse(new TextDecoder().decode(plaintext)); }
-          finally { plaintext.fill(0); }
-        } catch { throw Error('Could not unlock the vault. Check your passphrase.'); }
-      }
-      const version = envelope ? existing : await writeAccountVault(key,salt,records,null,signal);
-      signal.throwIfAborted();
-      unlockedAccountVault = {key,salt,records,version};
-      return afterUnlock;
-    });
-  }
-
-  vaultButton.onclick = () => {
-    if (unlockedAccountVault) {
-      unlockedAccountVault = undefined;
-      showingRemoved = false;
-      selected = '';
-      draw();
-    } else unlockVault();
-  };
-
-  function editAccount(entry) {
-    if (!unlockedAccountVault) {
-      unlockVault(() => editAccount(entry));
-      return;
-    }
-    const vault = unlockedAccountVault;
-    const saved = vault.records[entry.id];
-    if (saved) entry = {...entry,...saved,url:saved.url ? new URL(saved.url) : entry.url};
-    editDialog('Edit account',[
-      ['Name','text',entry.name],
-      ['Website','url',entry.url.href],
-      ['Username','text',entry.username],
-      ['Password','password',entry.password || ''],
-      ['Notes','textarea',entry.notes]
-    ],'Save',async values => {
-      if (!values.Name.trim()) throw Error('Enter an account name.');
-      let url;
-      try { url = new URL(values.Website); } catch { throw Error('Enter a valid HTTPS website.'); }
-      if (url.protocol !== 'https:' || url.username || url.password) throw Error('Enter a valid HTTPS website.');
-      const records = {...vault.records,[entry.id]:{
-        name:values.Name.trim(),url:url.href,username:values.Username.trim(),password:values.Password,notes:values.Notes
-      }};
-      const version = await writeAccountVault(vault.key,vault.salt,records,vault.version,signal);
-      signal.throwIfAborted();
-      if (unlockedAccountVault === vault) unlockedAccountVault = {...vault,records,version};
-      selected = url.hostname;
-      input.value = '';
-    });
-  }
-
-  function changeAccount(entry,action) {
-    if (!unlockedAccountVault) {
-      unlockVault(() => changeAccount(entry,action));
-      return;
-    }
-    const vault = unlockedAccountVault;
-    const current = vault.records[entry.id] || {};
-    const title = {
-      password:'Remove saved password for ',
-      account:'Remove account and its saved password for ',
-      restore:'Restore account '
-    }[action];
-    const label = {password:'Remove password',account:'Remove account',restore:'Restore account'}[action];
-    editDialog(title + (current.name || entry.name) + '?',[],label,async () => {
-      const saved = {...current};
-      if (action !== 'restore') delete saved.password;
-      if (action === 'account') saved.removed = true;
-      if (action === 'restore') delete saved.removed;
-      const records = {...vault.records,[entry.id]:saved};
-      const version = await writeAccountVault(vault.key,vault.salt,records,vault.version,signal);
-      signal.throwIfAborted();
-      if (unlockedAccountVault === vault) unlockedAccountVault = {...vault,records,version};
-      if (action === 'account') selected = '';
-    });
-  }
-
-  removed.onclick = () => {
-    showingRemoved = !showingRemoved;
-    selected = '';
-    input.value = '';
-    draw();
-  };
-
-  function draw() {
-    vaultButton.textContent = unlockedAccountVault ? 'Lock vault' : 'Unlock saved accounts';
-    list.setAttribute('aria-pressed',accountViewMode === 'list');
-    grid.setAttribute('aria-pressed',accountViewMode === 'grid');
-    results.classList.toggle('accounts-list',accountViewMode === 'list' || Boolean(selected) || showingRemoved);
-    back.hidden = !selected;
-    layout.hidden = Boolean(selected) || showingRemoved;
-    removed.hidden = !unlockedAccountVault;
-    removed.textContent = showingRemoved ? 'Active accounts' : 'Removed accounts';
-    removed.setAttribute('aria-pressed',String(showingRemoved));
-    siteHeading.hidden = !selected;
-    siteHeading.textContent = selected;
-    results.classList.toggle('account-site-logins',Boolean(selected));
-    if (!ready) return;
-    const query = input.value.trim().toLowerCase();
-    const accounts = entries.map(entry => {
-      const saved = unlockedAccountVault?.records[entry.id];
-      return saved ? {...entry,...saved,url:saved.url ? new URL(saved.url) : entry.url} : entry;
-    });
-    const matches = accounts.filter(entry => !isRemovedChatGptAccount(entry) && Boolean(entry.removed) === showingRemoved && (!selected || entry.url.hostname === selected) &&
-      [entry.name,entry.url.hostname,entry.username].some(value => value.toLowerCase().includes(query)));
-    status.textContent = matches.length === 1 ? '1 account' : matches.length + ' accounts';
-    results.replaceChildren();
-    if (!matches.length) {
-      results.append(node('div',query ? 'No accounts match your search.' : showingRemoved ? 'No removed accounts.' : 'No accounts yet.','accounts-empty'));
-      return;
-    }
-    if (showingRemoved) {
-      for (const entry of matches) {
-        const card = node('article','','accounts-card account-login');
-        const restore = node('button','Restore account');
-        restore.onclick = () => changeAccount(entry,'restore');
-        card.append(node('h3',entry.name),restore);
-        results.append(card);
-      }
-      return;
-    }
-    if (selected) {
-      for (const entry of matches) {
-        const detail = node('article','','accounts-card account-login');
-        detail.append(node('h3',entry.name));
-        const fields = node('dl','','account-login-fields');
-        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(entry.username);
-        function accountField(label,value,masked = false) {
-          const field = node('dd','','account-field');
-          const display = node('span',value ? (masked ? '••••••••' : value) : '—');
-          field.append(display);
-          if (value) {
-            const copy = node('button','','account-copy');
-            copy.type = 'button';
-            copy.title = 'Copy ' + label.toLowerCase();
-            copy.setAttribute('aria-label',copy.title);
-            copy.onclick = async () => {
-              try {
-                await navigator.clipboard.writeText(value);
-                status.textContent = label + ' copied.';
-              } catch {
-                status.textContent = 'Could not copy. Select the value to copy it manually.';
-              }
-            };
-            field.append(copy);
-            if (masked) {
-              const reveal = node('button','Show');
-              reveal.type = 'button';
-              reveal.setAttribute('aria-label','Show password');
-              reveal.onclick = () => {
-                const showing = reveal.textContent === 'Show';
-                display.textContent = showing ? value : '••••••••';
-                reveal.textContent = showing ? 'Hide' : 'Show';
-                reveal.setAttribute('aria-label',showing ? 'Hide password' : 'Show password');
-              };
-              field.append(reveal);
-            }
-          }
-          fields.append(node('dt',label),field);
-        }
-        accountField('Username',isEmail ? '' : entry.username);
-        accountField('Email',isEmail ? entry.username : '');
-        accountField('Password',entry.password,true);
-        detail.append(fields);
-        const actions = node('div','','account-login-actions');
-        const link = node('a','Website','primary');
-        link.href = entry.url.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        const edit = node('button','Edit');
-        edit.onclick = () => editAccount(entry);
-        actions.append(link,edit);
-        if (entry.password) {
-          const removePassword = node('button','Remove password');
-          removePassword.onclick = () => changeAccount(entry,'password');
-          actions.append(removePassword);
-        }
-        const removeAccount = node('button','Remove account');
-        removeAccount.onclick = () => changeAccount(entry,'account');
-        actions.append(removeAccount);
-        detail.append(actions);
-        if (entry.notes) detail.append(node('p',entry.notes,'account-notes'));
-        results.append(detail);
-      }
-      return;
-    }
-    const groups = new Map();
-    for (const entry of matches) {
-      const host = entry.url.hostname;
-      if (!groups.has(host)) groups.set(host,[]);
-      groups.get(host).push(entry);
-    }
-    for (const [host,logins] of groups) {
-      const entry = logins[0];
-      const card = node('button','','accounts-card account-card-header');
-      const badge = node('span',entry.name[0].toUpperCase(),'account-mark account-icon');
-      badge.setAttribute('aria-hidden','true');
-      const icon = accountIcons.get(entry.name.toLowerCase());
-      if (icon) {
-        const image = document.createElement('img');
-        image.alt = '';
-        image.referrerPolicy = 'no-referrer';
-        image.addEventListener('load',() => {
-          badge.classList.add('account-icon-loaded');
-          if (entry.name.toLowerCase() === 'at&t premier') badge.classList.add('account-icon-att');
-          badge.replaceChildren(image);
-        },{once:true});
-        image.src = icon;
-      }
-      const title = node('span','','account-title');
-      title.append(node('strong',entry.name));
-      card.append(badge,title,node('small',logins.length === 1 ? '1 login' : logins.length + ' logins'));
-      card.onclick = () => {
-        selected = host;
-        draw();
-        back.focus();
-      };
-      results.append(card);
-    }
-  }
-
-  async function loadAccounts() {
-    refresh.disabled = true;
-    ready = false;
-    results.replaceChildren();
-    status.textContent = 'Loading private accounts…';
-    try {
-      const auth = await microsoft.acquireTokenSilent({scopes:graphScope,account:microsoftAccount});
-      signal.throwIfAborted();
-      const {bytes} = await downloadDriveFile(['Triton Management Portal','_System Administration','accounts.json'],auth.accessToken,signal);
-      signal.throwIfAborted();
-      const records = JSON.parse(new TextDecoder().decode(bytes));
-      if (!Array.isArray(records)) throw Error('Invalid accounts file');
-      entries = records.flatMap(record => {
-        if (!record || typeof record.name !== 'string' || !record.name.trim() || typeof record.username !== 'string') return [];
-        try {
-          const url = new URL(record.url);
-          if (url.protocol !== 'https:' || url.username || url.password || isRemovedChatGptAccount({name:record.name,url})) return [];
-          const name = record.name.trim();
-          const id = JSON.stringify([url.href,record.username]);
-          return [{id,name:name.toLowerCase() === 'project44 container track & trace' ? 'Oceans Insight' : name,username:record.username,url,notes:typeof record.notes === 'string' ? record.notes : ''}];
-        } catch { return []; }
-      });
-      entries.sort((first,second) => first.name.localeCompare(second.name));
-      ready = true;
-      draw();
-    } catch (error) {
-      if (signal.aborted) return;
-      if (error.name === 'InteractionRequiredAuthError') {
-        endSession('Microsoft needs you to sign in again.');
-        return;
-      }
-      status.textContent = 'Could not load private accounts. Try Refresh.';
-    } finally { refresh.disabled = false; }
-  }
-
-  form.onsubmit = event => { event.preventDefault(); selected = ''; draw(); };
-  input.oninput = () => { selected = ''; draw(); };
-  back.onclick = () => { selected = ''; draw(); input.focus(); };
-  list.onclick = () => { accountViewMode = 'list'; draw(); };
-  grid.onclick = () => { accountViewMode = 'grid'; draw(); };
-  refresh.onclick = loadAccounts;
-  draw();
-  void loadAccounts();
-}
-
 const oneDriveConfig = Object.freeze({
   tenantId: '55bb229b-0a24-496b-bc7d-cf904d95086a',
   clientId: '24b7adfe-8225-4789-8449-67b5b0056f11'
@@ -3265,11 +2683,10 @@ const oneDriveReady = guid.test(oneDriveConfig.tenantId) && guid.test(oneDriveCo
 function clearResources() {
   clearNovemberPulse();
   stopSpeedShipAlerts?.();
-  unlockedAccountVault = undefined;
   resourceRequest?.abort();
   resourceCache.clear();
   microsoftAccount = undefined;
-  if (hrRoutes.has(current) || ['Employee Resources','Triton Pulse','Accounts'].includes(current)) el('view').replaceChildren();
+  if (hrRoutes.has(current) || ['Employee Resources','Triton Pulse'].includes(current)) el('view').replaceChildren();
 }
 
 class OneDriveFileError extends Error {}
@@ -4171,6 +3588,10 @@ function endSession(message = '') {
 
 function startSession(account, expires) {
   microsoftAccount = account;
+  // Retire only the former personal vault on Todd's signed-in browser profile.
+  if(account.username.toLowerCase()==='thumphrey@tritonstone.com'){
+    try{localStorage.removeItem('triton.accounts.vault.v1')}catch{console.warn('Unable to remove retired portal data from this browser.')}
+  }
   sessionExpires = expires;
   el('accountName').textContent = account.username;
   el('authMessage').textContent = '';
@@ -4314,7 +3735,7 @@ let tritonPreviouslyBusy = false;
 let tritonBounceStopTimer;
 function updateTritonActivity(){
   const loading=Array.from(document.querySelectorAll('[role="status"],.dashboard-metric small,.eta-status')).some(element=>/^(Loading|Opening|Reading|Saving|Processing|Complete verification|Launch requested|Export received\. Waiting)/i.test(element.textContent.trim()));
-  const pendingAction=!!document.querySelector('.microsoft-login:disabled,.eta-run:disabled,.operation-form button[type="submit"]:disabled,.operation-actions button:disabled,.account-edit-form button[type="submit"]:disabled,.account-edit-actions button:disabled');
+  const pendingAction=!!document.querySelector('.microsoft-login:disabled,.eta-run:disabled,.operation-form button[type="submit"]:disabled,.operation-actions button:disabled');
   const busy = loading || pendingAction;
   const now = performance.now();
   clearTimeout(tritonBounceStopTimer);
@@ -4345,7 +3766,6 @@ updateTritonActivity();
   if (!nav) return;
   const descriptions = {
     "Home": "Open the dashboard for module shortcuts and current follow-ups.",
-    "Accounts": "Find saved work accounts, copy sign-in details, and open system websites.",
     "Employee Resources": "Find employee documents, guides, and other staff resources.",
     "Club Records": "Find reference documents and user manuals in the records library.",
     "KnowBe4": "Review security training completion, compare division progress, and look up past reports.",
@@ -4358,7 +3778,7 @@ updateTritonActivity();
     "Employee Onboarding & Offboarding": "Track employee transitions, equipment, access, and required documents.",
     "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
     "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures.",
-    "Records & Resources": "Browse accounts, directories, inventories, and Triton reference materials.",
+    "Records & Resources": "Browse directories, inventories, and Triton reference materials.",
     "Daily Work": "Open tasks, review incoming shipments, and access ETA updates.",
     "People & Training": "Open employee transition checklists and security training reports.",
     "Todd Files": "Open your private documents and training certificates."
