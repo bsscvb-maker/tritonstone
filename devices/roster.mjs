@@ -1,3 +1,4 @@
+import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-1';
 import {
   mergeAssets,
   filterAssets,
@@ -144,7 +145,9 @@ export async function mountRoster(view, signal, {
   const dashboardTab = node('button', 'Overview'),
     assetsTab = node('button', 'Asset explorer'),
     sourcesTab = node('button', 'Sources & specifications');
-  nav.append(dashboardTab, assetsTab, sourcesTab);
+  const configurationTab = node('button', 'Dell configuration · 7FM6WC3');
+  configurationTab.onclick = () => openDellConfiguration(node, ui);
+  nav.append(dashboardTab, assetsTab, sourcesTab, configurationTab);
   const controls = node('div', '', 'mdl-controls');
   const search = node('input');
   search.type = 'search';
@@ -194,7 +197,7 @@ export async function mountRoster(view, signal, {
     sourceNotes = [],
     workbookEndpoint, driveRoot, attSource = null,
     attToken = null,
-    factory = {},
+    factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}},
     factoryEtag = null,
     factoryReady = false,
     attEtag = null,
@@ -365,6 +368,11 @@ export async function mountRoster(view, signal, {
     ]);
     if (record.conflicts.length) body.append(node('h3', 'Source review'), node('p', record.conflicts.join(' ')));
     if (record.manufacturer === 'Dell') {
+      if (compact(record.serial) === '7fm6wc3') {
+        const full = node('button', 'View complete Dell configuration');
+        full.onclick = () => openDellConfiguration(node, ui);
+        body.append(full);
+      }
       const spec = factory[compact(record.serial)];
       if (spec) {
         detailsGroup(body, 'Dell factory configuration', Object.entries(spec.values).filter(([, value]) => valid(value)));
@@ -699,7 +707,7 @@ export async function mountRoster(view, signal, {
       if (!download.ok) throw Error('Private specifications download failed.');
       const data = await download.json();
       if (!data.specifications || typeof data.specifications !== 'object') throw Error('Private specifications file is invalid.');
-      factory = data.specifications;
+      factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}, ...data.specifications};
       factoryEtag = metadata.eTag;
       factoryReady = true;
       factoryStatus.textContent = Object.keys(factory).length + ' saved factory configurations loaded.';

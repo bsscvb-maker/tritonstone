@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="priority-modal-20261215-6"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=6"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=it-2"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="priority-modal-20261215-6"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=6"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=it-dell-7FM6WC3-1"><style>
 :root{color-scheme:light;--ink:#292929;--muted:#666666;--line:#d5d5d5;--surface:#f2f2f2;--canvas:#e8e8e8;--charcoal:#242424;--accent:#636363;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -2656,7 +2656,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=it-2', portalRoot))
+    import(new URL('devices/roster.mjs?v=it-dell-7FM6WC3-1', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, getToken: getSharePointToken, getPersonalToken: operationsToken});
