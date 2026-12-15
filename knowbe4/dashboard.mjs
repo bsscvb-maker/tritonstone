@@ -986,3 +986,21 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
     }
   };
 }
+
+export async function homeTraining(signal,getToken,cacheScope){
+  const archive=sharePointArchive(signal,cacheScope);
+  const token=await getToken(false);
+  const months=monthlyExports(await archive.list(token));
+  const current=currentMonth(),entry=months.find(m=>m.key===current)||months.find(m=>m.key<current);
+  if(!entry)return null;
+  const key=cacheScope+'|'+saveKey(entry.file);
+  let detail=overviewCache.get(key);
+  if(!detail){
+    const [blob,parser]=await Promise.all([archive.download(entry.file,token),import(parserUrl)]);
+    const sheets=await readWorkbook(new File([blob],entry.file.name),parser);
+    signal.throwIfAborted();
+    detail=monthlyReport(sheets);
+    overviewCache.set(key,detail);
+  }
+  return {month:entry.key,counts:detail.report.summary};
+}

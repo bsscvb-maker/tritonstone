@@ -212,7 +212,7 @@ function takeWarm(owner){
 export async function mountRoster(view, signal, {
   node,
   getToken,
-  getPersonalToken, account, userId, loadBranches, openDirectory
+  getPersonalToken, account, userId, loadBranches, manageLocations, locationDocuments
 }) {
   const ui = node('section', '', 'mdl-roster night');
   const header = node('header', '', 'mdl-header');
@@ -271,7 +271,20 @@ export async function mountRoster(view, signal, {
     previous=node('button','Previous'), more = node('button', 'Next'),
     rosterStatus = node('p', '', 'mdl-status');
   explorer.append(rosterStatus, list, previous, more);
-  ui.append(header, nav, universal, controls, status, overview, explorer, sources);
+  const manager=node('details','','locations-admin'),manageStatus=node('p'),locationFiles=node('div');
+  const manageTools=node('div','','mdl-actions');
+  async function runLocationAction(action,id){
+    manageStatus.textContent='Loading locations…';
+    try{await manageLocations(ui,signal,action,id,syncBranches);manageStatus.textContent=''}
+    catch(e){if(!signal.aborted){manager.open=true;manageStatus.textContent=e.message}}
+  }
+  for(const [action,label] of [['add','Add branch'],['import','Import directory'],['download','Download directory']]){
+    const btn=node('button',label);btn.onclick=()=>runLocationAction(action);manageTools.append(btn);
+  }
+  manager.append(node('summary','Manage locations'),manageTools,manageStatus,locationFiles);
+  let docsLoaded=false;
+  manager.ontoggle=()=>{if(manager.open&&!docsLoaded&&locationDocuments){docsLoaded=true;void locationDocuments(locationFiles)}};
+  ui.append(header,nav,universal,controls,status,manager,overview,explorer,sources);
   view.append(ui);
   let tabs = [],
     records = [],
@@ -668,6 +681,7 @@ body:has(.life-report) .life-report strong{display:block;font-size:23px}
 body:has(.life-report) .life-report .life-scale i{display:none}
 }
 `;
+  style.textContent+='.night .locations-admin{background:#193456;border-radius:12px;padding:12px 16px;border:1px solid #486b98}.night .locations-admin summary{cursor:pointer;font-weight:650}.night .locations-admin .mdl-actions{margin-top:12px}.night .locations-admin p:empty{display:none}';
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
   const base=2027;
@@ -729,8 +743,10 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     if(map){
       const link=node('a','Map & directions');link.href=map.href;link.target='_blank';link.rel='noopener noreferrer';tools.append(link);
     }
-    if(openDirectory){
-      const open=node('button','Open Branch Directory');open.onclick=()=>{modal.close();openDirectory()};tools.append(open);
+    if(manageLocations&&branch.id){
+      const edit=node('button','Edit branch');
+      edit.onclick=()=>{modal.close();runLocationAction('edit',branch.id)};
+      tools.append(edit);
     }
     content.append(tools);
     const dl=node('dl');
@@ -819,7 +835,6 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           b.setAttribute('aria-label','View equipment for '+name+' · '+n+' devices');
         }
         if(branch)button(wrapper,possible?'Review possible match':'Branch details',info,'branch-info-button').setAttribute('aria-label','Branch details for '+name);
-        if(!branch&&openDirectory&&full)button(wrapper,'Open Branch Directory',openDirectory,'branch-info-button');
         blocks.push([wrapper,compact([name,branch?.branchName,...Object.values(data)].join(' '))]);
       }
       for(const [key] of selected){
@@ -1035,6 +1050,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     overview.hidden=searching||mode!=='overview';
     sources.hidden=searching||mode!=='sources';
     explorer.hidden=!results;
+    manager.hidden=section!=='Locations'||searching||!manageLocations;
     controls.hidden=mode!=='assets';
     const visible=filterAssets(scope&&!searching?records.filter(r=>scope.items.has(rowId(r))):records,filters());
     if(visible.length&&limit>visible.length)limit=Math.ceil(visible.length/8)*8;
@@ -1633,4 +1649,19 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   go(Math.max(0,routes.indexOf(new URL(location.href).searchParams.get('inventory'))),false);
   restore();
   await load();
+}
+
+export async function homeFleet(settings,signal){
+  const owner=settings.userId+':'+fold(settings.account);
+  let read=takeWarm(owner);
+  if(!read){warmInventory(settings);read=takeWarm(owner)}
+  if(!read)throw Error('Account unavailable');
+  const {next,readAt}=await read;
+  signal.throwIfAborted();
+  const assets=mergeAssets(next.filter(t=>activeSheets.has(fold(t.name))).flatMap(t=>t.records));
+  const families=new Map();
+  for(const asset of assets)families.set(asset.type,(families.get(asset.type)||0)+1);
+  return {total:assets.length,unclassified:assets.filter(r=>r.type==='Unclassified'||r.manufacturer==='Unclassified').length,
+    locations:new Set(assets.map(r=>r.location).filter(Boolean)).size,readAt,
+    families:[...families].sort((a,b)=>b[1]-a[1])};
 }
