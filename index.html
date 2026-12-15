@@ -1441,7 +1441,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=assets261215',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(import(new URL('devices/roster.mjs?v=demo261215',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families.slice(0,3),other=data.total-top.reduce((n,x)=>n+x[1],0);
     if(other)top.push(['Other equipment',other]);
@@ -2223,7 +2223,7 @@ function loadNovemberPulse() {
 
 function appendConstructionNotice(view){
     const notice = node('div', '', 'module-construction');
-    if(current==='Device Inventory'||current==='Triton Pulse'||current==='HR: Triton Pulse')notice.classList.add('hazard-notice');
+    notice.classList.add('hazard-notice');
     notice.setAttribute('role', 'group');
     notice.setAttribute('aria-label', 'Under construction');
     const display = node('div', '', 'module-construction-display');
@@ -2700,7 +2700,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=assets261215', portalRoot))
+    import(new URL('devices/roster.mjs?v=demo261215', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
@@ -3762,7 +3762,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=assets261215',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=demo261215',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
