@@ -772,6 +772,9 @@ export async function mountRoster(view, signal, {
     });
   }
   async function persist(r,changes){
+    if(Object.hasOwn(changes,'location')&&!assignmentLocations().has(changes.location)){
+      throw Error('Select a current location from the Branch Directory.');
+    }
     if(!ready||!r.key||Object.keys(changes).some(k=>!allowed.includes(k)))throw Error('Refresh the inventory and check the asset identifier.');
     await appendWorkbookEdit(r.key,changes);
     edits[r.key]={...edits[r.key],...changes};
@@ -907,8 +910,9 @@ export async function mountRoster(view, signal, {
 .fleet .tiles button{border-top:3px solid #ed7129}
 .fleet .years{margin:14px 0}.fleet .years button:disabled{opacity:1;color:#596779;cursor:default}
 .asset-fields label{font-size:13px;font-weight:600;color:#405166}
-.asset-fields input{width:100%;box-sizing:border-box;color:#202a33;border:1px solid #d1dae1;border-radius:7px;background:white;padding:10px;margin-top:5px}
-.asset-fields input:disabled{background:#edf0f3;color:#505a66;opacity:1}
+.asset-fields select{min-height:44px;font-size:16px}
+.asset-fields :is(input,select){width:100%;box-sizing:border-box;color:#202a33;border:1px solid #d1dae1;border-radius:7px;background:white;padding:10px;margin-top:5px}
+.asset-fields :is(input,select):disabled{background:#edf0f3;color:#505a66;opacity:1}
 .asset-edit button,.mdl-roster .service-plaque{margin-top:14px;background:#232930;color:white;border:0;padding:12px 20px;border-radius:8px;cursor:pointer}
 .asset-edit button:disabled{opacity:.55}
 .mdl-roster .service-plaque{display:grid;gap:5px;width:100%;text-align:left;border-left:6px solid #f67529}
@@ -1004,10 +1008,10 @@ export async function mountRoster(view, signal, {
 .building:before,.building:after{content:'';position:absolute;bottom:7px;width:11px;height:20px;left:7px;border:1.5px solid #7de7ff;background:repeating-linear-gradient(#9be7ff 0 2px,transparent 2px 5px) center/5px 70% no-repeat;border-radius:2px}
 .building:after{height:13px;left:17px;background:#285193;width:8px}
 .night .fleet .rank b,.night .mdl-open,.night .mdl-detail-body a,.night .it-sources a{color:var(--sky)}
-.night .fleet .bar,.night .fleet .years button,.night .mdl-detail dl,.night .mdl-result,.night .asset-fields input:disabled{background:#173358;color:#c1d3f3;border-color:var(--line)}
+.night .fleet .bar,.night .fleet .years button,.night .mdl-detail dl,.night .mdl-result,.night .asset-fields :is(input,select):disabled{background:#173358;color:#c1d3f3;border-color:var(--line)}
 .night .fleet .tower i,.night .asset-edit button{background:linear-gradient(#3ccafc,#3355d5)}
 .night .mdl-result:hover,.night .mdl-result:focus-visible{background:#1c3460}
-.night .asset-fields input{background:#183864;color:white}
+.night .asset-fields :is(input,select){background:#183864;color:white}
 .night .service-plaque{border-color:var(--sky);background:#264992}
 .night .service-plaque small{color:var(--sky)}
 @media(prefers-reduced-motion:no-preference){.night .plot i{animation:riseFleet .46s ease-out both}@keyframes riseFleet{from{transform:scaleY(.05)}}}
@@ -1175,6 +1179,15 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       draw();
       if(active){const input=ui.querySelector('.site-top input');input?.focus({preventScroll:true});input?.setSelectionRange(pos,pos)}
     }
+  }
+  function assignmentLocations(){
+    if(directoryState!=='ready')return new Map();
+    const options=new Map();
+    for(const {code,branchName,values} of branches){
+      if(!valid(code)||fold(values.Status)==='closed')continue;
+      options.set(code,branchName&&branchName!==code?code+' · '+branchName:code);
+    }
+    return options;
   }
   const aliases=new Map([['ATL','ATL FSC'],['BHAM','BH'],['DFW','DA (DFW)'],['PH / LANSDALE','PH']]);
   const candidates=new Map([['NOLA','NO'],['NPNS RDC','NN RDC'],['NOLA RDC / THE YARD','NOLA RDC'],['TOE - JSH','TOE']]);
@@ -1768,9 +1781,18 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const panel=panes.get(name),grid=node('div','','asset-fields');
       panel.append(grid);
       for(const [k,label] of keys){
-        const field=node('label',label),input=node('input');
-        input.value=valid(record[k])?record[k]:'';
-        input.placeholder='Not recorded';input.disabled=true;input.maxLength=150;
+        const field=node('label',label),input=node(k==='location'?'select':'input');
+        const current=valid(record[k])?record[k]:'';
+        if(k==='location'){
+          const option=node('option',current||'Not recorded');
+          option.value=current;
+          input.append(option);
+        }else{
+          input.placeholder='Not recorded';
+          input.maxLength=150;
+        }
+        input.value=current;
+        input.disabled=true;
         if(!allowed.includes(k))field.title='Web administrator only';
         input.addEventListener('invalid',()=>select(name));
         field.append(input);grid.append(field);inputs.set(k,input);
@@ -1822,8 +1844,24 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Shared editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
-      for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
-      message.textContent='Changes save to the Portal Asset Changes worksheet in '+workbookName+'.';
+      const locations=assignmentLocations();
+      const location=inputs.get('location'), current=location.value;
+      location.replaceChildren();
+      if(!locations.has(current)){
+        const existing=node('option',current?current+' · Current record':'Select a location');
+        existing.value=current;
+        location.append(existing);
+      }
+      for(const [code,label] of [...locations].sort(([a],[b])=>a.localeCompare(b))){
+        const option=node('option',label);
+        option.value=code;
+        location.append(option);
+      }
+      location.value=current;
+      for(const [k,input] of inputs)input.disabled=!allowed.includes(k)||(k==='location'&&!locations.size);
+      message.textContent=locations.size
+        ? 'Changes save to the Portal Asset Changes worksheet in '+workbookName+'.'
+        : 'Location choices are unavailable. Refresh inventory and reopen the asset to retry.';
     };
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true;
@@ -1833,7 +1871,6 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           if(!allowed.includes(k)||input.value.trim()===(valid(record[k])?record[k]:''))continue;
           let v=input.value.trim();
           if(['tag','serial','imei'].includes(k)&&v&&records.some(r=>r!==record&&compact(r[k])===compact(v)))throw Error('That identifier belongs to another asset.');
-          if(k==='location')v=v.toUpperCase();
           if(k==='manufacturer'&&fold(v)==='dell')v='Dell';
           changes[k]=v||(['type','manufacturer'].includes(k)?'Unclassified':'');
         }
