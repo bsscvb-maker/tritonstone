@@ -6,7 +6,11 @@ export const pick = (record, ...keys) => keys.map(key => record.values.get(key))
 
 export function deviceType(value, model = '') {
   const type = fold(value),
-    text = type + ' ' + fold(model);
+    modelName = fold(model),
+    text = type + ' ' + modelName;
+  if (/\bsurface\s+laptop\b/.test(modelName)) return 'Laptop';
+  if (/\bsurface\s+book\b/.test(modelName)) return 'Laptop / 2-in-1';
+  if (/\bsurface\s+(pro|go)\b/.test(modelName)) return 'Tablet';
   if (/mifi|aircard|cradlepoint|hotspot|mobile router/.test(text)) return 'MiFi / cellular router';
   if (/smartphone|iphone|\bphone\b/.test(text)) return 'Smartphone';
   if (/ipad|tablet/.test(text)) return 'Tablet';

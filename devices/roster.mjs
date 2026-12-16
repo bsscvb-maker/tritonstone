@@ -4,7 +4,7 @@ import {
   filterAssets,
   normalize,
   valid
-} from './inventory-model.mjs?v=it-2';
+} from './inventory-model.mjs?v=it-3';
 // Business reporting groups stay separate from the inventory's technical fields.
 function describeAsset(r){
   const form=fold(r.type);
