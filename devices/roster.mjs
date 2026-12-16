@@ -814,6 +814,10 @@ export async function mountRoster(view, signal, {
     const middles=new Set(peers.map(asset=>personName(asset.person).split(' ').slice(1,-1).map(word=>word[0]).join('')).filter(Boolean));
     return middles.size>1 ? peers.filter(asset=>personName(asset.person)===name) : peers;
   }
+  const hasAssignee=record=>valid(record.person)&&!/^(unassigned|available|spare|in stock|open)$/i.test(record.person);
+  function openAssignedDevices(record,devices) {
+    go(4,true,{title:record.person+' · Assigned devices',items:new Set(devices.map(rowId))});
+  }
   const rowId=r=>r.sources[0].sheet+'|'+r.sources[0].row+'|'+(r.serial||r.tag||r.device);
   function rebuild(){
     const next=mergeAssets(tabs.filter(tab=>activeSheets.has(fold(tab.name))).flatMap(tab=>tab.records).filter(isAssetSource));
@@ -1626,15 +1630,14 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         if (photo) identity.append(photo);
         identity.append(asset);
         const assignment=node('span');
-        if(valid(record.person)&&!/^(unassigned|available|spare|in stock|open)$/i.test(record.person)){
+        if(hasAssignee(record)){
           const person=node('button',record.person,'mdl-person-link');
           person.type='button';
           person.setAttribute('aria-label','View devices for '+record.person);
-          person.onclick=()=>{
-            const devices=devicesForPerson(record);
-            go(4,true,{title:record.person+' · Assigned devices',items:new Set(devices.map(rowId))});
-          };
+          const devices=devicesForPerson(record);
+          person.onclick=()=>openAssignedDevices(record,devices);
           assignment.append(person);
+          if(devices.length>1)assignment.append(node('small',devices.length+' assigned devices'));
         }else assignment.append(node('strong','Unassigned'));
         assignment.append(node('small',record.location||'Location missing'));
         const ids=node('span');
@@ -1717,7 +1720,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     const form=node('form','','asset-edit'),edit=node('button','Edit'),save=node('button','Save changes'),message=node('p');
     edit.type='button';save.type='submit';save.hidden=true;body.append(form);
     const inputs=new Map(),panes=new Map();
-    const labels=['Equipment','Assignment','Warranty & lifecycle',...(record.manufacturer==='Dell'?['Dell configuration']:[]),'Sources'];
+    const labels=['Equipment','Assignment','Warranty & lifecycle',...(record.manufacturer==='Dell'?['Dell configuration']:[])];
     const buttons=labels.map((name,i)=>{
       const tab=node('button',name),panel=node('div','','asset-pane');
       tab.type='button';tab.id='asset-tab-'+i;panel.id='asset-panel-'+i;
@@ -1755,6 +1758,13 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }
     }
     fields('Assignment',[['person','Assigned employee'],['location','Location']]);
+    if(hasAssignee(record)){
+      const devices=devicesForPerson(record);
+      const assigned=node('button',`View all devices for ${record.person} (${devices.length})`,'service-plaque');
+      assigned.type='button';
+      assigned.onclick=()=>{dialog.close();openAssignedDevices(record,devices)};
+      panes.get('Assignment').append(assigned);
+    }
     panes.get('Equipment').append(node('h3','Asset category · '+record.category));
     fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Form factor'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
     if(admin){
@@ -1768,7 +1778,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     actions.append(message,edit,save);
     form.append(panes.get('Assignment'),panes.get('Equipment'),panes.get('Warranty & lifecycle'));
     if(panes.has('Dell configuration'))form.append(panes.get('Dell configuration'));
-    form.append(panes.get('Sources'),actions);
+    form.append(actions);
     select('Equipment');
     edit.disabled=preview||loading||!ready||!record.key;
     message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Shared editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
@@ -1795,7 +1805,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
-    const life=panes.get('Warranty & lifecycle'),sourcesPane=panes.get('Sources');
+    const life=panes.get('Warranty & lifecycle');
     if(record.manufacturer==='Dell'){
       const plaque=node('button','','service-plaque');
       plaque.type='button';
@@ -1819,14 +1829,6 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }
     }
     detailsGroup(life,'Current schedule',[['Warranty end',w?.end],['Review date',w?.review],['Planned replacement',est.due||'Unscheduled'],['Replacement estimate',est.cost?money(est.cost):'Unpriced']]);
-    if(record.conflicts.length)sourcesPane.append(node('p',record.conflicts.join(' ')));
-    if(record.manufacturer==='Unclassified'||record.type==='Unclassified'){
-      const raw=record.sources[0];
-      detailsGroup(sourcesPane,'Classification review',[['Source manufacturer',get(raw,'manufacturer','make')],['Source device type',get(raw,'device type','type')],['Source model',get(raw,'model')],['Source device name',get(raw,'device name')]]);
-    }
-    const trace=node('div');trace.append(node('h3','Source references'));
-    for(const s of record.sources)trace.append(node('p',s.sheet+' · row '+s.row));
-    sourcesPane.append(trace);
     ui.append(dialog);
     dialog.addEventListener('close', () => dialog.remove(), {
       once: true
