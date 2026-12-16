@@ -34,12 +34,21 @@ export function financials({node,records,rows,estimate,money,drill,unassigned,ho
   const prices=reconcile(records,rows),paid=records.filter(r=>prices.has(r)),missing=records.filter(r=>!prices.has(r));
   const sum=list=>list.reduce((a,r)=>a+(prices.get(r)?.cents||0),0);
   const dollars=list=>list.some(r=>prices.has(r))?money(sum(list)/100):'Unpriced';
+  const pdfLink=(parent,id)=>{
+    const msg=add(parent,'span','Checking SharePoint…');
+    msg.setAttribute('role','status');
+    openPDF(id).then(link=>{
+      msg.replaceChildren();
+      const a=add(msg,'a','View invoice PDF ↗');
+      a.href=link;a.target='_blank';a.rel='noopener noreferrer';
+      a.setAttribute('aria-label','View invoice '+id+' PDF in SharePoint');
+    }).catch(()=>{msg.textContent='PDF unavailable. Check SharePoint access or archive the original.'});
+  };
   if(detail){
     const p=prices.get(detail),plan=estimate(detail);
     group(box,'Purchase record',[['Original cost',p?money(p.cents/100):'No verified cost'],['Invoice date',p?.date],['Vendor',p?.vendor],['Invoice',p?.invoice],['Invoice description',p?.model],['Replacement estimate',plan.cost?money(plan.cost):'Unpriced'],['Replacement year',plan.due||'Unscheduled'],['Remaining value','Awaiting Finance policy']]);
     if(p&&/^\d+$/.test(p.invoice)&&norm(p.vendor)==='NEXUSTEK'){
-      const msg=add(box,'p');
-      button(box,'View invoice PDF',async()=>{msg.textContent='Checking SharePoint…';try{const link=await openPDF(p.invoice);msg.replaceChildren();const a=add(msg,'a','Open verified SharePoint file ↗');a.href=link;a.target='_blank';a.rel='noopener'}catch{msg.textContent='PDF missing or inaccessible in Device Inventory.'}});
+      pdfLink(box,p.invoice);
     }
     return;
   }
@@ -80,6 +89,45 @@ export function financials({node,records,rows,estimate,money,drill,unassigned,ho
   for(let y=start;y<start+5;y++){
     const list=planned.filter(r=>estimate(r).due===y);
     button(box,y+' · '+list.filter(r=>estimate(r).cost).length+'/'+list.length+' priced · '+(list.length?forecast(list):'No plans'),()=>drill('Replacement year '+y,list));
+  }
+  const scenario=add(box,'details');
+  add(scenario,'summary','Model replacement timing from invoice dates');
+  add(scenario,'p','Planning scenario only. Uses original prices for unscheduled devices with a verified invoice year. No changes are saved.');
+  const label=add(scenario,'label','Years in service ');
+  const age=add(label,'select');add(age,'option','Choose a lifespan').value='';
+  for(let n=1;n<=10;n++)add(age,'option',n+' years').value=String(n);
+  const output=add(scenario,'div');output.setAttribute('aria-live','polite');
+  age.onchange=()=>{
+    output.replaceChildren();if(!age.value)return;
+    const years=new Map();
+    for(const r of paid){
+      const year=prices.get(r).date.match(/\b20\d{2}\b/)?.[0];
+      if(!year||estimate(r).due)continue;
+      const due=Number(year)+Number(age.value);
+      if(!years.has(due))years.set(due,[]);
+      years.get(due).push(r);
+    }
+    if(!years.size)add(output,'p','No eligible unscheduled purchases.');
+    for(const [year,list] of [...years].sort((a,b)=>a[0]-b[0])){
+      button(output,year+' · '+list.length+' devices · '+dollars(list)+' at original cost',()=>drill('Scenario · '+year,list));
+    }
+  };
+  add(box,'h3','Invoice archive');
+  const invoices=new Map();
+  for(const r of paid){
+    const p=prices.get(r);
+    if(norm(p.vendor)!=='NEXUSTEK'||!/^\d+$/.test(p.invoice))continue;
+    if(!invoices.has(p.invoice))invoices.set(p.invoice,[]);
+    invoices.get(p.invoice).push(r);
+  }
+  for(const [id,list] of invoices){
+    const item=add(box,'details');
+    add(item,'summary','NexusTek #'+id+' · '+prices.get(list[0]).date+' · '+list.length+' devices · '+dollars(list));
+    item.ontoggle=()=>{
+      if(!item.open||item.childElementCount>1)return;
+      button(item,'View devices',()=>drill('Invoice '+id,list));
+      pdfLink(item,id);
+    };
   }
   add(box,'h3','Import NexusTek invoice');
   add(box,'p','Select a text-based Dell invoice. Review each service tag before saving to SharePoint.');
