@@ -22,9 +22,7 @@ function describeAsset(r){
   }
   return r;
 }
-const workingName = 'MDL - Todd Working.xlsx';
-const stagedName = 'MDL - Todd Staged.xlsx';
-const workbookName = new URLSearchParams(typeof location === 'undefined'?'':location.search).has('stage-mdl') ? stagedName : workingName;
+const workbookName = 'MDL - Todd Staged.xlsx';
 const portalSheet = 'Portal Asset Changes';
 const portalTable = 'PortalAssetChanges';
 const graphRoot = 'https://graph.microsoft.com/v1.0';
@@ -160,7 +158,7 @@ if(typeof window!=='undefined')window.addEventListener('triton-session-ended',()
   pendingInventory?.controller.abort();
   pendingInventory=null;lastInventory=null;
 });
-function workbookClient(signal, name=workbookName){
+function workbookClient(signal){
   let driveRoot;
   function graph(url, token) {
     if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
@@ -201,7 +199,7 @@ function workbookClient(signal, name=workbookName){
       const library = data.value.find(item => item.webUrl && fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/, '')) === fold(libraryPath));
       if (library) {
         driveRoot = graphRoot + '/drives/' + encodeURIComponent(library.id);
-        return driveRoot + '/root:/' + [...folderPath, name].map(encodeURIComponent).join('/');
+        return driveRoot + '/root:/' + [...folderPath, workbookName].map(encodeURIComponent).join('/');
       }
       url = data['@odata.nextLink'];
     }
@@ -1613,30 +1611,6 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     }
   };
   sources.append(verifyWorkbook,workbookStatus);
-  if(admin && workbookName===stagedName){
-    const migrate=node('button','Carry over working workbook edits');
-    sources.append(migrate);
-    migrate.onclick=async()=>{
-      if(!ready || loading || preview){workbookStatus.textContent='Wait for the staged inventory to finish loading.';return}
-      migrate.disabled=true;
-      try{
-        const token=await getToken(false);
-        const [old,current]=await Promise.all([workbookClient(signal,workingName).readPrimary(token),client.readPrimary(token)]);
-        const journal=result=>result.next.find(tab=>tab.name===portalSheet)?.changes?.slice(1)||[];
-        const oldRows=journal(old).filter(([key])=>key&&!String(key).startsWith('write-test:'));
-        const stable=row=>JSON.stringify(row.slice(0,3));
-        const currentRows=new Set(journal(current).map(stable));
-        const missing=oldRows.filter(row=>!currentRows.has(stable(row)));
-        if(missing.length)await appendWorkbookRows(missing);
-        const verified=new Set(journal(await client.readPrimary(token)).map(stable));
-        if(oldRows.some(row=>!verified.has(stable(row))))throw Error('Some copied edits are still pending in the workbook download. Recheck after Excel saves.');
-        const keys=new Set(records.map(uniqueKey));
-        const unmatched=new Set(oldRows.map(([key])=>key).filter(key=>!keys.has(key)));
-        workbookStatus.textContent='Verified '+oldRows.length+' saved edits in the staged workbook. '+unmatched.size+' asset keys have no exact match.';
-      }catch(error){workbookStatus.textContent=error.message}
-      finally{migrate.disabled=false}
-    };
-  }
   const sourceStatus = node('p'),
     attLink = node('a', 'Open AT&T workbook');
   attLink.hidden = true;
