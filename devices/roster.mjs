@@ -1352,7 +1352,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     if(loading||preview||!driveRoot||!primaryAt){notice.textContent='Refresh inventory to load the current Dell list.';return}
     const path=sharedPath('Dell Sync')+'/';
     const tags=[...new Set(records.filter(dellTag).map(r=>r.serial.toUpperCase()))].sort();
-    const when=t=>t?new Date(t).toLocaleString():'No successful fleet run yet';
+    const when=t=>t?new Date(t).toLocaleString():'Awaiting first run';
     const runs='https://github.com/triton-stone-group/triton-automation/actions/';
     try{
       const token=await getToken(false);
@@ -1377,9 +1377,15 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         const tile=node('div'),num=node('strong',String(value));tile.style.cssText='background:#edf6ff;color:#12375b;padding:16px;border-radius:12px';num.style.cssText='display:block;font-size:26px';tile.append(num,node('span',label));counts.append(tile)
       }
       box.append(counts,node('p','Last successful fleet update · '+when(s.success)),node('p','Dell key expires '+expiry+' · '+Math.ceil((Date.parse(expiry)-Date.now())/86400000)+' days remaining'));
+      if(s.success){
+        box.append(node('p','Last verified publication · '+s.count+' of '+s.total+' tags matched'));
+        if(s.count!==s.total)box.append(node('strong','Review unmatched devices under Dashboard → Dell configuration coverage.'));
+        if(cfg.enabled)box.append(node('p','Next update due · '+when(Date.parse(s.success)+cfg.days*86400000)+' · Runs at the following GitHub check'));
+        if(Date.parse(s.success)>Number(dellData?.time||0))box.append(node('strong','Select Refresh inventory to load the latest Dell records.'));
+      }
       if(cfg.tags&&JSON.stringify(tags)!==JSON.stringify(cfg.tags))box.append(node('strong','Inventory changed. Save settings to refresh the service tag list.'));
       const select=node('select');select.setAttribute('aria-label','Dell update frequency');
-      for(const d of [1,7,14,30])select.add(new Option(d===1?'Daily':'Every '+d+' days',d,false,d===(cfg.days||14)));
+      for(const d of [1,7,14])select.add(new Option(d===1?'Daily':'Every '+d+' days',d,false,d===(cfg.days||14)));
       const check=node('input');check.type='checkbox';check.checked=!!cfg.enabled;
       const label=node('label');label.append(check,' Enable recurring updates');
       const actions=node('div','','mdl-actions'),save=node('button','Save settings'),queue=node('button','Queue update'),reload=node('button','Refresh status');
@@ -1394,6 +1400,14 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(!s.history?.length)box.append(node('p','No fleet runs recorded.'));
       reload.onclick=()=>dashboard();
       queue.disabled=pending;
+      if(!s.success&&!cfg.enabled){
+        check.disabled=true;
+        box.append(node('p','Complete a successful fleet update to unlock recurring updates.'));
+      }
+      if(!tags.length||tags.length>1000){
+        save.disabled=queue.disabled=true;
+        box.append(node('p','Sync requires 1 to 1,000 distinct Dell tags.'));
+      }
       async function persist(run){
         if(!tags.length||tags.length>1000||demo||loading||preview||!admin||signal.aborted)return;
         save.disabled=queue.disabled=true;
