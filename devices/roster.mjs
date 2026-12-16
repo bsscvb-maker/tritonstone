@@ -1,3 +1,4 @@
+import {financials} from './financials.mjs?v=1';
 import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
 import {extractRows} from '../knowbe4/report.mjs?v=4';
 import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
@@ -316,6 +317,7 @@ const columnLabel = index => {
 export function readRoster(workbook, utils) {
   return workbook.SheetNames.map(name => {
     const sheet = workbook.Sheets[name];
+    if(['Purchase Costs','Purchase Imports'].includes(name))return {name,records:[],purchases:utils.sheet_to_json(sheet,{header:1,blankrows:false,raw:true})};
     if (name === portalSheet) return {name,records:[],changes:utils.sheet_to_json(sheet,{header:1,blankrows:false})};
     const range = utils.decode_range(sheet['!ref'] || 'A1');
     const readRow = row => Array.from({
@@ -659,7 +661,69 @@ export async function mountRoster(view, signal, {
   let section='Dashboard',scope=null;
   let startCategory=new URL(location.href).searchParams.get('category');
   const admin=fold(account)==='thumphrey@tritonstone.com';
+  let purchaseRows=null;
+  const purchasesFrom=next=>{
+    const primary=next.find(t=>t.name==='Purchase Costs')?.purchases;
+    const extra=next.find(t=>t.name==='Purchase Imports')?.purchases;
+    if(!primary||primary.length<2||[primary,extra].some(sheet=>sheet?.length&&
+      !['Asset ID','Service Tag','Cost USD','Invoice','Invoice Date','Vendor','Invoice Description'].every((label,i)=>sheet[0][i]===label)))return null;
+    return primary.slice(1).concat(extra?.slice(1)||[]);
+  };
+  const invoicePath=id=>sharedPath('NexusTek-'+id+'.pdf');
+  async function openPDF(id){
+    const response=await fetch(invoicePath(id),{signal,cache:'no-store',headers:{Authorization:'Bearer '+await getToken(false)}});
+    if(!response.ok)throw Error();
+    const url=new URL((await response.json()).webUrl);
+    if(url.protocol!=='https:'||!url.hostname.endsWith('.sharepoint.com'))throw Error();
+    return url.href;
+  }
+  async function uploadPurchase(pdf,id,items){
+    if(!admin||preview||demo||loading||!purchaseRows||!/^\d+$/.test(id))throw Error('Refresh shared records first.');
+    const token=await getWorkbookWriteToken();
+    const headers={Authorization:'Bearer '+token};
+    const fresh=await client.readPrimary(token);
+    if(fresh.itemId!==workbookId||JSON.stringify(purchasesFrom(fresh.next))!==JSON.stringify(purchaseRows))throw Error('Purchase data changed.');
+    const path=invoicePath(id);
+    const saved=await fetch(path+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{...headers,'If-None-Match':'*','Content-Type':'application/pdf'},body:pdf,signal});
+    if([409,412].includes(saved.status)){
+      const current=await fetch(path+':/content',{headers,signal,cache:'no-store'});
+      const bytes=new Uint8Array(await pdf.arrayBuffer());
+      if(!current.ok)throw Error('Cannot verify existing archive.');
+      const other=new Uint8Array(await current.arrayBuffer());
+      if(bytes.length!==other.length||bytes.some((v,i)=>other[i]!==v))throw Error('A different PDF already exists for this invoice.');
+    }else if(!saved.ok)throw Error('PDF archive failed ('+saved.status+').');
+    if(!items.length)return;
+    const api=driveRoot+'/items/'+encodeURIComponent(workbookId)+'/workbook';
+    async function request(url,method='GET',data,optional=false){
+      const r=await fetch(api+url,{method,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(data),signal,cache:'no-store'});
+      if(optional&&r.status===404)return null;
+      if(!r.ok)throw Error('PDF archived. Excel returned '+r.status+'.');
+      return r.status===204?{}:r.json();
+    }
+    const sheet='/worksheets/Purchase%20Imports',table='/tables/TritonPurchaseImports';
+    if(!await request(table,'GET',undefined,true)){
+      if(!await request(sheet,'GET',undefined,true))await request('/worksheets/add','POST',{name:'Purchase Imports'});
+      const range=sheet+"/range(address='A1:G1')";
+      const cols=['Asset ID','Service Tag','Cost USD','Invoice','Invoice Date','Vendor','Invoice Description'];
+      const old=(await request(range)).values[0];
+      if(old.some(Boolean)&&!cols.every((v,i)=>old[i]===v))throw Error('Check the Purchase Imports headers.');
+      await request(range,'PATCH',{values:[cols]});
+      const created=await request(sheet+'/tables/add','POST',{address:'A1:G1',hasHeaders:true});
+      await request('/tables/'+encodeURIComponent(created.id),'PATCH',{name:'TritonPurchaseImports'});
+    }
+    const live=(await request(table+'/range')).values.slice(1);
+    if(live.some(row=>items.some(item=>String(row[3])===id||fold(item[1])===fold(row[1])||fold(item[0])===fold(row[0]))))throw Error('Purchase already present.');
+    await request(table+'/rows/add','POST',{values:items});
+    const verified=(await request(table+'/range')).values;
+    if(!items.every(item=>verified.some(row=>fold(row[1])===fold(item[1])&&String(row[3])===id&&Number(row[2])===item[2])))throw Error('Check the imported rows.');
+    purchaseRows=null;
+    await load(true);
+  }
+  function finance(host,opts){
+    financials({node,records,rows:purchaseRows||[],estimate,money,host,ready:!!purchaseRows&&!preview&&!demo,openPDF,group:detailsGroup,...opts});
+  }
   const routes=['dashboard','equipment','locations','lifecycle','assets','sources'];
+  if(admin){sections.push('Financials');routes.push('financials')}
   const navButtons=sections.map((name,i)=>{
     const btn=node('button',name);
     btn.onclick=()=>go(i);
@@ -676,7 +740,7 @@ export async function mountRoster(view, signal, {
     }
     mode=i===4?'assets':i===5?'sources':'overview';
     heading.firstChild.textContent=i?'IT Assets · '+section:'IT Assets';
-    heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports'][i];
+    heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports','Acquisition costs and replacement planning'][i];
     overview.hidden=mode!=='overview';explorer.hidden=mode!=='assets';sources.hidden=mode!=='sources';
     navButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
     search.value='';for(const [key,input] of Object.entries(selectors))input.value=key==='sort'?'title':'';
@@ -1150,6 +1214,18 @@ body:has(.life-report) .life-report .life-scale i{display:none}
 `;
   ui.append(style);
   const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+  style.textContent+=`
+.mdl-roster .purchase-panel{grid-column:1/-1;min-width:0;background:#f3f8ff;color:#123254;padding:clamp(12px,2vw,22px);border:1px solid #c5dcf4;border-radius:16px;margin:10px 0;overflow-wrap:anywhere}
+.mdl-roster .purchase-panel :is(h2,h3,h4,p,span,small){color:#214567}
+.mdl-roster .purchase-panel :is(button,select,input){max-width:100%;min-height:44px;margin:4px 5px 4px 0;border-radius:10px;border:1px solid #bfd7ec;background:white;color:#194779;padding:11px;font:600 14px system-ui;text-align:left;white-space:normal;cursor:pointer}
+.mdl-roster .purchase-panel button:hover{background:#e2f1ff;border-color:#2872bc}
+.mdl-roster .purchase-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:8px}
+.mdl-roster .purchase-cards button{display:grid;gap:6px;border-top:3px solid #1781cf}
+.mdl-roster .purchase-cards strong{font-size:clamp(18px,1.6vw,24px);color:#075ca3}
+.mdl-roster .purchase-bars{max-height:360px;overflow:auto}
+.mdl-roster .purchase-bars button,.mdl-roster .purchase-bars progress{display:block;width:100%;accent-color:#1673bc}
+.mdl-roster .purchase-panel a{color:#0559a3}
+`;
   const base=2027;
   let lifeStart=base,lifeMode='Planned replacements',lifeGroup='category',lifeExpanded=false;
   const today=new Date().toLocaleDateString('sv-SE');
@@ -1374,7 +1450,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }
     }
     if(section==='Locations'){cards.remove();sites(root,true);return}
+    if(admin&&!demo&&section==='Financials'){cards.remove();finance(root,{drill,unassigned,upload:uploadPurchase});return}
     if(section==='Dashboard'){
+      if(admin&&!demo)finance(root,{drill,unassigned});
       const availability=add(root,'div','','directory');
       const availabilityTop=add(availability,'div','','site-top');
       add(availabilityTop,'h2','Equipment availability');
@@ -1784,7 +1862,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     edit.type='button';save.type='submit';save.hidden=true;body.append(form);
     const inputs=new Map(),panes=new Map();
     const eligibleEmployees = new Set();
-    const labels=['Equipment','Assignment','Warranty & lifecycle',...(record.manufacturer==='Dell'?['Dell configuration']:[])];
+    const labels=['Equipment','Assignment','Warranty & lifecycle',...(admin&&!demo?['Financials']:[]),...(record.manufacturer==='Dell'?['Dell configuration']:[])];
     const buttons=labels.map((name,i)=>{
       const tab=node('button',name),panel=node('div','','asset-pane');
       tab.type='button';tab.id='asset-tab-'+i;panel.id='asset-panel-'+i;
@@ -1870,6 +1948,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     actions.append(message,edit,save);
     form.append(panes.get('Assignment'),panes.get('Equipment'),panes.get('Warranty & lifecycle'));
     if(panes.has('Dell configuration'))form.append(panes.get('Dell configuration'));
+    if(panes.has('Financials')){
+      const pane=panes.get('Financials');form.append(pane);finance(pane,{detail:record});
+    }
     form.append(actions);
     select('Equipment');
     edit.disabled=preview||loading||!ready||!record.key;
@@ -2302,6 +2383,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       signal.throwIfAborted();
       driveRoot=result.driveRoot;
       workbookId=result.itemId;
+      purchaseRows=admin?purchasesFrom(result.next):null;
       loadWorkbookEdits(result.next);
       const fresh=setTabs(result.next,result.name);
       const oldAtt=tabs.filter(t=>fold(t.name)==='at&t list');
