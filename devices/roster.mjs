@@ -22,7 +22,9 @@ function describeAsset(r){
   }
   return r;
 }
-const workbookName = 'MDL - Todd Working.xlsx';
+const workingName = 'MDL - Todd Working.xlsx';
+const stagedName = 'MDL - Todd Staged.xlsx';
+const workbookName = new URLSearchParams(typeof location === 'undefined'?'':location.search).has('stage-mdl') ? stagedName : workingName;
 const portalSheet = 'Portal Asset Changes';
 const portalTable = 'PortalAssetChanges';
 const graphRoot = 'https://graph.microsoft.com/v1.0';
@@ -158,7 +160,7 @@ if(typeof window!=='undefined')window.addEventListener('triton-session-ended',()
   pendingInventory?.controller.abort();
   pendingInventory=null;lastInventory=null;
 });
-function workbookClient(signal){
+function workbookClient(signal, name=workbookName){
   let driveRoot;
   function graph(url, token) {
     if (new URL(url).origin !== 'https://graph.microsoft.com') throw Error('Unexpected Microsoft Graph address.');
@@ -199,7 +201,7 @@ function workbookClient(signal){
       const library = data.value.find(item => item.webUrl && fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/, '')) === fold(libraryPath));
       if (library) {
         driveRoot = graphRoot + '/drives/' + encodeURIComponent(library.id);
-        return driveRoot + '/root:/' + [...folderPath, workbookName].map(encodeURIComponent).join('/');
+        return driveRoot + '/root:/' + [...folderPath, name].map(encodeURIComponent).join('/');
       }
       url = data['@odata.nextLink'];
     }
@@ -447,7 +449,7 @@ export async function mountRoster(view, signal, {
     ready = true;
   }
 
-  async function appendWorkbookEdit(key, changes) {
+  async function appendWorkbookRows(rows) {
     const token = await getWorkbookWriteToken();
     const endpoint = driveRoot + '/items/' + encodeURIComponent(workbookId) + '/workbook';
     async function request(path, method = 'GET', data) {
@@ -465,8 +467,7 @@ export async function mountRoster(view, signal, {
       const code = details?.error?.code;
       throw Error('Excel request failed (' + response.status + (code ? ' · ' + code : '') + ').');
     }
-    const fields = JSON.stringify(changes);
-    if (fields.length > 32767) throw Error('This change exceeds the Excel cell limit.');
+    if (rows.some(([,fields])=>fields.length>32767)) throw Error('A change exceeds the Excel cell limit.');
     const existing = await request(table);
     if (existing.status === 404) {
       const worksheet = await request(sheet);
@@ -485,7 +486,7 @@ export async function mountRoster(view, signal, {
       await ensure(created);
       await ensure(await request('/tables/' + encodeURIComponent((await created.json()).id),'PATCH',{name:portalTable}));
     } else await ensure(existing);
-    await ensure(await request(table + '/rows/add','POST',{values:[[key,fields,new Date().toISOString()]]}));
+    await ensure(await request(table + '/rows/add','POST',{values:rows}));
   }
   async function saveShared(name, data, etag) {
     const token = await getPersonalToken(true);
@@ -501,6 +502,9 @@ export async function mountRoster(view, signal, {
     const metadata=await response.json();
     if(!metadata.eTag)throw Error('SharePoint returned no version. Refresh inventory before editing again.');
     return metadata.eTag;
+  }
+  function appendWorkbookEdit(key, changes) {
+    return appendWorkbookRows([[key,JSON.stringify(changes),new Date().toISOString()]]);
   }
   function applyEdits(){
     const keys=records.map(r=>uniqueKey(r)||(admin?'review:'+r.sources.map(s=>[s.sheet,s.row,get(s,'device name'),get(s,'name'),get(s,'location')].join(':')).join('|'):''));
@@ -1474,7 +1478,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     edit.onclick=()=>{
       edit.hidden=true;save.hidden=false;
       for(const [k,input] of inputs)input.disabled=!allowed.includes(k);
-      message.textContent='Changes save to the Portal Asset Changes worksheet in MDL - Todd Working.xlsx.';
+      message.textContent='Changes save to the Portal Asset Changes worksheet in '+workbookName+'.';
     };
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true;
@@ -1490,7 +1494,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         }
         if(!Object.keys(changes).length)throw Error('No changes to save.');
         if(openedVersion!==version||loading||preview)throw Error('Inventory changed. Reopen the asset to review the latest values.');
-        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to MDL - Todd Working.xlsx.';
+        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to '+workbookName+'.';
       }catch(error){message.textContent=error.message;save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
@@ -1539,7 +1543,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   const client=workbookClient(signal);
   const {graph,downloadWorkbook}=client;
   async function findAtt(token) {
-    const preferred=await graph(sharedPath('AT&T List(2).xlsx'),token);
+    const preferred=await graph(sharedPath('AT&T List.xlsx'),token);
     if(preferred.ok){attToken=null;return preferred.json()}
     if(preferred.status!==404)throw Error('Shared AT&T workbook returned '+preferred.status+'.');
     const searchUrl = driveRoot + "/root/search(q='AT%26T')?$select=id,name,webUrl,parentReference,lastModifiedDateTime";
@@ -1601,7 +1605,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if (!verified.next.find(tab => tab.name === portalSheet)?.changes.some(([asset]) => asset === key)) {
         throw Error('Excel accepted the write, but the test row has not appeared in the workbook download yet.');
       }
-      workbookStatus.textContent = 'Verified: the test row was saved and read back from MDL - Todd Working.xlsx.';
+      workbookStatus.textContent = 'Verified: the test row was saved and read back from '+workbookName+'.';
     } catch (error) {
       workbookStatus.textContent = error.message;
     } finally {
@@ -1609,6 +1613,30 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     }
   };
   sources.append(verifyWorkbook,workbookStatus);
+  if(admin && workbookName===stagedName){
+    const migrate=node('button','Carry over working workbook edits');
+    sources.append(migrate);
+    migrate.onclick=async()=>{
+      if(!ready || loading || preview){workbookStatus.textContent='Wait for the staged inventory to finish loading.';return}
+      migrate.disabled=true;
+      try{
+        const token=await getToken(false);
+        const [old,current]=await Promise.all([workbookClient(signal,workingName).readPrimary(token),client.readPrimary(token)]);
+        const journal=result=>result.next.find(tab=>tab.name===portalSheet)?.changes?.slice(1)||[];
+        const oldRows=journal(old).filter(([key])=>key&&!String(key).startsWith('write-test:'));
+        const stable=row=>JSON.stringify(row.slice(0,3));
+        const currentRows=new Set(journal(current).map(stable));
+        const missing=oldRows.filter(row=>!currentRows.has(stable(row)));
+        if(missing.length)await appendWorkbookRows(missing);
+        const verified=new Set(journal(await client.readPrimary(token)).map(stable));
+        if(oldRows.some(row=>!verified.has(stable(row))))throw Error('Some copied edits are still pending in the workbook download. Recheck after Excel saves.');
+        const keys=new Set(records.map(uniqueKey));
+        const unmatched=new Set(oldRows.map(([key])=>key).filter(key=>!keys.has(key)));
+        workbookStatus.textContent='Verified '+oldRows.length+' saved edits in the staged workbook. '+unmatched.size+' asset keys have no exact match.';
+      }catch(error){workbookStatus.textContent=error.message}
+      finally{migrate.disabled=false}
+    };
+  }
   const sourceStatus = node('p'),
     attLink = node('a', 'Open AT&T workbook');
   attLink.hidden = true;
