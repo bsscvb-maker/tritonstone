@@ -22,6 +22,23 @@ function describeAsset(r){
   }
   return r;
 }
+const productPhotos = new Map([
+  ["microsoft:surface laptop go 2", {"name":"Surface Laptop Go 2","image":"https://support.microsoft.com/en-us/surface/media/surface-laptop-go-2-open.png","source":"https://support.microsoft.com/en-us/surface/models/surface-laptop-go-2-features"}],
+  ["microsoft:surface laptop go 3", {"name":"Surface Laptop Go 3","image":"https://support.microsoft.com/en-us/surface/media/surface-laptop-go-3-front.png","source":"https://support.microsoft.com/en-us/surface/models/surface-laptop-go-3-features"}],
+  ["microsoft:surface laptop go", {"name":"Surface Laptop Go","image":"https://support.microsoft.com/en-us/surface/media/dc927bda-3632-2226-9291-8e2cddbf7e62.png","source":"https://support.microsoft.com/en-us/surface/models/surface-laptop-go-1st-gen-specs-and-features"}],
+  ["microsoft:surface laptop 4", {"name":"Surface Laptop 4","image":"https://support.microsoft.com/en-us/surface/media/surfacelaptop4-front.png","source":"https://support.microsoft.com/en-us/surface/models/surface-laptop-4-features"}],
+  ["microsoft:surface laptop 4 15-inch", {"name":"Surface Laptop 4","image":"https://support.microsoft.com/en-us/surface/media/surfacelaptop4-front.png","source":"https://support.microsoft.com/en-us/surface/models/surface-laptop-4-features"}],
+  ["microsoft:surface go 2", {"name":"Surface Go 2","image":"https://support.microsoft.com/en-us/surface/media/surface-go-2-call-out.png","source":"https://support.microsoft.com/en-us/surface/models/surface-go-2-specs-and-features"}],
+  ["microsoft:surface go 3", {"name":"Surface Go 3","image":"https://support.microsoft.com/en-us/surface/media/surfacego3callout.png","source":"https://support.microsoft.com/en-us/surface/models/surface-go-3-features"}],
+  ["hp:hp envy 17-ch2747nr", {"name":"HP ENVY 17-ch2747nr (6Y042UA)","image":"https://hp.widen.net/content/92kohhpdhu/png/92kohhpdhu.png?w=400&h=400&dpi=72&color=ffffff00","source":"https://support.hp.com/us-en/product/troubleshooting/hp-envy-17-laptop-pc-17-ch2000/model/2101006164?sku=6Y042UA"}],
+  ["dell:latitude 5440", {"name":"Dell Latitude 5440","image":"https://www.firstshop.co.za/cdn/shop/files/210-bfzy-3400006579663-5-windows-laptops-1167856369.jpg?v=1747644902&width=1000","source":"https://www.firstshop.co.za/products/dell-latitude-5440-14-inch-fhd-laptop-intel-core-i5-1345u-512gb-ssd-8gb-ram-win-11-pro-326548"}]
+]);
+function exactProductPhoto(record) {
+  const manufacturer = fold(record.manufacturer);
+  const model = fold(record.model).replace(/\s+\([^()]+\)$/, '').replace(/\s+/g,' ');
+  const key = manufacturer === 'dell' ? model.replace(/^dell\s+/, '') : model;
+  return productPhotos.get(manufacturer+':'+key);
+}
 const workbookName = 'MDL - Todd Staged.xlsx';
 const portalSheet = 'Portal Asset Changes';
 const portalTable = 'PortalAssetChanges';
@@ -659,7 +676,8 @@ export async function mountRoster(view, signal, {
 .mdl-roster .mdl-person-link{display:block;text-align:left;padding:0;min-height:unset;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .mdl-roster .asset-detail-summary{display:flex;align-items:center;gap:14px;min-width:0}
 .mdl-roster .asset-detail-summary>div{min-width:0}
-.mdl-roster .asset-reference-photo{display:block;flex:0 0 auto;width:clamp(64px,16vw,112px);aspect-ratio:1;border-radius:10px;background-color:#101b32;background-image:url('/tritonstone/devices/device-reference.webp');background-repeat:no-repeat;background-size:300% 200%}
+.mdl-roster .asset-photo-source{display:block;flex:0 0 auto}
+.mdl-roster .asset-reference-photo{display:block;width:clamp(76px,18vw,140px);aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#fff}
 .mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
@@ -1421,22 +1439,20 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     close.onclick = () => dialog.close();
     const identity=node('div');
     identity.append(node('small',valid(record.tag)?'ASSET  '+record.tag:'IT INVENTORY'),title);
-    const model = fold(record.model);
-    const isDesktop = record.category === 'Desktops';
-    const isTablet = record.category === 'Tablets';
-    const isLaptop = record.category === 'Laptops';
-    if (isDesktop || isTablet || isLaptop) {
-      const position = /\bsurface\b/.test(model) ? '0% 100%' :
-        isDesktop ? '50% 100%' :
-        isTablet ? (record.manufacturer === 'Apple' || /\bipad\b/.test(model) ? '50% 0%' : '100% 0%') :
-        record.manufacturer === 'Dell' ? '0% 0%' : '100% 100%';
-      const photo = node('span','','asset-reference-photo');
-      photo.style.backgroundPosition = position;
-      photo.setAttribute('role','img');
-      photo.setAttribute('aria-label','Representative device image');
-      photo.title = 'Representative device image';
+    const productPhoto = exactProductPhoto(record);
+    if (productPhoto) {
+      const photo = node('img','','asset-reference-photo');
+      photo.src = productPhoto.image;
+      photo.alt = productPhoto.name;
+      const source = node('a','','asset-photo-source');
+      source.href = productPhoto.source;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      source.title = 'View source photo for '+productPhoto.name;
+      source.append(photo);
+      photo.addEventListener('error',()=>source.remove(),{once:true});
       const summary = node('div','','asset-detail-summary');
-      summary.append(photo,identity);
+      summary.append(source,identity);
       head.append(summary,close);
     } else {
       head.append(identity,close);
