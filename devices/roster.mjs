@@ -1,4 +1,4 @@
-import {financials} from './financials.mjs?v=1';
+import {financials} from './financials.mjs?v=2';
 import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
 import {extractRows} from '../knowbe4/report.mjs?v=4';
 import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
@@ -669,13 +669,22 @@ export async function mountRoster(view, signal, {
       !['Asset ID','Service Tag','Cost USD','Invoice','Invoice Date','Vendor','Invoice Description'].every((label,i)=>sheet[0][i]===label)))return null;
     return primary.slice(1).concat(extra?.slice(1)||[]);
   };
+  const vendorArchive='/NexusTek/Device%20Invoices/';
   const invoicePath=id=>sharedPath('NexusTek-'+id+'.pdf');
   async function openPDF(id){
-    const response=await fetch(invoicePath(id),{signal,cache:'no-store',headers:{Authorization:'Bearer '+await getToken(false)}});
-    if(!response.ok)throw Error();
-    const url=new URL((await response.json()).webUrl);
-    if(url.protocol!=='https:'||!url.hostname.endsWith('.sharepoint.com'))throw Error();
-    return url.href;
+    if(!admin||!/^\d+$/.test(id))throw Error('Invalid invoice number.');
+    const headers={Authorization:'Bearer '+await getToken(false)};
+    for(const path of [driveRoot+'/root:'+vendorArchive+id+'.pdf',invoicePath(id)]){
+      const response=await fetch(path+'?$select=webUrl,name,file',{signal,cache:'no-store',headers});
+      if(response.status===404)continue;
+      if(!response.ok)throw Error('Unable to verify invoice access.');
+      const file=await response.json();
+      const url=new URL(file.webUrl);
+      if(url.protocol!=='https:'||url.hostname!==siteHost||!file.file||
+        ![id+'.pdf','NexusTek-'+id+'.pdf'].includes(file.name))throw Error('Unexpected invoice file.');
+      return url.href;
+    }
+    throw Error('No archived invoice found.');
   }
   async function uploadPurchase(pdf,id,items){
     if(!admin||preview||demo||loading||!purchaseRows||!/^\d+$/.test(id))throw Error('Refresh shared records first.');
@@ -683,8 +692,11 @@ export async function mountRoster(view, signal, {
     const headers={Authorization:'Bearer '+token};
     const fresh=await client.readPrimary(token);
     if(fresh.itemId!==workbookId||JSON.stringify(purchasesFrom(fresh.next))!==JSON.stringify(purchaseRows))throw Error('Purchase data changed.');
-    const path=invoicePath(id);
-    const saved=await fetch(path+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{...headers,'If-None-Match':'*','Content-Type':'application/pdf'},body:pdf,signal});
+    const original=driveRoot+'/root:'+vendorArchive+id+'.pdf';
+    const found=await fetch(original+'?$select=id',{headers,signal,cache:'no-store'});
+    if(!found.ok&&found.status!==404)throw Error('Cannot check the vendor archive.');
+    const path=found.ok?original:invoicePath(id);
+    const saved=found.ok?{status:409}:await fetch(path+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{...headers,'If-None-Match':'*','Content-Type':'application/pdf'},body:pdf,signal});
     if([409,412].includes(saved.status)){
       const current=await fetch(path+':/content',{headers,signal,cache:'no-store'});
       const bytes=new Uint8Array(await pdf.arrayBuffer());
