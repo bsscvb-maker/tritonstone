@@ -1408,6 +1408,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
   }
   search.oninput=draw;refresh.onclick=load;add.onclick=()=>{if(ready)editor();};await load();
 }
+const contractTextCache=new Map();
 
 async function renderContracts(view,signal,interactive=false){
  const host=node('section','','ts-contracts');view.replaceChildren(host);
@@ -1446,6 +1447,8 @@ async function renderContracts(view,signal,interactive=false){
  button(bar,'Refresh',()=>render());
  let token,drive,missed=0;
  const files=new Map(), seen=new Set();
+ const cacheKey=f=>JSON.stringify([account.homeAccountId,drive,f.id,f.eTag]);
+ const cached=f=>f.eTag?contractTextCache.get(cacheKey(f)):null;
  async function get(path){
    if(!alive())throw Error('Session ended');
    const url=new URL(path.startsWith('/')?base+path:path);
@@ -1470,7 +1473,7 @@ async function renderContracts(view,signal,interactive=false){
    const match=/contract|agreement|lease\b|renewal|docusign|accepted.?signed|signed|amendment|addendum|prsch|sched.?a|change (order|request)|order form|service order|subscription|tritonerba|rental|financ|\b(msa|sow|efa|sla|nda|loa)\b/i.test(n.replaceAll('_',' '));
    if(!central&&!match&&!/adcom contracts/i.test(path[0]))return;
    const vendor=path.length===1?'IT library':central&&path.length>2?path[1]:path[0];
-   files.set(f.id,{...f,vendor,path:path.slice(0,-1).join(' / '),pdf:/\.pdf$/i.test(n),kind:/invoice|\binv\b|bill |quotevalet|\.msg$/i.test(n)?'Supporting record':match?'Agreement candidate':'Review',pages:[],state:'Not indexed'});
+   files.set(f.id,{...f,vendor,path:path.slice(0,-1).join(' / '),pdf:/\.pdf$/i.test(n),kind:/invoice|\binv\b|bill |quotevalet|\.msg$/i.test(n)?'Supporting record':match?'Agreement candidate':'Review',pages:[],state:'Not indexed',...cached(f)});
  }
  try{
    token=await getSharePointToken(interactive);
@@ -1490,7 +1493,7 @@ async function renderContracts(view,signal,interactive=false){
  for(const n of ['All records','Agreement candidate','Supporting record','Review','Needs text review'])add(mode,'option',n);
  const actions=add(host,'div','','ct-row'),progress=add(host,'small'),summary=add(host,'p'),results=add(host,'div');
  const docs=()=>Array.from(files.values());
- const groups=['renew renewal renews automatically automatic extension rollover','cancel cancellation terminate termination notice penalty penalties early','cost costs price pricing charges fee fees payment payments monthly annually annual rate total recurring pay paying','expire expires expiration term effective commencement length duration end date','sla uptime availability guarantee outage credit service levels','lease rental equipment buyout return lessor'];
+ const groups=['renew renewal renews automatically automatic extension rollover','cancel cancellation terminate termination notice penalty penalties early','cost costs price pricing charges fee fees payment payments monthly annually annual rate total recurring pay paying spend spending','expire expires expiration term effective commencement length duration end date','sla uptime availability guarantee outage credit service levels','lease rental equipment buyout return lessor'];
  const dialog=add(host,'dialog');
  signal.addEventListener('abort',()=>{if(dialog.open)dialog.close();files.clear()},{once:true});
  dialog.onclose=()=>dialog.replaceChildren();
@@ -1509,6 +1512,33 @@ async function renderContracts(view,signal,interactive=false){
      note.textContent=f.name+' · Page '+num;
      const frame=add(dialog,'iframe');frame.title=f.name;frame.src=blob+'#page='+num;
    }catch{note.textContent='Preview unavailable. Use Open original in SharePoint.'}
+ }
+ function reminders(f){
+   dialog.replaceChildren();button(dialog,'Close',()=>dialog.close());
+   add(dialog,'h2','Deadline reminders');add(dialog,'p',f.name);
+   add(dialog,'p','Use a deadline confirmed in the signed document. Import the calendar file once into your private work calendar. It includes the deadline and future reminders 180, 90, 60 and 30 days before it.');
+   const row=add(dialog,'div','','ct-row'),kind=add(row,'select');
+   kind.setAttribute('aria-label','Deadline type');
+   for(const type of ['Cancellation notice','Renewal','Expiration'])add(kind,'option',type);
+   const date=add(row,'input');date.type='date';date.setAttribute('aria-label','Verified deadline');
+   const note=add(dialog,'p');
+   button(dialog,'Create calendar file',()=>{
+     const today=new Date();today.setHours(0,0,0,0);
+     if(!date.value||new Date(date.value+'T00:00:00')<today){note.textContent='Choose today or a future date.';return}
+     const clean=s=>s.replace(/\\/g,'\\\\').replace(/[\r\n]+/g,' ').replace(/[,;]/g,'\\function draw(){');
+     const entries=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Triton//Contract reminders//EN'];
+     for(const days of [180,90,60,30,0]){
+       const dt=new Date(date.value+'T00:00:00');dt.setDate(dt.getDate()-days);
+       if(dt<today)continue;
+       const ymd=[dt.getFullYear(),String(dt.getMonth()+1).padStart(2,'0'),String(dt.getDate()).padStart(2,'0')].join('');
+       const title=clean(kind.value+' · '+(days?days+' days left':'due today')+' · '+f.name);
+       entries.push('BEGIN:VEVENT','UID:'+f.id+'-'+date.value+'-'+kind.selectedIndex+'-'+days+'@tritonstone.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART:'+ymd+'T090000','DTEND:'+ymd+'T091500','SUMMARY:'+title,'DESCRIPTION:'+clean('Deadline '+date.value+' '+f.webUrl),'CLASS:PRIVATE','TRANSP:TRANSPARENT','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+title,'END:VALARM','END:VEVENT')
+     }
+     entries.push('END:VCALENDAR','');
+     const url=URL.createObjectURL(new Blob([entries.join('\r\n')],{type:'text/calendar'}));
+     const a=node('a','');a.href=url;a.download='Contract-reminders.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+     note.textContent='Import Contract-reminders.ics into your calendar to activate these reminders. Date changes require a new import and removal of old events.'
+   });dialog.showModal()
  }
  function draw(){
    if(!alive())return;
@@ -1541,6 +1571,7 @@ async function renderContracts(view,signal,interactive=false){
      add(card,'small',f.kind+' · Modified '+new Date(f.lastModifiedDateTime).toLocaleDateString()+' · '+(f.pdf?f.state:'Open original to review'));
      const row=add(card,'div','','ct-row');link(row,'Open original',f.webUrl);
      if(f.pdf)button(row,'View PDF',()=>preview(f,1));
+     button(row,'Deadline reminders',()=>reminders(f));
      for(const hit of hits){
        const block=add(card,'div','','ct-hit');add(block,'p',hit.text);
        button(block,'View page '+hit.num,()=>preview(f,hit.num))
@@ -1556,10 +1587,16 @@ async function renderContracts(view,signal,interactive=false){
      const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
      lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
      const todo=docs().filter(f=>f.pdf&&f.state!=='Indexed');
-     let i=0;
-     for(const f of todo){
+     const priority=f=>{
+       const words=q.value.toLowerCase().split(/[^a-z0-9]+/).filter(t=>t.length>2);
+       return (filter.selectedIndex&&filter.value===f.vendor?100:0)+words.filter(w=>(f.name+' '+f.path).toLowerCase().includes(w)).length*10+Number(f.path.startsWith('All Contracts'));
+     };
+     const total=todo.length;let i=0;
+     async function worker(){while(todo.length){
+       todo.sort((a,b)=>priority(b)-priority(a));
+       const f=todo.shift();
        if(!alive())return;
-       progress.textContent='Reading PDF '+(++i)+' of '+todo.length+' · '+f.name;
+       progress.textContent='Reading PDF '+(++i)+' of '+total+' · '+f.name;
        let task;
        try{
          if(f.size>50000000)throw Error();
@@ -1576,13 +1613,16 @@ async function renderContracts(view,signal,interactive=false){
            if(value)f.pages.push({num,text:value});page.cleanup()
          }
        }catch{f.state='Review'}finally{await task?.destroy().catch(()=>{})}
-       if(i%5===0)draw();
-     }
+       if(!alive())return;
+       if(f.eTag&&f.state==='Indexed')contractTextCache.set(cacheKey(f),{pages:f.pages,state:f.state});
+       if(q.value||i%5===0)draw();
+     }}
+     await Promise.all([worker(),worker(),worker()]);
      progress.textContent='PDF search complete for this visit. Review includes scans, restricted files and pages with little text.';draw()
    }catch{progress.textContent='PDF search could not start. Refresh and check Microsoft access.'}finally{index.disabled=false}
  });
  index.className='primary';index.disabled=true;
- progress.textContent='Search file names now or read PDF text in this browser. No contract text is saved to GitHub.';
+ progress.textContent='Type a vendor to prioritize its PDFs, then select Search inside PDFs. No contract text is saved to GitHub.';
  draw();
  while(queue.length&&alive()){
    const ids=queue.splice(0,3);
