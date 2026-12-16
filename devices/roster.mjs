@@ -1,3 +1,4 @@
+import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs';
 import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-2';
 import {
   mergeAssets,
@@ -931,6 +932,7 @@ export async function mountRoster(view, signal, {
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
 `;
+  style.textContent+=deviceViewerStyles;
   style.textContent+='.mdl-roster .inventory-search{background:#fff;padding:14px 18px;border-radius:12px;color:#222;border:1px solid #d9dfe4}.mdl-roster .inventory-search input:focus{outline:2px solid #e76c25;outline-offset:1px}';
   style.textContent+=`@media screen{
 .mdl-roster.night{color-scheme:dark;--mdl-ink:#f4f8ff;--mdl-muted:#afc2df;--mdl-line:#41608b;--mdl-accent:#59dbff;--sky:#61dbff;--muted:#c4d6f0;--line:#41608b;--panel:linear-gradient(130deg,#234370,#19345a);padding:clamp(12px,2vw,25px);background:radial-gradient(ellipse at 12% -20%,#264992,transparent 56%),#132747;border-radius:22px;gap:15px;box-shadow:0 18px 60px #0004;container-type:inline-size;font-family:Inter,"Segoe UI",sans-serif}
@@ -1680,7 +1682,10 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     body.append(dl);
   }
 
+  const hasDeviceViewer = record => ['Laptops','Tablets','Desktops'].includes(record.category);
+
   function photoLink(record) {
+    if (hasDeviceViewer(record)) return null;
     const product = exactProductPhoto(record);
     if (!product) return null;
     const link = node('a','','asset-photo-source');
@@ -1778,6 +1783,14 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       assigned.type='button';
       assigned.onclick=()=>{dialog.close();openAssignedDevices(record,devices)};
       panes.get('Assignment').append(assigned);
+    }
+    if (hasDeviceViewer(record)) {
+      const model = valid(record.model) ? record.model : record.category;
+      const dell5440 = fold(record.manufacturer) === 'dell' && /^(dell )?latitude 5440$/.test(fold(model));
+      const documentation = dell5440
+        ? 'https://www.dell.com/support/kbdoc/en-us/000211687/dell-latitude-5440-system-guide'
+        : exactProductPhoto(record)?.source;
+      panes.get('Equipment').append(deviceViewer(record.category, model, documentation));
     }
     panes.get('Equipment').append(node('h3','Asset category · '+record.category));
     fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Form factor'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
