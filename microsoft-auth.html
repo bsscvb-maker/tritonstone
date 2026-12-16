@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Microsoft work sign-in</title>
+  <title>Microsoft work sign-in | Triton Management Portal</title>
+  <link rel="stylesheet" href="assets/portal-design.css?v=20261216">
 </head>
-<body>
-  <p id="status" role="status">Returning to the Triton Management Portal…</p>
-  <p><a id="retry" href="./" hidden>Back to Triton Management Portal</a></p>
+<body class="portal-auth-return">
+  <main>
+    <h1>Triton Management Portal</h1>
+    <p id="status" role="status">Returning to the Triton Management Portal…</p>
+    <a id="retry" href="./" hidden>Back to Triton Management Portal</a>
+  </main>
   <script type="module">
     const oneDriveConfig = Object.freeze({
       tenantId: '55bb229b-0a24-496b-bc7d-cf904d95086a',
