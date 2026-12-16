@@ -657,6 +657,9 @@ export async function mountRoster(view, signal, {
 .fleet .availability-breakdown:focus-visible::after{outline:2px solid currentColor;outline-offset:2px}
 .fleet .availability-card .availability-stock{position:relative;z-index:1}
 .mdl-roster .mdl-person-link{display:block;text-align:left;padding:0;min-height:unset;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.mdl-roster .asset-detail-summary{display:flex;align-items:center;gap:14px;min-width:0}
+.mdl-roster .asset-detail-summary>div{min-width:0}
+.mdl-roster .asset-reference-photo{display:block;flex:0 0 auto;width:clamp(64px,16vw,112px);aspect-ratio:1;border-radius:10px;background-color:#101b32;background-image:url('/tritonstone/devices/device-reference.webp');background-repeat:no-repeat;background-size:300% 200%}
 .mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
@@ -1418,7 +1421,26 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     close.onclick = () => dialog.close();
     const identity=node('div');
     identity.append(node('small',valid(record.tag)?'ASSET  '+record.tag:'IT INVENTORY'),title);
-    head.append(identity,close);
+    const model = fold(record.model);
+    const isDesktop = record.category === 'Desktops';
+    const isTablet = record.category === 'Tablets';
+    const isLaptop = record.category === 'Laptops';
+    if (isDesktop || isTablet || isLaptop) {
+      const position = /\bsurface\b/.test(model) ? '0% 100%' :
+        isDesktop ? '50% 100%' :
+        isTablet ? (record.manufacturer === 'Apple' || /\bipad\b/.test(model) ? '50% 0%' : '100% 0%') :
+        record.manufacturer === 'Dell' ? '0% 0%' : '100% 100%';
+      const photo = node('span','','asset-reference-photo');
+      photo.style.backgroundPosition = position;
+      photo.setAttribute('role','img');
+      photo.setAttribute('aria-label','Representative device image');
+      photo.title = 'Representative device image';
+      const summary = node('div','','asset-detail-summary');
+      summary.append(photo,identity);
+      head.append(summary,close);
+    } else {
+      head.append(identity,close);
+    }
     const body=node('div','','mdl-detail-body'),tabs=node('div','','asset-tabs');
     tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Asset details');
     dialog.append(head,tabs,body);
