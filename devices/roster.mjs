@@ -33,10 +33,240 @@ const productPhotos = new Map([
   ["hp:hp envy 17-ch2747nr", {"name":"HP ENVY 17-ch2747nr (6Y042UA)","image":"https://hp.widen.net/content/92kohhpdhu/png/92kohhpdhu.png?w=400&h=400&dpi=72&color=ffffff00","source":"https://support.hp.com/us-en/product/troubleshooting/hp-envy-17-laptop-pc-17-ch2000/model/2101006164?sku=6Y042UA"}],
   ["dell:latitude 5440", {"name":"Dell Latitude 5440","image":"https://www.firstshop.co.za/cdn/shop/files/210-bfzy-3400006579663-5-windows-laptops-1167856369.jpg?v=1747644902&width=1000","source":"https://www.firstshop.co.za/products/dell-latitude-5440-14-inch-fhd-laptop-intel-core-i5-1345u-512gb-ssd-8gb-ram-win-11-pro-326548"}]
 ]);
+const applePhotos = [
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-18-pro-colors.png",
+    "models": [
+      "A3472",
+      "A3713",
+      "A3715",
+      "A3714"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 18 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17-pro-max-colors.png",
+    "models": [
+      "A3257",
+      "A3525",
+      "A3527",
+      "A3526"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 17 Pro Max"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17-pro-colors.png",
+    "models": [
+      "A3256",
+      "A3522",
+      "A3524",
+      "A3523"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 17 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-pro-max-colors.png",
+    "models": [
+      "A3084",
+      "A3295",
+      "A3297",
+      "A3296"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 16 Pro Max"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-pro-colors.png",
+    "models": [
+      "A3083",
+      "A3292",
+      "A3294",
+      "A3293"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 16 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-plus-colors.png",
+    "models": [
+      "A3082",
+      "A3289",
+      "A3291",
+      "A3290"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 16 Plus"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15-pro-max.png",
+    "models": [
+      "A2849",
+      "A3105",
+      "A3108",
+      "A3106"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 15 Pro Max"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15-pro.png",
+    "models": [
+      "A2848",
+      "A3101",
+      "A3104",
+      "A3102"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 15 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-pro-max-colors.png",
+    "models": [
+      "A2651",
+      "A2893",
+      "A2896",
+      "A2895",
+      "A2894"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 14 Pro Max"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-pro-colors.png",
+    "models": [
+      "A2650",
+      "A2889",
+      "A2892",
+      "A2891",
+      "A2890"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 14 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2022-spring-iphone13-pro-colors.png",
+    "models": [
+      "A2483",
+      "A2636",
+      "A2639",
+      "A2640",
+      "A2638"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 13 Pro"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-12-pro-max/iphone12-pro-max-colors.jpg",
+    "models": [
+      "A2342",
+      "A2410",
+      "A2412",
+      "A2411"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 12 Pro Max"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2021-iphone12-colors.png",
+    "models": [
+      "A2172",
+      "A2402",
+      "A2404",
+      "A2403"
+    ],
+    "source": "https://support.apple.com/en-us/108044",
+    "name": "iPhone 12"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/2021-ipad-pro-11-colors.png",
+    "models": [
+      "A2377"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad Pro 11-inch (3rd generation)"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/ios13-4-ipad-pro-4gen-12-9-in.png",
+    "models": [
+      "A2229",
+      "A2232"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad Pro 12.9-inch (4th generation)"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/identify-ipad-pro-9-7.png",
+    "models": [
+      "A1673",
+      "A1675"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad Pro (9.7-inch)"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/ipad-air-3gen.png",
+    "models": [
+      "A2152",
+      "A2123",
+      "A2153"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad Air (3rd generation)"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/identify-ipad-air2.png",
+    "models": [
+      "A1566"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad Air 2"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/identify-ipad-mini2.png",
+    "models": [
+      "A1489"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad mini 2"
+  },
+  {
+    "image": "https://cdsassets.apple.com/live/7WUAS350/images/ipad/ipad/ipad-8th-gen-colors.png",
+    "models": [
+      "A2270",
+      "A2428",
+      "A2429",
+      "A2430"
+    ],
+    "source": "https://support.apple.com/en-us/108043",
+    "name": "iPad (8th generation)"
+  }
+];
+const applePhotosByNumber = new Map(applePhotos.flatMap(photo=>photo.models.map(number=>[number.toLowerCase(),photo])));
+const applePhotosByName = new Map(applePhotos.map(photo=>[photo.name.toLowerCase(),photo]));
+const appleModelAliases = new Map([
+  ['ipad pro (12.9-inch) (4th generation)','ipad pro 12.9-inch (4th generation)'],
+  ['ipad (10.2-inch, 8th generation)','ipad (8th generation)'],
+  ['ipad pro 11" 3rd generation','ipad pro 11-inch (3rd generation)'],
+  ['ipad pro with wi-fi + cellular (9.7-inch, 1st generation) (128 gb space gray)','ipad pro (9.7-inch)']
+]);
+const galaxyA9Photo = {"name":"Samsung Galaxy Tab A9+ 5G (SM-X218U)","image":"https://multimedia.bbycastatic.ca/multimedia/products/1500x1500/181/18196/18196431.jpeg","source":"https://www.bestbuy.ca/en-ca/product/samsung-galaxy-tab-a9-5g-sm-x218u-tablet-11-wuxga/18196431"};
 function exactProductPhoto(record) {
   const manufacturer = fold(record.manufacturer);
-  const model = fold(record.model).replace(/\s+\([^()]+\)$/, '').replace(/\s+/g,' ');
-  const key = manufacturer === 'dell' ? model.replace(/^dell\s+/, '') : model;
+  const model = fold(record.model).replace(/\s+/g,' ');
+  if (manufacturer === 'samsung' && model === 'sm-x218u') return galaxyA9Photo;
+  if (manufacturer === 'apple') {
+    const number = /\b(a\d{4})\b/.exec(model)?.[1];
+    const name = model.replace(/\s*\(a\d{4}\)\s*$/, '');
+    const photo = applePhotosByName.get(appleModelAliases.get(name)||name);
+    if (!number) return photo;
+    const numberedPhoto = applePhotosByNumber.get(number);
+    return numberedPhoto===photo || (numberedPhoto && /^(ipad|ipad air)$/.test(name)) ? numberedPhoto : null;
+  }
+  const bareModel = model.replace(/\s+\([^()]+\)$/, '');
+  const key = manufacturer === 'dell' ? bareModel.replace(/^dell\s+/, '') : bareModel;
   return productPhotos.get(manufacturer+':'+key);
 }
 const workbookName = 'MDL - Todd Staged.xlsx';
@@ -674,10 +904,13 @@ export async function mountRoster(view, signal, {
 .fleet .availability-breakdown:focus-visible::after{outline:2px solid currentColor;outline-offset:2px}
 .fleet .availability-card .availability-stock{position:relative;z-index:1}
 .mdl-roster .mdl-person-link{display:block;text-align:left;padding:0;min-height:unset;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
-.mdl-roster .asset-detail-summary{display:flex;align-items:center;gap:14px;min-width:0}
+.mdl-roster .asset-detail-summary{display:flex;align-items:flex-start;gap:14px;min-width:0}
 .mdl-roster .asset-detail-summary>div{min-width:0}
-.mdl-roster .asset-photo-source{display:block;flex:0 0 auto}
-.mdl-roster .asset-reference-photo{display:block;width:clamp(76px,18vw,140px);aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#fff}
+.mdl-roster .asset-photo-source{display:block;flex:0 0 auto;background:#acc8ec;border-radius:8px;overflow:hidden;isolation:isolate}
+.mdl-roster .asset-reference-photo{display:block;width:clamp(78px,17vw,136px);aspect-ratio:4/3;object-fit:contain;mix-blend-mode:multiply}
+.mdl-roster .mdl-identity{display:flex;align-items:flex-start;gap:8px}
+.mdl-roster .mdl-identity .asset-reference-photo{width:clamp(40px,6vw,62px)}
+.mdl-roster .asset-model-lookup{display:inline-block;margin-block-start:6px}
 .mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
 .mdl-roster .mdl-detail summary{cursor:pointer;margin-top:16px}
@@ -1389,6 +1622,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           identity = node('span', '', 'mdl-identity'),
           asset = node('span');
         asset.append(node('strong',record.model||record.device||record.type),node('small',record.manufacturer+' · '+record.type));
+        const photo = photoLink(record);
+        if (photo) identity.append(photo);
         identity.append(asset);
         const assignment=node('span');
         if(valid(record.person)&&!/^(unassigned|available|spare|in stock|open)$/i.test(record.person)){
@@ -1428,6 +1663,33 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     body.append(dl);
   }
 
+  function photoLink(record) {
+    const product = exactProductPhoto(record);
+    if (!product) return null;
+    const link = node('a','','asset-photo-source');
+    link.href = product.source;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label','Open product source for '+product.name);
+    const photo = node('img','','asset-reference-photo');
+    photo.alt = product.name;
+    photo.loading = 'lazy';
+    photo.addEventListener('error',()=>link.remove(),{once:true});
+    photo.src = product.image;
+    link.append(photo);
+    return link;
+  }
+
+  function modelLookup(record) {
+    const model = String(record.model || '').trim();
+    if (!valid(model) || /don.t contact|^unclassified$/i.test(model)) return null;
+    const link = node('a','Find this model online','asset-model-lookup');
+    const manufacturer = valid(record.manufacturer)&&record.manufacturer!=='Unclassified' ? record.manufacturer+' ' : '';
+    link.href = 'https://www.google.com/search?q='+encodeURIComponent(manufacturer+'"'+model+'"');
+    link.target = '_blank';link.rel = 'noopener noreferrer';
+    return link;
+  }
+
   function showDetails(record) {
     const openedVersion=version;
     const dialog = node('dialog', '', 'operation-dialog mdl-detail'),
@@ -1439,22 +1701,14 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     close.onclick = () => dialog.close();
     const identity=node('div');
     identity.append(node('small',valid(record.tag)?'ASSET  '+record.tag:'IT INVENTORY'),title);
-    const productPhoto = exactProductPhoto(record);
-    if (productPhoto) {
-      const photo = node('img','','asset-reference-photo');
-      photo.src = productPhoto.image;
-      photo.alt = productPhoto.name;
-      const source = node('a','','asset-photo-source');
-      source.href = productPhoto.source;
-      source.target = '_blank';
-      source.rel = 'noopener noreferrer';
-      source.title = 'View source photo for '+productPhoto.name;
-      source.append(photo);
-      photo.addEventListener('error',()=>source.remove(),{once:true});
+    const photo = photoLink(record);
+    if (photo) {
       const summary = node('div','','asset-detail-summary');
-      summary.append(source,identity);
+      summary.append(photo,identity);
       head.append(summary,close);
     } else {
+      const lookup = modelLookup(record);
+      if (lookup) identity.append(lookup);
       head.append(identity,close);
     }
     const body=node('div','','mdl-detail-body'),tabs=node('div','','asset-tabs');
