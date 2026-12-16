@@ -4,7 +4,7 @@ import {
   filterAssets,
   normalize,
   valid
-} from './inventory-model.mjs?v=it-3';
+} from './inventory-model.mjs?v=it-4';
 // Business reporting groups stay separate from the inventory's technical fields.
 function describeAsset(r){
   const form=fold(r.type);
@@ -651,6 +651,11 @@ export async function mountRoster(view, signal, {
 .mdl-roster .service-plaque strong{font:700 26px monospace;letter-spacing:4px;color:white}
 .mdl-roster .service-plaque small{color:#ffc193;letter-spacing:2px}
 @media(min-width:850px){.mdl-roster .mdl-result{grid-template-columns:1fr 1.2fr 1fr 5.3rem}}
+.fleet .availability-card{position:relative}
+.fleet .availability-card .availability-breakdown{display:block;width:100%;padding:0;border:0;background:none;box-shadow:none;transform:none;color:inherit}
+.fleet .availability-breakdown::after{content:'';position:absolute;inset:0;border-radius:inherit}
+.fleet .availability-breakdown:focus-visible::after{outline:2px solid currentColor;outline-offset:2px}
+.fleet .availability-card .availability-stock{position:relative;z-index:1}
 .mdl-roster .mdl-person-link{display:block;text-align:left;padding:0;min-height:unset;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .mdl-roster .mdl-result>span{min-width:0;overflow-wrap:anywhere}
 .mdl-roster .mdl-result small,.mdl-roster .mdl-result strong{display:block}
@@ -1092,17 +1097,19 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const availabilityCards=add(availability,'div','','tiles');
       for(const [category,total] of types){
         const free=allFree.filter(asset=>asset.category===category);
-        const card=add(availabilityCards,'article');
+        const card=add(availabilityCards,'article','','availability-card');
         const top=add(card,'div','','site-top');
         add(top,'h3',category);
-        const open=()=>openAvailability('Available '+category.toLowerCase(),free);
-        const count=button(top,free.length+' available',open,'chip');
+        const count=button(top,free.length+' available',
+          ()=>openAvailability('Available '+category.toLowerCase(),free),'chip availability-stock');
         count.style.color='#83f3be';
-        add(card,'strong',total.toLocaleString()+' total');
-        const bar=button(card,'',open,'bar');
-        bar.setAttribute('aria-label','View '+free.length+' available '+category.toLowerCase()+' by location');
+        const breakdown=button(card,'',()=>exploreBy('category',category),'availability-breakdown');
+        breakdown.setAttribute('aria-label','View all '+total+' '+category+' devices');
+        add(breakdown,'strong',total.toLocaleString()+' total');
+        const bar=add(breakdown,'span','','bar');
+        bar.setAttribute('aria-hidden','true');
         const percent=100*free.length/total;
-        bar.style.cssText='box-shadow:none;min-height:12px;height:12px;padding:0;width:100%;border:0;background:linear-gradient(90deg,#48d899 '+percent+'%,#3278d5 '+percent+'%)';
+        bar.style.background='linear-gradient(90deg,#48d899 '+percent+'%,#3278d5 '+percent+'%)';
       }
       root.prepend(availability);
       cards.remove();

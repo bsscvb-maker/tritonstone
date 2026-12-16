@@ -11,7 +11,7 @@ export function deviceType(value, model = '') {
   if (/\bsurface\s+laptop\b/.test(modelName)) return 'Laptop';
   if (/\bsurface\s+book\b/.test(modelName)) return 'Laptop / 2-in-1';
   if (/\bsurface\s+(pro|go)\b/.test(modelName)) return 'Tablet';
-  if (/mifi|aircard|cradlepoint|hotspot|mobile router/.test(text)) return 'MiFi / cellular router';
+  if (/mifi|aircard|cradlepoint|hotspot|mobile router/.test(text)) return 'MiFi';
   if (/smartphone|iphone|\bphone\b/.test(text)) return 'Smartphone';
   if (/ipad|tablet/.test(text)) return 'Tablet';
   if (/2n1|2in1|2.in.1|convertible/.test(text)) return 'Laptop / 2-in-1';
