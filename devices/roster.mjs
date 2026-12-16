@@ -1,3 +1,5 @@
+import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
+import {extractRows} from '../knowbe4/report.mjs?v=4';
 import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs';
 import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-2';
 import {
@@ -1725,6 +1727,35 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     return link;
   }
 
+  let assignmentRoster;
+  function loadAssignmentRoster() {
+    if (assignmentRoster) return assignmentRoster;
+    assignmentRoster = (async () => {
+      const archive = sharePointArchive(signal, userId || account);
+      const token = await getToken(false);
+      const month = monthlyExports(await archive.list(token))[0];
+      if (!month?.file) throw Error('No KnowBe4 workbook was found.');
+      const [blob, parser] = await Promise.all([archive.download(month.file, token), import(parserUrl)]);
+      const workbook = parser.read(await blob.arrayBuffer(), {type: 'array', raw: true});
+      const sheets = workbook.SheetNames.filter(name => /^active[ _-]+list/i.test(name))
+        .map(name => [name, parser.utils.sheet_to_json(workbook.Sheets[name], {header: 1, raw: true, blankrows: true})]);
+      if (!sheets.length) throw Error('The latest KnowBe4 workbook has no Active List tab.');
+      const people = new Map();
+      for (const {name} of extractRows(sheets, 'active')) {
+        if (!name) continue;
+        const [last, first, suffix] = name.split(',').map(part => part.trim());
+        const display = first ? [first, last, suffix].filter(Boolean).join(' ') : last;
+        people.set(fold(display), display);
+      }
+      if (!people.size) throw Error('The Active List has no employee names.');
+      return people;
+    })().catch(error => {
+      assignmentRoster = undefined;
+      throw error;
+    });
+    return assignmentRoster;
+  }
+
   function showDetails(record) {
     const openedVersion=version;
     const dialog = node('dialog', '', 'operation-dialog mdl-detail'),
@@ -1752,6 +1783,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     const form=node('form','','asset-edit'),edit=node('button','Edit'),save=node('button','Save changes'),message=node('p');
     edit.type='button';save.type='submit';save.hidden=true;body.append(form);
     const inputs=new Map(),panes=new Map();
+    const eligibleEmployees = new Set();
     const labels=['Equipment','Assignment','Warranty & lifecycle',...(record.manufacturer==='Dell'?['Dell configuration']:[])];
     const buttons=labels.map((name,i)=>{
       const tab=node('button',name),panel=node('div','','asset-pane');
@@ -1781,9 +1813,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const panel=panes.get(name),grid=node('div','','asset-fields');
       panel.append(grid);
       for(const [k,label] of keys){
-        const field=node('label',label),input=node(k==='location'?'select':'input');
+        const field=node('label',label),input=node(['person','location'].includes(k)?'select':'input');
         const current=valid(record[k])?record[k]:'';
-        if(k==='location'){
+        if(['person','location'].includes(k)){
           const option=node('option',current||'Not recorded');
           option.value=current;
           input.append(option);
@@ -1842,7 +1874,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     select('Equipment');
     edit.disabled=preview||loading||!ready||!record.key;
     message.textContent=preview||loading?'Read-only during refresh. Reopen after the update to edit.':!record.key?'A unique identifier is required for editing.':!ready?'Shared editing unavailable. Refresh inventory to retry.':admin?'Web administrator access':'You can edit the employee and location.';
-    edit.onclick=()=>{
+    edit.onclick=async()=>{
       edit.hidden=true;save.hidden=false;
       const locations=assignmentLocations();
       const location=inputs.get('location'), current=location.value;
@@ -1858,18 +1890,38 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         location.append(option);
       }
       location.value=current;
-      for(const [k,input] of inputs)input.disabled=!allowed.includes(k)||(k==='location'&&!locations.size);
-      message.textContent=locations.size
-        ? 'Changes save to the Portal Asset Changes worksheet in '+workbookName+'.'
-        : 'Location choices are unavailable. Refresh inventory and reopen the asset to retry.';
+      for(const [k,input] of inputs)input.disabled=!allowed.includes(k)||k==='person'||(k==='location'&&!locations.size);
+      const employee = inputs.get('person');
+      const currentEmployee = employee.value;
+      const locationStatus = locations.size ? '' : ' Location choices are unavailable.';
+      message.textContent = 'Loading the Active List from KnowBe4…' + locationStatus;
+      try {
+        const people = await loadAssignmentRoster();
+        if (!dialog.open || signal.aborted) return;
+        eligibleEmployees.add('');
+        for (const name of people.values()) eligibleEmployees.add(name);
+        const names = [...people.values()].sort((a, b) => a.localeCompare(b));
+        employee.replaceChildren(new Option('Unassigned', ''), ...names.map(name => new Option(name, name)));
+        if (currentEmployee && !eligibleEmployees.has(currentEmployee)) {
+          employee.add(new Option(currentEmployee + ' · Current assignment', currentEmployee), 1);
+        }
+        employee.value = currentEmployee;
+        employee.disabled = !allowed.includes('person');
+        message.textContent = 'Changes save to the Portal Asset Changes worksheet in ' + workbookName + '.' + locationStatus;
+      } catch (error) {
+        if (dialog.open && !signal.aborted) {
+          message.textContent = 'Employee choices are unavailable. ' + error.message + ' Reopen the asset to retry.' + locationStatus;
+        }
+      }
     };
     form.onsubmit=async e=>{
       e.preventDefault();save.disabled=true;
       try{
         const changes={};
         for(const [k,input] of inputs){
-          if(!allowed.includes(k)||input.value.trim()===(valid(record[k])?record[k]:''))continue;
+          if(input.disabled||!allowed.includes(k)||input.value.trim()===(valid(record[k])?record[k]:''))continue;
           let v=input.value.trim();
+          if(k==='person'&&!eligibleEmployees.has(v))throw Error('Choose an employee from the Active List or select Unassigned.');
           if(['tag','serial','imei'].includes(k)&&v&&records.some(r=>r!==record&&compact(r[k])===compact(v)))throw Error('That identifier belongs to another asset.');
           if(k==='manufacturer'&&fold(v)==='dell')v='Dell';
           changes[k]=v||(['type','manufacturer'].includes(k)?'Unclassified':'');
