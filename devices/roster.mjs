@@ -253,6 +253,14 @@ const appleModelAliases = new Map([
   ['ipad pro with wi-fi + cellular (9.7-inch, 1st generation) (128 gb space gray)','ipad pro (9.7-inch)']
 ]);
 const galaxyA9Photo = {"name":"Samsung Galaxy Tab A9+ 5G (SM-X218U)","image":"https://multimedia.bbycastatic.ca/multimedia/products/1500x1500/181/18196/18196431.jpeg","source":"https://www.bestbuy.ca/en-ca/product/samsung-galaxy-tab-a9-5g-sm-x218u-tablet-11-wuxga/18196431"};
+function displayPhone(value) {
+  const raw = String(value ?? '').trim();
+  const digits = raw.replace(/\D/g,'');
+  if (!valid(raw) || digits.length < 7 || /^0+$/.test(digits)) return '';
+  const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+  return national.length === 10 ? `(${national.slice(0,3)}) ${national.slice(3,6)}-${national.slice(6)}` : raw;
+}
+
 function exactProductPhoto(record) {
   const manufacturer = fold(record.manufacturer);
   const model = fold(record.model).replace(/\s+/g,' ');
@@ -828,7 +836,11 @@ export async function mountRoster(view, signal, {
     prepareControls();
   }
   function prepareControls(){
-    records.forEach(describeAsset);
+    records.forEach(record=>{
+      describeAsset(record);
+      const number = displayPhone(record.phone);
+      if (number) record.search += ' '+number+' '+number.replace(/\D/g,'');
+    });
     const current = Object.fromEntries(Object.entries(selectors).map(([key, input]) => [key, input.value]));
     for (const key of ['location', 'type', 'manufacturer','category','modelGroup']) options(selectors[key], 'All ' + ({
       type:'form factors',category:'categories',modelGroup:'models',
@@ -1626,6 +1638,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
           identity = node('span', '', 'mdl-identity'),
           asset = node('span');
         asset.append(node('strong',record.model||record.device||record.type),node('small',record.manufacturer+' · '+record.type));
+        const number = displayPhone(record.phone);
+        if (number) asset.append(node('small','Phone · '+number));
         const photo = photoLink(record);
         if (photo) identity.append(photo);
         identity.append(asset);
@@ -1767,6 +1781,17 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     }
     panes.get('Equipment').append(node('h3','Asset category · '+record.category));
     fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Form factor'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
+    if(record.category==='Phones' || displayPhone(record.phone)){
+      const phoneGrid=panes.get('Equipment').querySelector('.asset-fields');
+      const phoneField=node('label','Phone number');
+      const phoneInput=node('input');
+      phoneInput.value=displayPhone(record.phone);
+      phoneInput.placeholder='Not recorded';
+      phoneInput.readOnly=true;
+      phoneInput.type='tel';
+      phoneField.append(phoneInput);
+      phoneGrid.append(phoneField);
+    }
     if(admin){
       fields('Warranty & lifecycle',[['warranty','Confirmed warranty end'],['dueYear','Planned replacement year'],['price','Replacement cost (USD)']]);
       inputs.get('warranty').type='date';
