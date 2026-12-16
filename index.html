@@ -1506,7 +1506,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=assignment-location261216',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(import(new URL('devices/roster.mjs?v=assignment-roster261216',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -2796,7 +2796,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=assignment-location261216', portalRoot))
+    import(new URL('devices/roster.mjs?v=assignment-roster261216', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         return mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, getWorkbookWriteToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
@@ -3866,7 +3866,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=assignment-location261216',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=assignment-roster261216',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
