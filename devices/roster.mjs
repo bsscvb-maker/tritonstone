@@ -1,6 +1,6 @@
 import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
 import {extractRows} from '../knowbe4/report.mjs?v=4';
-import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs';
+import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
 import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-2';
 import {
   mergeAssets,
@@ -272,9 +272,9 @@ function exactProductPhoto(record) {
     const number = /\b(a\d{4})\b/.exec(model)?.[1];
     const name = model.replace(/\s*\(a\d{4}\)\s*$/, '');
     const photo = applePhotosByName.get(appleModelAliases.get(name)||name);
-    if (!number) return photo;
+    if (!number) return photo && !/colors\./i.test(photo.image) ? photo : null;
     const numberedPhoto = applePhotosByNumber.get(number);
-    return numberedPhoto===photo || (numberedPhoto && /^(ipad|ipad air)$/.test(name)) ? numberedPhoto : null;
+    return numberedPhoto===photo || (numberedPhoto && /^(ipad|ipad air)$/.test(name)) ? (numberedPhoto && !/colors\./i.test(numberedPhoto.image) ? numberedPhoto : null) : null;
   }
   const bareModel = model.replace(/\s+\([^()]+\)$/, '');
   const key = manufacturer === 'dell' ? bareModel.replace(/^dell\s+/, '') : bareModel;
@@ -1697,7 +1697,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     body.append(dl);
   }
 
-  const hasDeviceViewer = record => ['Laptops','Tablets','Desktops'].includes(record.category);
+  const hasDeviceViewer = record => Boolean(exactProductPhoto(record));
 
   function photoLink(record) {
     if (hasDeviceViewer(record)) return null;
@@ -1844,7 +1844,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const documentation = dell5440
         ? 'https://www.dell.com/support/kbdoc/en-us/000211687/dell-latitude-5440-system-guide'
         : exactProductPhoto(record)?.source;
-      panes.get('Equipment').append(deviceViewer(record.category, model, documentation));
+      panes.get('Equipment').append(deviceViewer(exactProductPhoto(record), model, documentation));
     }
     panes.get('Equipment').append(node('h3','Asset category · '+record.category));
     fields('Equipment',[['device','Device name'],['tag','Asset tag'],['manufacturer','Manufacturer'],['type','Form factor'],['model','Model'],['serial','Serial / service tag'],['touch','Touchscreen'],['os','Operating system'],['imei','IMEI']]);
