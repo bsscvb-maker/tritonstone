@@ -1,4 +1,5 @@
 import {financials} from './financials.mjs?v=2';
+import {snapshot,serviceEnd,presentDell} from './dell-snapshot.mjs';
 import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
 import {extractRows} from '../knowbe4/report.mjs?v=4';
 import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
@@ -858,10 +859,26 @@ export async function mountRoster(view, signal, {
     edits[r.key]={...edits[r.key],...changes};
   }
   const dellTag=r=>r.manufacturer==='Dell'&&/^[a-z0-9]{7}$/i.test(r.serial);
+  let dellData=null;
+  const fromDell=r=>dellTag(r)?dellData?.records.get(r.serial.toUpperCase()):undefined;
+  const hasSpec=r=>Boolean(fromDell(r)||factory[compact(r.serial)]);
+  async function loadDell(token){
+    try{
+      const res=await graph(sharedPath('Dell Sync')+'/dell-snapshot.json',token);
+      if(res.status===404){dellData=null;return}
+      if(!res.ok)throw Error();
+      const url=new URL((await res.json())['@microsoft.graph.downloadUrl']);
+      if(url.protocol!=='https:'||!url.hostname.endsWith('.sharepoint.com'))throw Error();
+      const reply=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!reply.ok)throw Error();
+      dellData=snapshot(await reply.json());
+      sourceNotes.push(dellData.records.size+' Dell records'+(dellData.stale?' · refresh needed':''));
+    }catch{dellData=null;if(!signal.aborted)sourceNotes.push('Dell snapshot unavailable')}
+  }
   function coverage(r){
     const values=dellTag(r)?factory[compact(r.serial)]?.values||{}:{};
     const keys=['warranty end date','warranty expiration date','warranty expiry','warranty end','warranty expiration','coverage end date','service end date'];
-    const raw=r.warranty||Object.entries(values).find(([k])=>keys.includes(fold(k)))?.[1]||r.sources.map(s=>get(s,...keys)).find(Boolean)||'';
+    const raw=r.warranty||(!dellData?.stale&&serviceEnd(fromDell(r)))||Object.entries(values).find(([k])=>keys.includes(fold(k)))?.[1]||r.sources.map(s=>get(s,...keys)).find(Boolean)||'';
     const iso=String(raw).match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/),us=String(raw).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
     if(!iso&&!us)return null;
     const [y,m,d]=(iso?iso.slice(1):[us[3],us[1],us[2]]).map(Number);
@@ -1557,7 +1574,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(section==='Equipment'){
         const box=add(root,'article');add(box,'h2','Dell configuration coverage');
         const group=add(box,'div','','tiles');
-        for(const [name,items] of [['Imported specifications',dell.filter(r=>dellTag(r)&&factory[compact(r.serial)])],['Awaiting import',dell.filter(r=>dellTag(r)&&!factory[compact(r.serial)])],['Missing or invalid tag',dell.filter(r=>!dellTag(r))]]){
+        for(const [name,items] of [['Imported specifications',dell.filter(r=>dellTag(r)&&hasSpec(r))],['Awaiting import',dell.filter(r=>dellTag(r)&&!hasSpec(r))],['Missing or invalid tag',dell.filter(r=>!dellTag(r))]]){
           add(button(group,name,()=>drill(name,items)),'strong',items.length);
         }
         return;
@@ -2037,8 +2054,10 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       else{
         const spec=factory[compact(record.serial)];
         detailsGroup(content,'Dell · '+record.serial,[['Model',record.model],['Form factor',record.type],['Operating system',record.os],['Touchscreen',record.touch]]);
+        const apiRecord=fromDell(record);
+        if(apiRecord)presentDell(content,apiRecord,dellData,node,detailsGroup);
         if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p',spec.source+' · '+spec.importedAt))}
-        else content.append(node('p','Factory specifications have not been imported for this service tag.'));
+        else if(!apiRecord)content.append(node('p','Factory specifications have not been imported for this service tag.'));
         if(compact(record.serial)==='7fm6wc3'){
           const full=node('button','View factory record');full.type='button';
           full.onclick=()=>openDellConfiguration(node,ui);content.append(full);
@@ -2421,7 +2440,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         if(!tabs.some(tab=>fold(tab.name)==='at&t list'))await loadAttSnapshot();
         else await checkSnapshot();
       };
-      await Promise.all([enrich(),loadFactory()]);
+      await Promise.all([enrich(),loadFactory(),loadDell(token)]);
       signal.throwIfAborted();
       loading=false;
       rebuild();
