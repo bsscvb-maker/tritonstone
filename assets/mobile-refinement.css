@@ -1,0 +1,45 @@
+/* Responsive Triton workspace refinements. Desktop navigation and data flows are unchanged. */
+body > .app-header .header-title .portal-build-stamp{display:block;max-width:100%;margin-top:3px;font:600 .7rem/1.3 system-ui,sans-serif;color:var(--portal-muted);overflow-wrap:anywhere;white-space:normal}
+body > .app-header .header-title .portal-build-stamp[hidden]{display:none!important}
+body > .app-header .portal-account #accountName{overflow-wrap:anywhere}
+@media screen and (max-width:1100px){
+body main.portal-workspace,body #view{min-width:0;box-sizing:border-box;max-width:100%}
+#view :is(.mdl-roster,.mdl-workspace,.mdl-summary,.it-panel,.inventory-report,.inv-panel,.hr-insights,.ix-panel,.kb-card,.operations-records,.records-hub){min-width:0;max-width:100%;box-sizing:border-box}
+#view :is(.data-table-scroll,.kb-table-scroll,.kb-trend-scroll,.ix-tree-viewport,.table-scroll,.table-wrap){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#view :is(.mdl-header,.mdl-toolbar,.mdl-actions,.ix-controls,.ix-global-controls,.inv-controls,.kb-controls,.operations-controls,.asset-actions){flex-wrap:wrap;min-width:0;max-width:100%}
+#view :is(.mdl-field,.asset-fields,.mdl-detail-body,.it-chart-grid,.ix-grid,.inv-visual-grid,.records-hub-grid)>*{min-width:0}
+#view iframe{max-width:100%}
+#view dialog[open]{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+}
+@media screen and (max-width:900px){
+body > #portalMobileTabs:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr));height:var(--mobile-dock-height)}
+body > #portalMobileTabs button{min-height:44px;white-space:normal;touch-action:manipulation}
+body > #nav{overflow-y:auto;max-width:calc(100vw - 16px);overscroll-behavior:contain}
+body > #nav .brand{min-width:0}
+body > #nav .nav-module span:last-child{min-width:0;overflow-wrap:anywhere}
+#view :is(.hr-tabs,.asset-tabs,.it-tabs) button{min-height:44px!important}
+#view :is(.mdl-actions,.operation-actions,.operations-controls,.mdl-toolbar) :is(button,a){min-height:44px;max-width:100%;overflow-wrap:anywhere}
+#view .operation-dialog{width:min(100%,calc(100vw - 24px))}
+}
+@media screen and (max-width:600px){
+body > header.app-header{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto;gap:5px 10px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));min-width:0}
+body > .app-header .header-title{grid-row:1;grid-column:1}
+body > .app-header .header-title strong{white-space:normal!important;overflow-wrap:anywhere;line-height:1.15}
+body > .app-header .portal-account{grid-row:1;grid-column:2;justify-self:end}
+body > .app-header #portalToolbar{grid-row:2;grid-column:1/-1;display:flex!important;flex-wrap:wrap;gap:6px;min-width:0;justify-content:flex-start;margin:0;padding:0}
+body > .app-header #portalToolbar :is(#back,#forward,#refresh){min-width:44px;min-height:44px;border:1px solid var(--portal-border);background:var(--portal-panel)}
+body > .app-header #portalToolbar #hrBackToGroup{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+body > .app-header .portal-account-menu{width:min(280px,calc(100vw - 24px));max-height:calc(100dvh - 100px);overflow:auto}
+#view :is(.mdl-header,.mdl-toolbar,.mdl-actions,.it-panel,.ix-panel,.inv-panel,.kb-card){max-width:100%;min-width:0}
+#view .mdl-summary{grid-template-columns:minmax(0,1fr)}
+#view .mdl-controls{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:12px}
+#view .mdl-actions{width:100%;gap:6px}
+#view .mdl-actions :is(button,a){flex:1 1 auto}
+#view :is(.operation-form,.asset-fields,.ix-profile-grid,.ix-plan-grid){grid-template-columns:minmax(0,1fr)}
+#view :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"]),select,textarea){font-size:16px;max-width:100%}
+#view :is(.it-tabs,.asset-tabs,.hr-tabs){gap:5px;max-width:100%}
+#view :is(.mdl-detail-heading,.ix-dialog-head){flex-wrap:wrap;min-width:0}
+#login .login-card{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto}
+}
+@media screen and (max-width:350px){#view .mdl-controls{grid-template-columns:minmax(0,1fr)}body > #portalMobileTabs button{font-size:.65rem}body > .app-header .header-title .portal-build-stamp{font-size:.65rem}}
+@media print{body > #portalMobileTabs{display:none!important}}
