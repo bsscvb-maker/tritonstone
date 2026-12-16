@@ -1379,7 +1379,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       box.append(counts,node('p','Last successful fleet update · '+when(s.success)),node('p','Dell key expires '+expiry+' · '+Math.ceil((Date.parse(expiry)-Date.now())/86400000)+' days remaining'));
       if(s.success){
         box.append(node('p','Last verified publication · '+s.count+' of '+s.total+' tags matched'));
-        if(s.count!==s.total)box.append(node('strong','Review unmatched devices under Dashboard → Dell configuration coverage.'));
+        if(s.count!==s.total)box.append(node('strong','Review unmatched devices under Equipment → Dell configuration coverage → Awaiting import.'));
         if(cfg.enabled)box.append(node('p','Next update due · '+when(Date.parse(s.success)+cfg.days*86400000)+' · Runs at the following GitHub check'));
         if(Date.parse(s.success)>Number(dellData?.time||0))box.append(node('strong','Select Refresh inventory to load the latest Dell records.'));
       }
