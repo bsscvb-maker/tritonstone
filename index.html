@@ -4068,6 +4068,7 @@ async function approvedAccount(account) {
 }
 
 function endSession(message = '') {
+  contractTextCache.clear();
   window.dispatchEvent(new Event('triton-session-ended'));
   clearTimeout(sessionTimer);
   sessionExpires = 0;
@@ -4126,6 +4127,7 @@ async function completeMicrosoftSignIn(result) {
   sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
 
   const fresh=new URL(portalRoot);fresh.searchParams.set('fresh',String(Date.now()));
+  if(current==='Contract Management')fresh.searchParams.set('contracts','1');
   location.replace(fresh.href);
   return;
 }
