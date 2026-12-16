@@ -787,7 +787,7 @@ if(portalBar&&window.ResizeObserver)new ResizeObserver(()=>{
   document.documentElement.style.setProperty('--portal-bar-height',portalBar.offsetHeight+'px');
 }).observe(portalBar);
 const published = new Date(document.lastModified);
-if (location.hostname === 'bsscvb-maker.github.io' && Number.isFinite(published.getTime())) {
+if (location.hostname === 'triton-stone-group.github.io' && Number.isFinite(published.getTime())) {
   const stamp = el('portalBuildStamp');
   stamp.dateTime = published.toISOString();
   stamp.textContent = 'Site release · ' + new Intl.DateTimeFormat('en-US', {
