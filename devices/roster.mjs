@@ -736,7 +736,7 @@ export async function mountRoster(view, signal, {
     financials({node,records,rows:purchaseRows||[],estimate,money,host,ready:!!purchaseRows&&!preview&&!demo,openPDF,group:detailsGroup,...opts});
   }
   const routes=['dashboard','equipment','locations','lifecycle','assets','sources'];
-  if(admin){sections.push('Financials');routes.push('financials')}
+  if(admin){sections.push('Financials');routes.push('financials','automation');sections.push('Automation Center')}
   const navButtons=sections.map((name,i)=>{
     const btn=node('button',name);
     btn.onclick=()=>go(i);
@@ -753,7 +753,7 @@ export async function mountRoster(view, signal, {
     }
     mode=i===4?'assets':i===5?'sources':'overview';
     heading.firstChild.textContent=i?'IT Assets · '+section:'IT Assets';
-    heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports','Acquisition costs and replacement planning'][i];
+    heading.lastChild.textContent=['Equipment, locations and replacement planning','Equipment families and manufacturers','All location labels in the source inventory','Warranty coverage and end-of-life planning','Find equipment by tag, employee or serial number','Inventory workbooks and Dell imports','Acquisition costs and replacement planning','Automation Center · Private GitHub Actions'][i];
     overview.hidden=mode!=='overview';explorer.hidden=mode!=='assets';sources.hidden=mode!=='sources';
     navButtons.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)));
     search.value='';for(const [key,input] of Object.entries(selectors))input.value=key==='sort'?'title':'';
@@ -872,7 +872,7 @@ export async function mountRoster(view, signal, {
       const reply=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
       if(!reply.ok)throw Error();
       dellData=snapshot(await reply.json());
-      sourceNotes.push(dellData.records.size+' Dell records'+(dellData.stale?' · refresh needed':''));
+      sourceNotes.push(dellData.records.size+' Dell record'+(dellData.records.size===1?'':'s')+(dellData.stale?' · refresh needed':''));
     }catch{dellData=null;if(!signal.aborted)sourceNotes.push('Dell snapshot unavailable')}
   }
   function coverage(r){
@@ -1343,9 +1343,75 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     content.append(dl);modal.append(head,content);ui.append(modal);
     modal.onclose=()=>modal.remove();modal.showModal();
   }
+  async function automation(root){
+    const box=node('article','','it-panel');
+    root.append(box);
+    const title=node('h2','Dell inventory'),notice=node('p','Reading private settings…');
+    notice.setAttribute('role','status');
+    box.append(title,notice);
+    if(loading||preview||!driveRoot||!primaryAt){notice.textContent='Refresh inventory to load the current Dell list.';return}
+    const path=sharedPath('Dell Sync')+'/';
+    const tags=[...new Set(records.filter(dellTag).map(r=>r.serial.toUpperCase()))].sort();
+    const when=t=>t?new Date(t).toLocaleString():'No successful fleet run yet';
+    const runs='https://github.com/triton-stone-group/triton-automation/actions/';
+    try{
+      const token=await getToken(false);
+      async function read(file){
+        const r=await graph(path+file,token);
+        if(r.status===404)return {};
+        if(!r.ok)throw Error();
+        const meta=await r.json(),url=new URL(meta['@microsoft.graph.downloadUrl']);
+        if(url.protocol!=='https:'||!url.hostname.endsWith('.sharepoint.com'))throw Error();
+        const reply=await fetch(url,{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+        if(!reply.ok)throw Error();
+        return {data:await reply.json(),etag:meta.eTag};
+      }
+      const file='automation-dell.json';
+      const [config,result]=await Promise.all([read(file),read('automation-status.json')]);
+      const cfg=config.data||{},s=result.data||{},pending=!!cfg.request&&cfg.request!==s.request;
+      const expiry=s.expiry||'2027-04-15';
+      notice.textContent=(cfg.enabled?'Enabled · Every '+cfg.days+' days':'Recurring updates paused')+(pending?' · Update queued':'');
+      const counts=node('div');
+      counts.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0';
+      for(const [label,value] of [['Unique Dell tags',tags.length],['Saved for sync',cfg.tags?.length||0],['Matched in portal',tags.filter(k=>dellData?.records.has(k)).length],['Missing or invalid',records.filter(r=>r.manufacturer==='Dell'&&!dellTag(r)).length]]){
+        const tile=node('div'),num=node('strong',String(value));tile.style.cssText='background:#edf6ff;color:#12375b;padding:16px;border-radius:12px';num.style.cssText='display:block;font-size:26px';tile.append(num,node('span',label));counts.append(tile)
+      }
+      box.append(counts,node('p','Last successful fleet update · '+when(s.success)),node('p','Dell key expires '+expiry+' · '+Math.ceil((Date.parse(expiry)-Date.now())/86400000)+' days remaining'));
+      if(cfg.tags&&JSON.stringify(tags)!==JSON.stringify(cfg.tags))box.append(node('strong','Inventory changed. Save settings to refresh the service tag list.'));
+      const select=node('select');select.setAttribute('aria-label','Dell update frequency');
+      for(const d of [1,7,14,30])select.add(new Option(d===1?'Daily':'Every '+d+' days',d,false,d===(cfg.days||14)));
+      const check=node('input');check.type='checkbox';check.checked=!!cfg.enabled;
+      const label=node('label');label.append(check,' Enable recurring updates');
+      const actions=node('div','','mdl-actions'),save=node('button','Save settings'),queue=node('button','Queue update'),reload=node('button','Refresh status');
+      actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0';
+      actions.append(label,select,save,queue,reload);
+      box.append(actions,node('p','GitHub checks every six hours. Saving or queuing copies the current list of unique Dell service tags to Dell Sync. Pausing stops future scheduled updates. An update already queued can still run.'));
+      const link=node('a','Run immediately in GitHub · choose sync');link.href=runs+'workflows/dell.yml';link.target='_blank';link.rel='noopener';box.append(link);
+      box.append(node('h3','Run history'));
+      for(const row of s.history||[]){
+        const entry=node('a',when(row.at)+' · '+row.message);entry.href=runs+'runs/'+encodeURIComponent(row.run);entry.target='_blank';entry.rel='noopener';entry.style.display='block';box.append(entry);
+      }
+      if(!s.history?.length)box.append(node('p','No fleet runs recorded.'));
+      reload.onclick=()=>dashboard();
+      queue.disabled=pending;
+      async function persist(run){
+        if(!tags.length||tags.length>1000||demo||loading||preview||!admin||signal.aborted)return;
+        save.disabled=queue.disabled=true;
+        try{
+          const bearer=await getWorkbookWriteToken();
+          const data={enabled:check.checked,days:Number(select.value),tags,request:run?crypto.randomUUID():cfg.request||null};
+          const response=await fetch(path+file+':/content'+(config.etag?'':'?@microsoft.graph.conflictBehavior=fail'),{signal,method:'PUT',headers:{Authorization:'Bearer '+bearer,'Content-Type':'application/json',...(config.etag?{'If-Match':config.etag}:{})},body:JSON.stringify(data)});
+          if(!response.ok)throw Error('Save failed ('+response.status+'). Refresh status before retrying.');
+          if(section==='Automation Center')dashboard();
+        }catch(e){notice.textContent='Could not save settings. Refresh status and check SharePoint access.'}
+      }
+      save.onclick=()=>persist(false);queue.onclick=()=>persist(true);
+    }catch{notice.textContent='Could not read Dell Sync. Refresh inventory and check SharePoint access.'}
+  }
   function dashboard(){
     const root=node('div','','fleet');
     overview.replaceChildren(root);
+    if(admin&&!demo&&section==='Automation Center'){automation(root);return}
     const add=(parent,tag,txt='',cls='')=>{const el=node(tag,txt,cls);parent.append(el);return el};
     const button=(parent,label,fn,cls='')=>{const b=add(parent,'button',label,cls);b.onclick=fn;return b};
     const drill=(title,items)=>{
@@ -2301,7 +2367,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     }
   };
   const factorySection = node('div', '', 'it-panel');
-  factorySection.append(node('h2', 'Dell factory specifications'), node('p', 'TechDirect API enrollment is required for automated retrieval. Factory exports can be loaded here and matched by service tag. Inventory OS remains separate from the shipped configuration.'));
+  factorySection.append(node('h2', 'Dell factory specifications'), node('p', 'TechDirect records appear after synchronization. Factory exports can be loaded here and matched by service tag. Inventory OS remains separate from the shipped configuration.'));
   const factoryFile = node('input');
   factoryFile.type = 'file';
   factoryFile.accept = '.csv,.xlsx,.xls';
