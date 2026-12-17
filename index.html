@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-mobile-20261216-v2"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-header-20261217-v1"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
 :root{color-scheme:dark;--ink:#f4f8ff;--muted:#c6d9f6;--line:#466589;--surface:#1c365c;--canvas:#132747;--charcoal:#162d50;--accent:#2856bd;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -781,8 +781,52 @@ body .speedship-alert h2{color:#ffdf91}
 }
 </style>
 <link rel="stylesheet" href="/tritonstone/assets/mobile-refinement.css?v=20261216-1">
+<style id="portal-header-20261217">
+@media screen {
+  body > header.app-header {display:grid;grid-template-columns:minmax(132px,1fr) auto minmax(130px,1.2fr) auto;grid-template-rows:auto;align-items:center;gap:12px;min-height:64px;padding:9px clamp(12px,1.7vw,26px);color:#18324f;background:#f8fafc;border-bottom:3px solid #2860a7;box-shadow:0 3px 12px #091a3026;color-scheme:light}
+  body > .app-header .header-title {margin:0;min-width:0;padding:0}
+  body > .app-header .header-title .portal-context {font-size:.92rem;font-weight:750;color:#18324f;line-height:1.2}
+  body > .app-header .header-title strong {font-size:.76rem;color:#52677e;font-weight:600;line-height:1.3;white-space:normal}
+  body > .app-header .header-title .portal-build-stamp {font-size:.64rem;color:#52677e;background:transparent;padding:0;margin-top:3px}
+  body > .app-header #portalToolbar {display:flex;align-items:center;justify-content:flex-start;gap:4px;width:auto;flex-wrap:wrap;min-width:0;border:0;margin:0;padding:0}
+  body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:40px;min-height:40px;height:40px;padding:0;border:1px solid #d7e0ea;border-radius:7px;background:#fff;color:#234b78}
+  body > .app-header #portalToolbar :is(#back,#forward,#refresh):hover:not(:disabled) {background:#e7f0fc;border-color:#8aa9cd}
+  body > .app-header #portalToolbar :is(#back,#forward):disabled {opacity:.38}
+  body > .app-header #portalModuleJump {width:100%;min-width:0;min-height:40px;border:1px solid #d7e0ea;border-radius:7px;background:#edf2f7;color:#18324f;padding:8px 10px;font-size:.82rem;font-weight:600}
+  body > .app-header #portalAccount {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+  body > .app-header #accountName {display:block;max-width:20ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#244d76;font-size:.78rem;font-weight:700;background:#e4eef8;border-radius:5px;padding:5px 8px}
+  body > .app-header #signout {display:inline-flex;align-items:center;min-width:0;min-height:40px;height:auto;white-space:nowrap;border:1px solid #d2deeb;background:white;color:#18324f;border-radius:7px;font-size:.82rem;font-weight:700;padding:8px 12px}
+  body > .app-header #signout:hover {background:#e7f0fc;border-color:#8aa9cd}
+  body > .app-header #portalHeaderHome {display:grid;place-items:center;min-width:0;min-height:40px;min-inline-size:0;width:94px;padding:5px 8px;border:0;border-radius:6px;background:#18324f}
+  body > .app-header #portalHeaderHome:hover {background:#214d80}
+  body > .app-header #portalHeaderHome img {width:100%;height:28px;object-fit:contain;display:block;filter:brightness(0) invert(1)}
+  body > .app-header :is(button,select):focus-visible {outline:2px solid #2860a7;outline-offset:2px}
+  @media (min-width:901px) and (max-width:1250px) {
+    body > .app-header #accountName {display:none}
+    body > header.app-header {gap:8px}
+  }
+  @media (max-width:900px) {
+    body > header.app-header {grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto;gap:6px 10px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}
+    body > .app-header .header-title {grid-row:1;grid-column:1;align-self:center}
+    body > .app-header #portalAccount {grid-row:1;grid-column:2;gap:6px;justify-self:end}
+    body > .app-header #accountName {display:none}
+    body > .app-header #portalHeaderHome {width:75px;min-height:44px;padding:4px}
+    body > .app-header #signout {min-height:44px;padding:7px 9px}
+    body > .app-header #portalToolbar {grid-row:2;grid-column:1;justify-content:flex-start;gap:4px;flex-wrap:wrap}
+    body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:44px;min-height:44px}
+    body > .app-header #portalModuleJump {grid-row:2;grid-column:2;min-height:44px;max-width:100%;font-size:16px}
+    body > .app-header #portalToolbar #hrBackToGroup:not([hidden]) {flex-basis:100%;font-size:.77rem;min-height:44px}
+  }
+  @media (max-width:360px) {
+    body > .app-header #portalHeaderHome {width:60px}
+    body > .app-header #signout {padding-inline:7px;font-size:.75rem}
+    body > .app-header .header-title .portal-context {font-size:.78rem}
+    body > .app-header #portalModuleJump {width:124px;font-size:.8rem}
+  }
+}
+</style>
 <a id="portalSkip" class="portal-skip" href="#view">Skip to content</a>
-<header class="app-header"><div class="header-title"><small class="portal-context">Triton Management Portal</small><strong id="portalPageTitle">Home</strong><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div><div class="toolbar" id="portalToolbar" role="group" aria-label="Page controls"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="forward" title="Forward" aria-label="Forward"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button id="refresh" title="Refresh" aria-label="Refresh"><svg class="portal-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><details class="portal-account" id="portalAccount"><summary class="account-trigger" aria-label="Account and portal controls"><svg class="portal-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a8 8 0 0 1 16 0v1"/></svg></summary><div class="portal-account-menu" id="portalAccountMenu"><small id="accountName">Account</small><button id="signout">Sign out</button></div></details></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="portalMobileTabs" aria-label="Mobile navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="assets/triton-wordmark.png" alt="Triton Stone Group"><img class="brand-globe" src="assets/triton-wordmark.png" alt="" aria-hidden="true"></div><h1>Triton Management Portal</h1><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view" tabindex="-1"></div></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
+<header class="app-header"><div class="header-title"><small class="portal-context">Triton Management Portal</small><strong id="portalPageTitle">Home</strong><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div><div class="toolbar" id="portalToolbar" role="group" aria-label="Page controls"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="forward" title="Forward" aria-label="Forward"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button id="refresh" title="Refresh" aria-label="Refresh"><svg class="portal-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><select id="portalModuleJump" aria-label="Find a portal module"><option value="">Find a module…</option></select><div id="portalAccount"><small id="accountName">Account</small><button type="button" id="signout">Sign out</button><button type="button" id="portalHeaderHome" aria-label="Triton Home" title="Triton Home"><img src="assets/triton-wordmark.png" alt="Triton Stone Group"></button></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="portalMobileTabs" aria-label="Mobile navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="assets/triton-wordmark.png" alt="Triton Stone Group"><img class="brand-globe" src="assets/triton-wordmark.png" alt="" aria-hidden="true"></div><h1>Triton Management Portal</h1><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view" tabindex="-1"></div></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
 const portalBar=document.querySelector('body > header.app-header');
 if(portalBar&&window.ResizeObserver)new ResizeObserver(()=>{
   document.documentElement.style.setProperty('--portal-bar-height',portalBar.offsetHeight+'px');
@@ -2842,13 +2886,15 @@ function render() {
   const hrBackToGroup = el('hrBackToGroup');
   hrBackToGroup.hidden = !hrSection;
   hrBackToGroup.onclick = () => go('Dashboard');
-  const heading = document.querySelector('.header-title strong');
+  const heading = document.querySelector('.header-title .portal-context');
   heading.textContent = hrSection ? 'Triton Stone HR Management Portal' : 'Triton Management Portal';
   brand.onclick = () => {
     go(hrSection ? 'HR: Overview' : 'Dashboard');
     if (document.body.classList.contains('mobile-nav-open')) setMobileMenu(false);
     el('view').focus({preventScroll:true});
   };
+  el('portalHeaderHome').onclick = brand.onclick;
+  el('portalHeaderHome').setAttribute('aria-label', hrSection ? 'Triton HR Overview' : 'Triton Home');
   if (hrSection) brand.setAttribute('aria-label', 'Triton HR Overview');
   if (current === 'Dashboard') brand.setAttribute('aria-current','page');
   const collectionRoute = {
@@ -2927,6 +2973,9 @@ function render() {
       ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Contract Management','Inventory'].map(navButton),
       groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'));
   }
+  const jump = el('portalModuleJump');
+  jump.replaceChildren(new Option('Find a module…',''), ...Array.from(nav.querySelectorAll('button[data-portal-route]'), button => new Option(button.lastElementChild.textContent, button.dataset.portalRoute)));
+  jump.onchange = () => { const route = jump.value; jump.value = ''; if (route) { go(route); el('view').focus({preventScroll:true}); } };
   renderMobileTabs(hrSection, activeModule);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
@@ -4054,11 +4103,9 @@ signIn.prepend(microsoftMark);
 el('signin').replaceChildren(signIn);
 const portalRegions = document.querySelectorAll('body > .app-header, body > nav, body > main, body > .portal-skip');
 const mobileNavigation = matchMedia('(max-width: 900px)');
-const compactHeader = matchMedia('(max-width: 600px)');
 
 function setLocked(locked) {
   el('login').hidden = !locked;
-  if (locked) el('portalAccount').open = false;
   syncPortalNavigation();
 }
 
@@ -4078,6 +4125,8 @@ function endSession(message = '') {
   sessionStorage.removeItem(sessionKey);
   clearResources();
   el('accountName').textContent = 'Account';
+  el('accountName').removeAttribute('title');
+  el('portalAccount').removeAttribute('title');
   el('authMessage').textContent = message;
   setLocked(true);
   if (microsoft) {
@@ -4093,7 +4142,9 @@ function startSession(account, expires) {
     try{localStorage.removeItem('triton.accounts.vault.v1')}catch{console.warn('Unable to remove retired portal data from this browser.')}
   }
   sessionExpires = expires;
-  el('accountName').textContent = account.username;
+  el('accountName').textContent = account.name || account.username;
+  el('accountName').title = account.username;
+  el('portalAccount').title = account.name || account.username;
   el('authMessage').textContent = '';
   setLocked(false);
   clearTimeout(sessionTimer);
@@ -4225,7 +4276,6 @@ function syncPortalNavigation() {
 }
 function setMobileMenu(open, restoreFocus = false) {
   document.body.classList.toggle('mobile-nav-open', open);
-  el('portalAccount').open = false;
   syncPortalNavigation();
   if (open) el('portalDrawerClose')?.focus();
   else if (restoreFocus) el('mobileMenu')?.focus();
@@ -4238,18 +4288,7 @@ navBackdrop.setAttribute('aria-hidden', 'true');
 document.body.append(navBackdrop);
 navBackdrop.onclick = () => setMobileMenu(false, true);
 mobileNavigation.addEventListener('change', syncPortalNavigation);
-const portalAccount = el('portalAccount');
-const toolbar = el('portalToolbar');
-function placePortalControls() {
-  portalAccount.open = false;
-  portalAccount.before(toolbar);
-}
-placePortalControls();
-compactHeader.addEventListener('change', placePortalControls);
 syncPortalNavigation();
-document.addEventListener('click', event => {
-  if (!portalAccount.contains(event.target)) portalAccount.open = false;
-});
 el('nav').addEventListener('keydown', event => {
   if (event.key !== 'Tab' || !document.body.classList.contains('mobile-nav-open')) return;
   const buttons = el('nav').querySelectorAll('button:not([disabled])');
@@ -4265,10 +4304,6 @@ el('nav').addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (document.body.classList.contains('mobile-nav-open')) setMobileMenu(false, true);
-  else if (portalAccount.open) {
-    portalAccount.open = false;
-    portalAccount.querySelector('summary').focus();
-  }
 });
 const tritonBounceDuration = 1300;
 let tritonBounceStarted = 0;
