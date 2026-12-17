@@ -1,0 +1,302 @@
+import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts} from './research.mjs';
+import {mountContractReader,extractWordSections} from './reader.mjs?v=20261217-research2';
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs';
+const PDFWORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+const styles='\
+.ct-workspace{max-width:1550px;margin:0 auto;color:#eaf4ff;font:15px/1.5 system-ui;min-width:0}\
+.ct-workspace *{box-sizing:border-box}\
+.ct-workspace [hidden]{display:none!important}\
+.ct-workspace .ct-header{display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;margin:0 0 17px}\
+.ct-workspace .ct-header h1{font-size:clamp(24px,3vw,33px);letter-spacing:-.6px;margin:0;color:#fff}\
+.ct-workspace .ct-header p{font-size:14px;color:#adc5df;margin:4px 0 0}\
+.ct-workspace .ct-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}\
+.ct-workspace .ct-control,.ct-workspace .ct-actions button,.ct-workspace .ct-actions a,.ct-workspace .ct-search button,.ct-workspace .ct-chip,.ct-workspace .ct-link,.ct-workspace .ct-open{font:600 14px/1.35 system-ui;min-height:40px;border:1px solid #597492;color:#eaf4ff;padding:9px 13px;border-radius:8px;background:#203c5c;text-decoration:none;cursor:pointer;white-space:normal;display:inline-flex;align-items:center;justify-content:center;gap:6px}\
+.ct-workspace :is(.ct-control,.ct-actions button,.ct-actions a,.ct-chip,.ct-link,.ct-open):hover{background:#2d537a}\
+.ct-workspace .ct-primary,.ct-workspace .ct-search button{background:#3477ba;border-color:#5cabea;color:white}\
+.ct-workspace .ct-primary:hover,.ct-workspace .ct-search button:hover{background:#3c8bd3}\
+.ct-workspace .ct-search-panel{background:#1c3756;border:1px solid #526e8b;padding:clamp(14px,2.4vw,25px);border-radius:14px;margin:0 0 18px;box-shadow:0 5px 18px #08142022}\
+.ct-workspace .ct-search-panel label{display:block;font-weight:700;font-size:15px;color:#e4f2ff;margin:0 0 9px}\
+.ct-workspace .ct-search{display:flex;align-items:stretch;gap:9px}\
+.ct-workspace .ct-search input{width:100%;min-width:0;flex:1;background:#f7fbff;color:#173653;border:2px solid #9bbadb;border-radius:8px;padding:14px 17px;font:500 17px system-ui;outline-offset:2px}\
+.ct-workspace .ct-search button{min-width:99px;font-size:15px}\
+.ct-workspace .ct-topics{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:13px 0 0}\
+.ct-workspace .ct-topics span{font-size:13px;color:#bad2ea;margin-right:4px}\
+.ct-workspace .ct-chip{font-size:12px;padding:6px 11px;min-height:32px;background:#152d49;border-color:#496b91;color:#d6e9fb}\
+.ct-workspace .ct-status{font-size:13px;color:#a9c3de;margin:11px 0 0;min-height:20px}\
+.ct-workspace .ct-filterbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}\
+.ct-workspace .ct-filterbar label{font-size:13px;font-weight:600;color:#b7d0e9}\
+.ct-workspace .ct-filterbar select{min-width:180px;max-width:100%;padding:8px 10px;flex:0 1 auto}\
+.ct-workspace .ct-filterbar .ct-link{margin-left:auto}\
+.ct-workspace .ct-layout{display:grid;grid-template-columns:minmax(260px,0.82fr) minmax(0,1.55fr);gap:14px;align-items:start}\
+.ct-workspace .ct-list,.ct-workspace .ct-detail{min-width:0;border:1px solid #4c6b8a;border-radius:12px;overflow:hidden;background:#1b3553}\
+.ct-workspace .ct-list-head{padding:15px 16px;background:#1e3d60;border-bottom:1px solid #4c6b8a;display:flex;align-items:center;justify-content:space-between;gap:8px}\
+.ct-workspace .ct-list-head h2{font-size:16px;margin:0;color:#fff}\
+.ct-workspace .ct-pane{max-height:74vh;overflow:auto;overscroll-behavior:contain}\
+.ct-workspace .ct-group{position:sticky;top:0;z-index:1;background:#284768;color:#a9d4f5;padding:9px 14px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}\
+.ct-workspace .ct-result{display:block;border:0;border-bottom:1px solid #425e7d;border-left:4px solid transparent;text-align:left;background:#1a3452;color:#eff6fc;padding:13px 16px 13px 12px;width:100%;cursor:pointer;border-radius:0;min-height:85px;box-shadow:none}\
+.ct-workspace .ct-result:hover{background:#244b73}\
+.ct-workspace .ct-result[aria-current=true]{border-left-color:#77c6ff;background:#284e78}\
+.ct-workspace .ct-vendor{font-size:12px;font-weight:700;letter-spacing:.2px;color:#9ed9ff;display:block;margin-bottom:3px}\
+.ct-workspace .ct-result strong{font-size:15px;line-height:1.4;display:block;overflow-wrap:anywhere;color:#fff}\
+.ct-workspace .ct-result small{display:block;margin-top:5px;color:#b7cde3;font-size:12px;overflow-wrap:anywhere}\
+.ct-workspace .ct-snippet{font-size:13px;line-height:1.5;margin:7px 0 0;color:#d7e7f7;overflow-wrap:anywhere}\
+.ct-workspace mark{background:#ffe580;color:#17324c;border-radius:2px;padding:0 1px}\
+.ct-workspace .ct-detail{background:#f8fbff;color:#183854;min-height:450px;box-shadow:0 6px 18px #07172a24}\
+.ct-workspace .ct-detail-head{padding:clamp(16px,2.2vw,25px);border-bottom:1px solid #d5e2ee;background:#fff}\
+.ct-workspace .ct-detail-head .ct-vendor{color:#236a9c;font-size:13px;text-transform:uppercase}\
+.ct-workspace .ct-detail h2{font-size:clamp(20px,2.1vw,27px);line-height:1.25;color:#163957;margin:5px 0 8px;overflow-wrap:anywhere}\
+.ct-workspace .ct-detail h3{font-size:17px;color:#1d4567;margin:0 0 11px}\
+.ct-workspace .ct-detail .ct-filename{font-size:12px;color:#5a748e;overflow-wrap:anywhere;margin:0 0 16px}\
+.ct-workspace .ct-detail .ct-actions button,.ct-workspace .ct-detail .ct-actions a,.ct-workspace .ct-detail .ct-open{color:#205b90;background:#fff;border-color:#b1c9df}\
+.ct-workspace .ct-detail .ct-actions button:hover,.ct-workspace .ct-detail .ct-actions a:hover,.ct-workspace .ct-detail .ct-open:hover{background:#e6f0fa}\
+.ct-workspace .ct-detail .ct-actions .ct-primary{background:#226aa7;color:#fff;border-color:#226aa7}\
+.ct-workspace .ct-detail-body{padding:clamp(15px,2.2vw,25px)}\
+.ct-workspace .ct-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:0 0 20px;border-top:1px solid #dbe5ef}\
+.ct-workspace .ct-field{padding:10px 0;border-bottom:1px solid #dbe5ef;min-width:0}\
+.ct-workspace .ct-field span{font-size:12px;color:#55738d;display:block;margin-bottom:3px}\
+.ct-workspace .ct-field strong{font-size:14px;color:#173b5a;font-weight:650;overflow-wrap:anywhere}\
+.ct-workspace .ct-field .ct-textlink{display:block;margin-top:4px}\
+.ct-workspace .ct-textlink{border:0;background:transparent;color:#1768a2;text-decoration:underline;padding:0;font:600 12px/1.5 system-ui;cursor:pointer;text-align:left;overflow-wrap:anywhere}\
+.ct-workspace .ct-reference{border:1px solid #d9e4ef;border-left:4px solid #5594c4;border-radius:8px;background:#fff;padding:14px 15px;margin:0 0 12px}\
+.ct-workspace .ct-reference p{white-space:pre-wrap;margin:8px 0;font-size:15px;line-height:1.65;color:#233c54;overflow-wrap:anywhere}\
+.ct-workspace .ct-reference small{font-size:12px;font-weight:700;color:#3b709a;display:block;overflow-wrap:anywhere}\
+.ct-workspace .ct-hint{font-size:13px;color:#526d85;margin:0 0 14px}\
+.ct-workspace .ct-blank{padding:25px;color:#bdd2e7}\
+.ct-workspace .ct-detail .ct-blank{padding:clamp(25px,4vw,54px);color:#57728b;min-height:420px;display:grid;align-content:center;justify-items:start}\
+.ct-workspace .ct-blank h2{font-size:22px;color:#1c456a}\
+.ct-workspace .ct-reader-host{min-width:0}\
+.ct-workspace dialog{width:min(650px,94vw);max-height:85vh;border:0;border-radius:12px;padding:24px;background:#f9fbfd;color:#1e3b56;overflow:auto}\
+.ct-workspace dialog::backdrop{background:#071a2bc9}\
+.ct-workspace dialog :is(button,input,select){min-height:40px;padding:8px 12px;color:#194971;background:white;border:1px solid #aac0d5;border-radius:7px}\
+.ct-workspace .ct-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}\
+@media(max-width:950px){.ct-workspace .ct-layout{grid-template-columns:minmax(200px,.8fr) minmax(0,1.2fr)}.ct-workspace .ct-detail .ct-actions{gap:5px}.ct-workspace .ct-detail .ct-actions :is(button,a){font-size:12px;padding:8px 9px}}\
+@media(max-width:700px){.ct-workspace .ct-header{margin-bottom:12px}.ct-workspace .ct-layout{grid-template-columns:1fr}.ct-workspace .ct-pane{max-height:38vh}.ct-workspace .ct-search input{font-size:16px;padding:11px}.ct-workspace .ct-search button{min-width:70px;padding:8px}.ct-workspace .ct-filterbar select{width:100%;flex:1}.ct-workspace .ct-details-grid{grid-template-columns:1fr 1fr}.ct-workspace .ct-detail{min-height:320px}.ct-workspace .ct-detail .ct-blank{min-height:230px}.ct-workspace .ct-filterbar .ct-link{margin-left:0}.ct-workspace .ct-topics{gap:5px}.ct-workspace .ct-chip{font-size:12px}.ct-workspace .ct-detail-body{padding:15px}}';
+export async function mountContractWorkspace(view,{signal,account,isCurrent,getSharePointToken,portalRoot,initialQuery='',onRefresh,cache,pdfPageLines,readPdfPage,appendHighlights,interactive=false}){
+ const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+ const add=(p,t,v='',c='')=>{const e=el(t,v,c);p.append(e);return e};
+ const button=(p,v,f,c='')=>{const b=add(p,'button',v,c);b.type='button';b.onclick=f;return b};
+ const link=(p,v,url,c='')=>{const a=add(p,'a',v,c);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
+ const host=el('section','','ct-workspace');view.replaceChildren(host);add(host,'style',styles);
+ const alive=()=>!signal.aborted&&isCurrent()&&host.isConnected;
+ const header=add(host,'header','','ct-header'),title=add(header,'div');add(title,'h1','Contract Management');add(title,'p','Search agreements, locate terms, and read the original documents.');
+ const actions=add(header,'div','','ct-actions');
+ const base='https://graph.microsoft.com/v1.0',site='https://tritonstonela.sharepoint.com/sites/IT';
+ link(actions,'SharePoint',site+'/Shared%20Documents');button(actions,'Refresh',onRefresh);
+ const library=add(host,'div'),searchPanel=add(library,'section','','ct-search-panel');
+ const label=add(searchPanel,'label','Search contracts and their contents');label.htmlFor='ct-research-search';
+ const form=add(searchPanel,'form','','ct-search'),q=add(form,'input');q.type='search';q.id='ct-research-search';q.placeholder='Try “Nextiva SLA”, “AgCon”, or “renewal notice”';q.value=initialQuery;q.autocomplete='off';q.setAttribute('aria-label','Search contracts and their contents');
+ const searchButton=add(form,'button','Search');searchButton.type='submit';
+ const topicRow=add(searchPanel,'div','','ct-topics');add(topicRow,'span','Find a clause:');
+ for(const [label,value] of [['Service levels','SLA'],['Renewal','renewal'],['Cancellation','termination notice'],['Pricing','pricing'],['Signatures','signed']]){
+  button(topicRow,label,()=>{const old=queryPlan(q.value,docs(),vendor.value);q.value=(old.vendorTerms.join(' ')+' '+value).trim();runQuery(true)},'ct-chip');
+ }
+ const progress=add(searchPanel,'p','Connecting to the Triton SharePoint library…','ct-status');progress.setAttribute('role','status');
+ const filters=add(library,'div','','ct-filterbar'),kindLabel=add(filters,'label','Document type');kindLabel.htmlFor='ct-document-type';
+ const type=add(filters,'select','','ct-control');type.id='ct-document-type';for(const k of ['All document types',...categories]){const o=add(type,'option',k);o.value=k==='All document types'?'':k}
+ const vendorLabelEl=add(filters,'label','Vendor');vendorLabelEl.htmlFor='ct-vendor-filter';const vendor=add(filters,'select','','ct-control');vendor.id='ct-vendor-filter';vendor.add(new Option('All vendors',''));
+ button(filters,'Clear filters',()=>{type.value='';vendor.value='';q.value='';selectedId=null;runQuery(true)},'ct-link');
+ const layout=add(library,'div','','ct-layout'),listPanel=add(layout,'section','','ct-list');
+ const listHead=add(listPanel,'div','','ct-list-head');const resultsLabel=add(listHead,'h2','Documents');const pane=add(listPanel,'div','','ct-pane');pane.setAttribute('aria-label','Document results');
+ const detail=add(layout,'section','','ct-detail');detail.setAttribute('aria-label','Document research');
+ const readerHost=add(host,'div','','ct-reader-host');readerHost.hidden=true;
+ const dialog=add(host,'dialog');dialog.onclose=()=>dialog.replaceChildren();
+ let token,drive,missed=0,loading=true,selectedId=null,viewerController=null,queryTimer=null,drawTimer=null,workerCount=0,pdfLib,runReady=false;
+ const files=new Map(),seen=new Set(),queue=[],active=new Set(),attempted=new Set();
+ const docs=()=>[...files.values()];
+ const cacheKey=f=>JSON.stringify([account.homeAccountId,drive,f.id,f.eTag]);
+ const cached=f=>f.eTag?cache.get(cacheKey(f)):null;
+ signal.addEventListener('abort',()=>{viewerController?.abort();clearTimeout(queryTimer);clearTimeout(drawTimer);if(dialog.open)dialog.close();files.clear()},{once:true});
+ async function get(path){
+  if(!alive())throw Error('Session ended');
+  const url=new URL(path.startsWith('/')?base+path:path);if(url.origin!=='https://graph.microsoft.com')throw Error('Unexpected source');
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});if(!response.ok)throw Error('SharePoint returned '+response.status);return response.json();
+ }
+ async function list(path,visit){while(path){const data=await get(path);for(const item of data.value)visit(item);path=data['@odata.nextLink']}}
+ const fields='?$select=id,name,webUrl,folder,file,size,lastModifiedDateTime,parentReference,eTag&$top=200';
+ function collect(f){
+  if(!f.webUrl||!f.webUrl.toLowerCase().startsWith(site.toLowerCase()+'/')||seen.has(f.id))return;
+  seen.add(f.id);const path=decodeURIComponent(f.parentReference?.path?.split('root:')[1]||new URL(f.webUrl).pathname.split('/').slice(4,-1).join('/')).split('/').filter(Boolean).concat(f.name),n=f.name;
+  if(/responsibility|signed cp ra|cp ra ind|computer.replacement|cellphone resp|old user data|hr-temp/i.test(path.join('/')))return;
+  if(f.folder){queue.push(f.id);return}
+  if(!f.file||!/\.(pdf|docx?|xlsx?|msg|png|jpe?g)$/i.test(n))return;
+  const central=/^all contracts$/i.test(path[0]),kind=classify(n);
+  const match=(!['Unclassified','Supporting documents'].includes(kind))||/prsch|sched.?a|service order|tritonerba|rental|financ/i.test(n);
+  if(!central&&!match&&!/adcom contracts/i.test(path[0]))return;
+  let vendorName=path.length===1?'IT library':central&&path.length>2?path[1]:path[0];
+  // Brand names in filenames can resolve files stored in generic or reseller folders.
+  const brand=n.match(/\b(?:nextiva|agcon|ringcentral|fusion|nexustek|bluenote|compucom|appdirect|adcom|sangoma|rock[- ]it|stone profits|nu technology|at&t)\b/i);
+  if(brand){const canonical={'nextiva':'Nextiva','agcon':'AgCon','ringcentral':'RingCentral','fusion':'Fusion','nexustek':'NexusTek','bluenote':'BlueNote','compucom':'CompuCom','appdirect':'AppDirect','adcom':'AdCom','sangoma':'Sangoma','rock-it':'Rock-It','rock it':'Rock-It','stone profits':'Stone Profits','nu technology':'NU Technology','at&t':'AT&T'};vendorName=canonical[brand[0].toLowerCase()]||vendorName}
+  const ext=n.split('.').pop().toLowerCase(),obj={...f,vendor:vendorLabel(vendorName),path:path.slice(0,-1).join(' / '),format:ext,kind,pages:[],state:/^(pdf|docx)$/.test(ext)?'Not indexed':'Unsupported'};
+  const prev=cached(obj);if(prev){obj.pages=prev.pages;obj.state=prev.state;obj.kind=classify(obj.name,obj.pages)}
+  files.set(f.id,obj);
+ }
+ async function loadBytes(f,readerSignal=signal){
+  if(!alive()||readerSignal.aborted||!files.has(f.id))throw Error('Session ended');
+  if(f.size>50000000)throw Error('Use SharePoint for files larger than 50 MB.');
+  token=await getSharePointToken(false);readerSignal.throwIfAborted();
+  const meta=await get(drive+'/items/'+encodeURIComponent(f.id)),url=meta['@microsoft.graph.downloadUrl'];
+  if(!url||new URL(url).protocol!=='https:'||(f.eTag&&meta.eTag!==f.eTag))throw Error('File changed; refresh the library.');
+  const response=await fetch(url,{signal:readerSignal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('File could not load.');const bytes=await response.arrayBuffer();readerSignal.throwIfAborted();return bytes;
+ }
+ function saveIndex(f,pages,state){if(!alive())return;f.pages=pages;f.state=state;f.kind=classify(f.name,pages);if(f.eTag&&state==='Indexed')cache.set(cacheKey(f),{pages,state})}
+ async function indexFile(f){
+  active.add(f.id);attempted.add(f.id);f.state='Reading';workerCount++;scheduleDraw();
+  let task;const pages=[];
+  try{
+   const bytes=await loadBytes(f);if(!alive())return;
+   if(f.format==='docx'){
+    const sections=await extractWordSections(bytes);saveIndex(f,sections,sections.length&&sections.some(s=>s.text?.trim())?'Indexed':'Review');
+   }else{
+    pdfLib ||= import(PDFJS).then(lib=>{lib.GlobalWorkerOptions.workerSrc=PDFWORKER;return lib});
+    const lib=await pdfLib;if(!alive())return;
+    task=lib.getDocument({data:new Uint8Array(bytes),isEvalSupported:false});task.onPassword=()=>{void task.destroy().catch(()=>{})};
+    const pdf=await task.promise;if(!alive())return;
+    let review=false;
+    for(let num=1;num<=pdf.numPages;num++){
+     if(!alive())return;
+     const page=await pdf.getPage(num),content=await page.getTextContent(),lines=pdfPageLines(content.items,num);
+     const head=lines.find(l=>/^(?:article|section|schedule|exhibit|appendix|certificate of completion)\b|^\d+(?:\.\d+)*[.)]?\s+[A-Z]/i.test(l.text)&&l.text.length<125);
+     const parsed=readPdfPage(num,lines,new Set(head?[head.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')]:[]));
+     pages.push({...parsed,num,source:'pdf',label:head?.text||'Page '+num,heading:head?.text||'Page '+num});
+     if(parsed.text.trim().length<30)review=true;page.cleanup();
+    }
+    saveIndex(f,pages,review?'Review':'Indexed');
+   }
+  }catch{if(alive())saveIndex(f,pages,'Review')}finally{await task?.destroy().catch(()=>{});active.delete(f.id);workerCount--;if(alive()){scheduleDraw();pump()}}
+ }
+ function currentPlan(){return queryPlan(q.value,docs(),vendor.value)}
+ function candidates(plan=currentPlan()){
+  return docs().filter(f=>(!type.value||type.value===f.kind)&&(!plan.scope.size||plan.scope.has(f.vendor)));
+ }
+ function pump(){
+  if(!alive()||!runReady)return;
+  const plan=currentPlan(),scope=candidates(plan),chosen=files.get(selectedId);
+  const target=plan.hasQuery?scope:chosen?[chosen]:[];
+  const todo=[...new Map([...(chosen?[chosen]:[]),...target].map(f=>[f.id,f])).values()].filter(f=>f.state==='Not indexed'&&!attempted.has(f.id)&&!active.has(f.id));
+  todo.sort((a,b)=>(Number(b.id===selectedId)-Number(a.id===selectedId))+(Number(!!searchDocument(b,plan))-Number(!!searchDocument(a,plan)))*.2||Number(b.kind==='Contracts & agreements')-Number(a.kind==='Contracts & agreements')||a.name.localeCompare(b.name));
+  while(workerCount<3&&todo.length){void indexFile(todo.shift())}
+ }
+ function scheduleDraw(){if(!drawTimer)drawTimer=setTimeout(()=>{drawTimer=null;if(alive())draw()},100)}
+ function updateVendors(){
+  const current=vendor.value,opts=[...new Set(docs().map(f=>f.vendor))].sort((a,b)=>vendorLabel(a).localeCompare(vendorLabel(b)));
+  const existing=[...vendor.options].slice(1).map(o=>o.value);
+  if(existing.join('|')!==opts.join('|')){vendor.replaceChildren(new Option('All vendors',''));for(const v of opts)vendor.add(new Option(vendorLabel(v),v));vendor.value=opts.includes(current)?current:''}
+ }
+ function closeReader(){viewerController?.abort();viewerController=null;readerHost.replaceChildren();readerHost.hidden=true;library.hidden=false;header.hidden=false;draw();host.scrollIntoView({block:'start'})}
+ async function preview(f,hit=null,term=''){
+  viewerController?.abort();viewerController=new AbortController();const selectedSignal=viewerController.signal;
+  library.hidden=true;header.hidden=true;readerHost.hidden=false;readerHost.replaceChildren(el('p','Opening private document…'));host.scrollIntoView({block:'start'});
+  try{await mountContractReader(readerHost,{file:f,files:docs(),signal:selectedSignal,onChoose:next=>preview(next),onBack:closeReader,onReminders:reminders,loadBytes,pdfPageLines,readPdfPage,appendHighlights,initialPage:hit?.num||1,initialBlock:hit?.block??-1,initialExcerpt:hit?.text||'',initialQuery:term,onIndexed:(pages,state)=>{if(alive()&&!selectedSignal.aborted)saveIndex(f,pages,state)}})}
+  catch{if(alive()&&!selectedSignal.aborted){readerHost.replaceChildren(el('p','The reader could not load this document.'));button(readerHost,'Return to search',closeReader,'ct-open');link(readerHost,'Open original',f.webUrl,'ct-open')}}
+ }
+ async function download(f,b){
+  b.disabled=true;const prior=b.textContent;b.textContent='Downloading…';
+  try{const bytes=await loadBytes(f),url=URL.createObjectURL(new Blob([bytes]));const a=el('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);b.textContent=prior}
+  catch{b.textContent='Download unavailable — open original';setTimeout(()=>{b.textContent=prior},4000)}finally{b.disabled=false}
+ }
+ function detailView(selected,plan){
+  detail.replaceChildren();
+  if(!selected){const blank=add(detail,'div','','ct-blank');add(blank,'h2','Find the document or clause you need');add(blank,'p','Search for a vendor, a contract term, or choose a document from the list. Matching passages appear here with their exact source page and extracted paragraph reference.');return}
+  const {f,hits,match}=selected,head=add(detail,'header','','ct-detail-head');add(head,'span',vendorLabel(f.vendor)+' · '+f.kind,'ct-vendor');add(head,'h2',docTitle(f));add(head,'p',f.name,'ct-filename');
+  const tools=add(head,'div','','ct-actions');const term=plan.sets.map(s=>s.terms[0]).join(' ');
+  button(tools,'Read full document',()=>preview(f,null,term),'ct-primary');
+  const dl=button(tools,'Download',()=>download(f,dl));link(tools,'Open in SharePoint',f.webUrl);button(tools,'Deadline reminders',()=>reminders(f));
+  const body=add(detail,'div','','ct-detail-body');add(body,'h3','Document details');
+  const grid=add(body,'div','','ct-details-grid'),dateFacts=facts(f),state=f.state;
+  const field=(name,value)=>{const box=add(grid,'div','','ct-field');add(box,'span',name);add(box,'strong',value);return box};
+  field('Document type',f.kind);field('Vendor',vendorLabel(f.vendor));
+  for(const name of ['Effective date','Signed / executed','Expiration / end date','Renewal date']){
+   const found=dateFacts.find(d=>d.label===name)?.items||[];
+   const box=field(name,found.length?found.map(d=>d.value).join(' / '):state==='Reading'||state==='Not indexed'?'Reading source…':state==='Unsupported'?'Review original':'Not located in readable text');
+   for(const d of found)button(box,d.passage.ref,()=>preview(f,d.passage),'ct-textlink');
+  }
+  const format=f.format.toUpperCase();field('Original file',format);field('Source last modified',f.lastModifiedDateTime?new Date(f.lastModifiedDateTime).toLocaleDateString():'Not available');
+  if(dateFacts.length)add(body,'p','Date candidates come from labeled text. Confirm dates and execution against the signed original; file dates are not signing dates.','ct-hint');
+  if(hits.length){
+   add(body,'h3','Matching contract passages');if(plan.labels.length)add(body,'p','Related terms: '+plan.labels.join(' · '),'ct-hint');
+   for(const h of hits.slice(0,20)){const card=add(body,'article','','ct-reference');add(card,'small',h.ref);const p=add(card,'p');appendHighlights(p,h.text,highlightPattern(plan));button(card,'Read '+(h.source==='word'?'section ':'page ')+h.num+' in document',()=>preview(f,h,term),'ct-open')}
+   if(hits.length>20)add(body,'p','More passages are available in the full document reader.','ct-hint');
+  }else if(plan.hasQuery&&plan.sets.length){
+   add(body,'h3','Search this document');
+   add(body,'p',state==='Reading'||state==='Not indexed'?'Reading the document for matching terms…':state==='Unsupported'?'This format requires the original Microsoft application.':state==='Review'?'No matching passage in extracted text. Some pages may be scanned or unreadable; review the original.':'No matching passage located in the searchable text. This does not establish that the provision is absent.','ct-hint');
+  }
+  if(!hits.length){
+   const intro=passages(f.pages).find(p=>!p.heading&&p.text.length>100&&!/table of contents|certificate of completion/i.test(p.text));
+   if(intro){add(body,'h3','From the document');const card=add(body,'article','','ct-reference');add(card,'small',intro.ref);add(card,'p',intro.text.length>950?intro.text.slice(0,950)+'…':intro.text);button(card,'Read in document',()=>preview(f,intro),'ct-open')}
+   else if(state==='Review'||state==='Unsupported')add(body,'p','Open the original to read this document. Extractable text is limited or unavailable.','ct-hint');
+   else if(state==='Reading'||state==='Not indexed')add(body,'p','Reading the document to identify key dates and opening terms…','ct-hint');
+  }
+  if(state==='Review')add(body,'p','Text extraction is incomplete. Verify the original PDF or Word document.','ct-hint');
+  add(body,'p','Source: '+f.path,'ct-hint');
+ }
+ function draw(){
+  if(!alive()||!library||library.hidden)return;updateVendors();
+  const plan=currentPlan(),scope=candidates(plan),ranked=scope.map(f=>searchDocument(f,plan)).filter(Boolean);
+  const groups=plan.hasQuery?null:categories;ranked.sort((a,b)=>plan.hasQuery?b.score-a.score||a.f.vendor.localeCompare(b.f.vendor)||a.f.name.localeCompare(b.f.name):categories.indexOf(a.f.kind)-categories.indexOf(b.f.kind)||a.f.vendor.localeCompare(b.f.vendor)||docTitle(a.f).localeCompare(docTitle(b.f)));
+  if(!ranked.some(r=>r.f.id===selectedId))selectedId=plan.hasQuery?ranked[0]?.f.id||null:null;
+  if(plan.hasQuery&&selectedId&&ranked[0]?.hits.length&&!ranked.find(r=>r.f.id===selectedId)?.hits.length&&!manualSelection)selectedId=ranked[0].f.id;
+  resultsLabel.textContent=plan.hasQuery?'Search results':'Documents';
+  const scroll=pane.scrollTop;pane.replaceChildren();let prevKind='';
+  for(const result of ranked){
+   const f=result.f;
+   if(groups&&f.kind!==prevKind){add(pane,'div',f.kind,'ct-group');prevKind=f.kind}
+   const b=button(pane,'',()=>{selectedId=f.id;manualSelection=true;draw();pump();if(matchMedia('(max-width:700px)').matches)detail.scrollIntoView({block:'start',behavior:'smooth'})},'ct-result');
+   b.setAttribute('aria-current',String(f.id===selectedId));add(b,'span',vendorLabel(f.vendor),'ct-vendor');add(b,'strong',docTitle(f));
+   const text=f.kind+' · '+f.format.toUpperCase()+(result.hits.length?' · '+result.hits.length+' matching passages':result.match==='pending'?' · Reading source':result.match==='not found'?' · No text match located':'');
+   add(b,'small',text);
+   if(result.hits.length){const h=result.hits[0],p=add(b,'p','','ct-snippet');appendHighlights(p,h.text.length>180?h.text.slice(0,177)+'…':h.text,highlightPattern(plan));add(b,'small',h.source==='word'?'Word section '+h.num:'PDF page '+h.num)}
+  }
+  pane.scrollTop=scroll;
+  if(!ranked.length)add(pane,'div',loading?'Loading document library…':workerCount?'Searching document text…':'No matching documents. Try a different vendor or keyword.','ct-blank');
+  const chosen=ranked.find(r=>r.f.id===selectedId);detailView(chosen,plan);
+  if(loading)progress.textContent='Connecting to SharePoint and discovering relevant documents…';
+  else{
+   const unread=scope.filter(f=>['Not indexed','Reading'].includes(f.state)).length,review=scope.filter(f=>['Review','Unsupported'].includes(f.state)).length;
+   const who=plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):'';
+   progress.textContent=workerCount?'Reading relevant documents in the background'+who+'… Results appear as text is extracted.':plan.hasQuery?(unread?'Preparing full-text search'+who+'…':('Search complete'+who+(review?' · Some originals require manual review.':''))):'Search by vendor, document name, or a question about a contract.';
+   if(missed)progress.textContent+=' Some source folders were unavailable.';
+  }
+ }
+ let manualSelection=false;
+ function runQuery(immediate=false){manualSelection=false;selectedId=null;draw();clearTimeout(queryTimer);queryTimer=setTimeout(()=>{runReady=true;pump()},immediate?0:300)}
+ form.onsubmit=e=>{e.preventDefault();runQuery(true)};q.oninput=()=>runQuery();type.onchange=vendor.onchange=()=>runQuery(true);
+ draw();
+ try{
+  token=await getSharePointToken(interactive);const info=await get('/sites/tritonstonela.sharepoint.com:/sites/IT');drive='/drives/'+(await get('/sites/'+info.id+'/drive')).id;
+  await list(drive+'/root/children'+fields,f=>{if(!f.folder||/contract|adcom|agcon|at&t|bluenote|camera|compucom|fusion|nexustek|nextiva|appdirect|sangoma|nu technology|old device|ringcentral|rock[- ]it|sps|zold aged|vendor|lease|agreement/i.test(f.name))collect(f)});
+  while(queue.length&&alive()){const ids=queue.splice(0,4);await Promise.all(ids.map(async id=>{try{await list(drive+'/items/'+id+'/children'+fields,collect)}catch{missed++}}));draw();if(q.value) {runReady=true;pump()}}
+  if(!alive())return;loading=false;runReady=true;draw();pump();
+ }catch(err){
+  if(!alive())return;loading=false;progress.textContent='Unable to read the IT library. Connect your authorized Triton Microsoft account.';
+  button(searchPanel,'Connect Microsoft',()=>mountContractWorkspace(view,{signal,account,isCurrent,getSharePointToken,portalRoot,initialQuery:q.value,onRefresh,cache,pdfPageLines,readPdfPage,appendHighlights,interactive:true}),'ct-open');
+ }
+ function reminders(f){
+   dialog.replaceChildren();button(dialog,'Close',()=>dialog.close());
+   add(dialog,'h2','Deadline reminders');add(dialog,'p',f.name);
+   add(dialog,'p','Use a deadline confirmed in the signed document. Import the calendar file once into your private work calendar. It includes the deadline and future reminders 180, 90, 60 and 30 days before it.');
+   const row=add(dialog,'div','','ct-row'),kind=add(row,'select');
+   kind.setAttribute('aria-label','Deadline type');
+   for(const type of ['Cancellation notice','Renewal','Expiration'])add(kind,'option',type);
+   const date=add(row,'input');date.type='date';date.setAttribute('aria-label','Verified deadline');
+   const note=add(dialog,'p');
+   button(dialog,'Create calendar file',()=>{
+     const today=new Date();today.setHours(0,0,0,0);
+     if(!date.value||new Date(date.value+'T00:00:00')<today){note.textContent='Choose today or a future date.';return}
+     const clean=s=>s.replace(/\\/g,'\\\\').replace(/[\r\n]+/g,' ').replace(/[,;]/g,c=>'\\'+c);
+     const entries=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Triton//Contract reminders//EN'];
+     for(const days of [180,90,60,30,0]){
+       const dt=new Date(date.value+'T00:00:00');dt.setDate(dt.getDate()-days);
+       if(dt<today)continue;
+       const ymd=[dt.getFullYear(),String(dt.getMonth()+1).padStart(2,'0'),String(dt.getDate()).padStart(2,'0')].join('');
+       const title=clean(kind.value+' · '+(days?days+' days left':'due today')+' · '+f.name);
+       entries.push('BEGIN:VEVENT','UID:'+f.id+'-'+date.value+'-'+kind.selectedIndex+'-'+days+'@tritonstone.com','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART:'+ymd+'T090000','DTEND:'+ymd+'T091500','SUMMARY:'+title,'DESCRIPTION:'+clean('Deadline '+date.value+' '+f.webUrl),'CLASS:PRIVATE','TRANSP:TRANSPARENT','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+title,'END:VALARM','END:VEVENT')
+     }
+     entries.push('END:VCALENDAR','');
+     const url=URL.createObjectURL(new Blob([entries.join('\r\n')],{type:'text/calendar'}));
+     const a=node('a','');a.href=url;a.download='Contract-reminders.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+     note.textContent='Import Contract-reminders.ics into your calendar to activate these reminders. Date changes require a new import and removal of old events.'
+   });dialog.showModal()
+ }
+
+}
