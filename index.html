@@ -3228,9 +3228,20 @@ function render() {
   else if(current==='Shipment Tracker') renderShipmentTracker(view,resourceRequest.signal);
   else if(current==='Employee Onboarding & Offboarding') {
     const signal=resourceRequest.signal, key=current;
-    import(new URL('employee-lifecycle/setup.mjs?v=20261217a',portalRoot))
+    import(new URL('employee-lifecycle/setup.mjs?v=20261217b',portalRoot))
       .then(({mountEmployeeSetup})=>{if(signal.aborted)return;mountEmployeeSetup(view,signal,{
         node,initialTab:portalQueryFor(key)?'Transition Records':'New Hires',renderRecords:(target,childSignal)=>renderOperations(target,key,childSignal,{showHero:false}),
+        loadSharedMaster:async(interactive)=>{
+          const token=await getSharePointToken(interactive);
+          const get=async path=>{const r=await fetch('https://graph.microsoft.com/v1.0'+path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});if(!r.ok)throw Error('SharePoint returned '+r.status);return r.json();};
+          const site=await get('/sites/tritonstonela.sharepoint.com:/sites/IT');
+          const drive=await get('/sites/'+encodeURIComponent(site.id)+'/drive');
+          const meta=await get('/drives/'+encodeURIComponent(drive.id)+'/root:/Employee%20Setup/Employee%20Role%20Requirements.xlsx');
+          if(!meta['@microsoft.graph.downloadUrl'])throw Error('Workbook download is unavailable.');
+          const download=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+          if(!download.ok)throw Error('Workbook download failed.');
+          return {name:meta.name,buffer:await download.arrayBuffer()};
+        },
         loadPrivateTemplates:async()=>listPrivateFolderDocuments(['Employee Onboarding & Offboarding'],await operationsToken(),signal,0,/\.xlsx$/i),
         readPrivateTemplate:async file=>{
           const token=await operationsToken();

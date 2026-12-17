@@ -38,6 +38,24 @@ export async function readSetupWorkbook(buffer){
   for(const c of children(doc,'c')){if(name==='SPS Onboarding'&&!/^[H-R][0-9]+$/.test(c.getAttribute('r')))continue;const v=children(c,'v')[0]?.textContent||'',type=c.getAttribute('t');cells.set(c.getAttribute('r'),clean(type==='s'?strings[Number(v)]:type==='inlineStr'?children(c,'t').map(t=>t.textContent).join(''):v));}
   return (col,r)=>cells.get(col+r)||'';
  }
+
+ if(sheetNames.has('Role Matrix')){
+  const [matrix,locations,groups,signatures,sps]=await Promise.all(['Role Matrix','Branch Directory','Group Rules','Signature Rules','SPS Variants'].map(sheet));
+  const roles=[],branches=[],groupRules=[],signatureRules=[],variants=[];
+  const appCols='FGHIJKLMNO'.split(''),equipmentCols='PQRS'.split('');
+  for(let r=6;r<=500;r++){
+   const name=matrix('B',r);if(!name)continue;
+   roles.push({name,license:matrix('C',r),intune:matrix('D',r),spsGroups:matrix('E',r).split(';').map(clean).filter(Boolean),apps:appCols.map(c=>({name:matrix(c,5),value:matrix(c,r)})).filter(a=>a.name),equipment:equipmentCols.map(c=>({name:matrix(c,5),value:matrix(c,r)})).filter(a=>a.name)});
+  }
+  for(let r=6;r<=500;r++){
+   if(locations('B',r))branches.push({name:locations('B',r),region:locations('C',r),code:locations('D',r)});
+   if(groups('B',r))groupRules.push({role:groups('B',r),groups:[groups('C',r),groups('D',r)].filter(Boolean)});
+   if(signatures('B',r))signatureRules.push({branch:signatures('B',r),type:signatures('C',r),group:signatures('D',r)});
+   if(sps('B',r))variants.push({role:sps('B',r),group:sps('C',r),permissions:sps('D',r).split(',').map(clean).filter(Boolean)});
+  }
+  if(!roles.length||!branches.length||new Set(roles.map(r=>normalized(r.name))).size!==roles.length)throw Error('Role Matrix must contain unique roles and at least one branch.');
+  return {roles,branches,groupRules,signatureRules,variants};
+ }
  // Only read reference worksheets. Never read the employee forms or credential cells.
  const [access,permissions,locations,groups,signatures,sps]=await Promise.all(['User Access Data','User Access Permissions Data','Data - Branch Listing','Groups','MS Email Onboarding Data','SPS Onboarding'].map(sheet));
  const roles=[];
@@ -56,7 +74,7 @@ export async function readSetupWorkbook(buffer){
 }
 const departureTasks=['Confirm departure date and manager authorization','Revoke active sessions and block account access','Reset credentials securely; revoke MFA methods where appropriate','Review and remove group and application access','Review mailbox retention, forwarding and shared-mailbox conversion with authorized owner','Remove licenses after retention and mailbox requirements are satisfied','Recover computer, desk phone, mobile phone and tablet; reconcile asset records','Review fuel card, expense card and driver / insurance access','Confirm manager sign-off and close transition'];
 const equipment=['Computer','Desk phone','Mobile phone','Tablet'];
-export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTemplates,readPrivateTemplate,openAssets,initialTab='New Hires'}){
+export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTemplates,readPrivateTemplate,loadSharedMaster,openAssets,initialTab='New Hires'}){
  const host=node('section','','es-hub');view.append(host);
  const add=(p,t,v='',cls='')=>{const n=node(t,v,cls);p.append(n);return n};
  const button=(p,text,fn,cls='')=>{const b=add(p,'button',text,cls);b.type='button';b.onclick=fn;return b};
@@ -99,10 +117,12 @@ export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTe
   catch(e){status=e.message;}
   if(!signal.aborted)draw();
  }
+ async function connectShared(interactive=false){if(!loadSharedMaster)return;status='Loading shared IT role requirements…';draw();try{const data=await loadSharedMaster(interactive);if(signal.aborted)return;await ingest(data.buffer,data.name+' (IT SharePoint)');}catch(e){status='Could not load the shared master: '+e.message+' Use Refresh shared master or select a workbook manually.';if(!signal.aborted)draw();}}
  function templateControls(p){
   add(p,'h2','Role requirements source');
   add(p,'p',source?'Loaded: '+source:'Import the approved onboarding workbook to populate the role, application, license and location rules.','es-muted');
   const actions=add(p,'div','','es-actions');
+  if(loadSharedMaster)button(actions,'Refresh shared master',()=>connectShared(true),'primary');
   const label=add(actions,'label','Select workbook');const input=add(label,'input');input.type='file';input.accept='.xlsx';input.onchange=async()=>{const f=input.files?.[0];if(f)await ingest(await f.arrayBuffer(),f.name);};
   button(actions,privateLoaded?'Refresh private workbooks':'Find private workbooks',async()=>{status='Looking for workbooks in the signed-in OneDrive folder…';draw();try{privateFiles=await loadPrivateTemplates();privateLoaded=true;status=privateFiles.length?'Choose a private workbook below.':'No .xlsx files found in the existing employee transition folder.';}catch(e){status=e.message;}if(!signal.aborted)draw();});
   if(privateFiles.length){const s=select(p,'Private workbook',[{value:'',label:'Choose workbook'},...privateFiles.map(f=>({value:f.id,label:f.name}))],'',async id=>{if(!id)return;const file=privateFiles.find(f=>f.id===id);try{await ingest(await readPrivateTemplate(file),file.name);}catch(e){status=e.message;draw();}});s.required=false;}
@@ -116,7 +136,7 @@ export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTe
  function roleDetails(p,r){
   if(!r){add(p,'p','Choose a role to see its requirements.','es-muted');return;}
   const columns=add(p,'div','','es-grid');const c=add(columns,'div');add(c,'h3','Microsoft 365');item(c,'License',r.license);item(c,'Intune',r.intune);
-  add(c,'h3','SPS / Stone Profits');item(c,'Default group(s)',r.spsGroups.join(', '));const a=add(columns,'div');add(a,'h3','Application access');for(const app of r.apps)item(a,app.name,app.value||'Not specified');
+  add(c,'h3','SPS / Stone Profits');item(c,'Default group(s)',r.spsGroups.join(', '));const a=add(columns,'div');add(a,'h3','Application access');for(const app of r.apps)item(a,app.name,app.value||'Not specified');add(a,'h3','Equipment');for(const eq of r.equipment||equipment.map(name=>({name,value:'Review'})))item(a,eq.name,eq.value||'Review');
   const b=rules.branches.find(x=>x.name===branch);const sig=rules.signatureRules.find(x=>normalized(x.branch)===normalized(branch));const grp=rules.groupRules.find(x=>normalized(x.role)===normalized(r.name));add(c,'h3','Location and groups');item(c,'Region',b?.region);item(c,'Branch code',b?.code);item(c,'Role groups',grp?.groups.join(', '));item(c,'Signature group (confirm eligibility)',sig?.group);
   add(p,'p','Blank source cells are not approval to grant or deny access. Verify with the manager; group variants and exceptions require approval.','es-muted');
  }
@@ -155,10 +175,10 @@ export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTe
     tasks=['Confirm manager approval and effective date','Review license, group and application access changes','Remove obsolete access only after authorization','Confirm equipment and inventory changes','Validate access and close transition'];}
     else{add(compare,'p','Select current and new roles for comparison.','es-muted');tasks=['Confirm manager approval','Review old and new access requirements','Reconcile equipment and close transition'];}
    }else{
-    tasks=['Confirm hiring manager, branch, start date and employee identity',...(hireType==='Backfill'?['Confirm any reassigned equipment with the hiring manager']:[]),'Create Microsoft account; use approved secure credential delivery','Configure MFA and validate email access',...(r?['Confirm Microsoft license: '+(r.license||'review'),'Confirm Intune requirement: '+(r.intune||'review'),...r.apps.filter(a=>yes(a.value)).map(a=>'Provision approved '+a.name+' access ('+a.value+')')]:['Review role-based Microsoft and application requirements']),'Review SPS permissions and group assignments',...equipment.map(x=>'Confirm '+x+' requirement and assignment'),'Confirm signature and KnowBe4 eligibility','Send welcome instructions without plaintext passwords','Confirm manager sign-off and close transition'];
+    tasks=['Confirm hiring manager, branch, start date and employee identity',...(hireType==='Backfill'?['Confirm any reassigned equipment with the hiring manager']:[]),'Create Microsoft account; use approved secure credential delivery','Configure MFA and validate email access',...(r?['Confirm Microsoft license: '+(r.license||'review'),'Confirm Intune requirement: '+(r.intune||'review'),...r.apps.filter(a=>yes(a.value)).map(a=>'Provision approved '+a.name+' access ('+a.value+')')]:['Review role-based Microsoft and application requirements']),'Review SPS permissions and group assignments',...(r?.equipment||equipment.map(name=>({name,value:'Review'}))).map(x=>(x.value==='Required'?'Confirm required ':x.value==='Not required'?'Confirm no ': 'Review ')+x.name+' assignment'),'Confirm signature and KnowBe4 eligibility','Send welcome instructions without plaintext passwords','Confirm manager sign-off and close transition'];
    }
   }
   const check=card();checklist(check,'Setup checklist',tasks);draftActions(check,tasks);
  }
- signal.addEventListener('abort',()=>{rules=null;privateFiles=[];checks.clear();recordSignal?.abort();},{once:true});draw();
+ signal.addEventListener('abort',()=>{rules=null;privateFiles=[];checks.clear();recordSignal?.abort();},{once:true});draw();if(loadSharedMaster)void connectShared(false);
 }
