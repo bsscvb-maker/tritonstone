@@ -1412,7 +1412,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
   const config=operationModules[name];
   if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':config.label||name,config.description);
   const controls=node('div','','operations-controls');
-  const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);search.value=portalQueryFor(name==='Device Inventory'&&current==='Device Setup Queue'?'Device Setup Queue':name);
+  const search=document.createElement('input');search.type='search';search.placeholder='Search '+(config.label||name).toLowerCase();search.setAttribute('aria-label','Search '+(config.label||name));search.value=portalQueryFor(name==='Device Inventory'&&current==='Device Setup Queue'?'Device Setup Queue':name);
   const add=node('button','Add record','primary'),refresh=node('button','Refresh');
   controls.append(search,refresh,add);
   if(name==='Shipment Tracker'){const eta=node('button','Run ETA Update');eta.onclick=()=>go('Shipping ETA');controls.append(eta);}
@@ -3029,7 +3029,7 @@ function render() {
   const canViewToddFiles = microsoftAccount?.username?.toLowerCase() === 'thumphrey@tritonstone.com';
   const assetChild=collectionRoute==='Device Inventory';
   const activeModule=personalFiles||(resourcesLink&&canViewToddFiles)?'Files - Todd':assetChild?'Asset Management':collectionRoute;
-  const pageTitle = hrSection || ({'Dashboard':'Home','Files - Todd':'Todd Files','Standard Operating Procedures':'Reference Library'}[activeModule] ?? activeModule);
+  const pageTitle = hrSection || ({'Dashboard':'Home','Files - Todd':'Todd Files','Standard Operating Procedures':'Reference Library','Employee Onboarding & Offboarding':'Employee Setup'}[activeModule] ?? activeModule);
   el('portalPageTitle').textContent = pageTitle;
   document.title = pageTitle + ' | Triton Management Portal';
   const drawerClose = node('button', '', 'portal-drawer-close');
