@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-dashboard-fast-20261217-v5"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-crm-workspace-20261217-v1"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
 :root{color-scheme:dark;--ink:#f4f8ff;--muted:#c6d9f6;--line:#466589;--surface:#1c365c;--canvas:#132747;--charcoal:#162d50;--accent:#2856bd;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -719,6 +719,14 @@ body .speedship-alert h2{color:#ffdf91}
 #nav .nav-icon.badge-art{width:33px;height:33px;flex:0 0 33px;border-radius:9px;border:1.5px solid #ffffffce;background:linear-gradient(145deg,#ffffff32,transparent 55%,#08153742),var(--tile);box-shadow:inset 0 1px 2px #ffffff55,0 3px 7px #03163666;color:white}
 #nav button:is(:hover,:focus-visible,[aria-current=page]) .badge-art{border-color:white;box-shadow:0 0 12px var(--tile),inset 0 1px 2px #ffffff88}
 #nav .badge-art+span{white-space:normal;line-height:1.25}
+
+.rock-it-hub .records-hub-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.rock-it-hub .rock-it-card{padding:24px;gap:16px;min-height:218px;text-align:left;align-items:flex-start}
+.rock-it-hub .rock-it-version-icon{width:54px;height:54px;display:grid;place-items:center;border:1px solid var(--version-color);border-radius:12px;background:color-mix(in srgb,var(--version-color) 35%,#162d50);color:#fff;font-size:1.55rem;font-weight:800}
+.rock-it-hub .records-hub-copy{padding:0;gap:8px}
+.rock-it-hub .records-hub-copy strong{font-size:1.2rem}
+.rock-it-hub .rock-it-card-action{color:#a8ddff;font-weight:750;margin-top:auto;font-size:.9rem}
+@media(max-width:560px){.rock-it-hub .records-hub-grid{grid-template-columns:1fr}.rock-it-hub .rock-it-card{min-height:0;padding:18px;gap:12px}}
 </style>
 <link rel="stylesheet" href="assets/portal-design.css?v=20261216">
 <style id="portal-mobile-navigation">
@@ -1884,6 +1892,7 @@ const routes = new Map([
   ...Array.from(hrRoutes, ([name, section]) => [name, '?hr=' + encodeURIComponent(section)]),
   ['Dashboard',''],
   ['Contract Management','?contracts=1'],
+  ['Rock-It CRM','?crm=1'],
   ['Asset Management','devices/?inventory=dashboard'],
   ['Triton Pulse','pulse/'],
   ['Daily Work','daily-work/'],
@@ -2043,6 +2052,7 @@ function selectRoute() {
   }
   if(route==='Asset Management') route='Device Inventory';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('contracts')==='1') route='Contract Management';
+  if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('crm')==='1') route='Rock-It CRM';
   rotateWorkspacePhoto(route);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
@@ -2051,9 +2061,6 @@ function selectRoute() {
 }
 
 function go(name,params,searchTerm) {
-  if(name==='Rock-It CRM Original'){window.open('https://rockitcrm.app/dashboard','_blank','noopener,noreferrer');return;}
-  if(name==='Rock-It CRM II'){location.assign(new URL('rock-it-demo-ii.html',portalRoot));return;}
-  if(name==='Rock-It CRM I'){location.assign(new URL('rock-it-demo.html',portalRoot));return;}
   const destination = hrRoutes.has(current) ? hrResourceRoutes.get(name) ?? name : name;
   portalDestinationQuery=searchTerm?{route:destination,term:searchTerm}:null;
   const url = new URL(routes.get(destination),portalRoot);
@@ -2100,6 +2107,33 @@ async function getSharePointToken(interactive) {
           }
           return result.accessToken;
         }
+
+function renderRockItHub(view) {
+  const page = node('section', '', 'records-hub rock-it-hub');
+  const hero = node('header', '', 'records-hub-heading');
+  hero.append(node('h1', 'Rock-It CRM'));
+  const grid = node('div', '', 'records-hub-grid');
+  const versions = [
+    {title:'Rock-It CRM Original', icon:'↗', color:'#00816b', description:'Open the live CRM in a new tab.', href:'https://rockitcrm.app/dashboard', external:true},
+    {title:'Rock-It CRM I', icon:'I', color:'#cf3559', description:'Original portal demo · fictional records.', href:new URL('rock-it-demo.html',portalRoot).href},
+    {title:'Rock-It CRM II', icon:'II', color:'#d39a00', description:'Enhanced portal demo · highlighted improvements.', href:new URL('rock-it-demo-ii.html',portalRoot).href}
+  ];
+  for (const version of versions) {
+    const link = node('a', '', 'records-hub-card rock-it-card');
+    link.href = version.href;
+    if(version.external){link.target='_blank';link.rel='noopener noreferrer';}
+    const tile = node('span', version.icon, 'rock-it-version-icon');
+    tile.style.setProperty('--version-color',version.color);
+    tile.setAttribute('aria-hidden','true');
+    const copy = node('span','','records-hub-copy');
+    copy.append(node('strong',version.title),node('span',version.description));
+    const action = node('span',version.external?'Open live CRM ↗':'Open demo →','rock-it-card-action');
+    link.append(tile,copy,action);
+    grid.append(link);
+  }
+  page.append(hero,grid);
+  view.append(page);
+}
 
 function renderCollectionHub(view, title, {description, folders}) {
   const page = node('section', '', 'records-hub');
@@ -3014,9 +3048,7 @@ function render() {
       'Asset Management':['#1266e5','M2 4h15v4M2 4v13h10M9 17v3m-4 0h7m3-10h7v11h-7z M18 18h1'],
       Inventory:['#b76a0e','M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4'],
       'Files - Todd':['#087fae','M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z'],
-      'Rock-It CRM II':['#d39a00','M7 5v14M17 5v14M4 5h6m4 0h6M4 19h6m4 0h6'],
-      'Rock-It CRM Original':['#00816b','M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h4'],
-      'Rock-It CRM I':['#cf3559','M2 7a10 10 0 0 0 20 0Z M5 7a7 7 0 0 0 14 0 M9 10l.4 1 M15 10l-.4 1'],
+      'Rock-It CRM':['#00816b','M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h4'],
       'HR: Overview':['#9847cc','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5q6 3 0 7m1 2q5 1 5 6']
     }[name];
     if(!art || hrSection) return null;
@@ -3030,11 +3062,10 @@ function render() {
     const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Asset Management':'▧', 'Employee Onboarding & Offboarding':'☷', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     button.dataset.portalRoute = name;
-    if(name.startsWith('Rock-It CRM')){const live=name==='Rock-It CRM Original';button.title=live?'Original Rock-It CRM · Live records · Opens in a new tab':'Watermelon demo · Fictional records';button.setAttribute('aria-label',name+(live?' · Live, opens in new tab':' · Demo'));}
+    if(name==='Rock-It CRM')button.title='Open the Rock-It CRM workspace';
     const icon = moduleBadge(name) || node('span', glyph || (hrRoutes.has(name) ? '▤' : ''), 'nav-icon');
     icon.setAttribute('aria-hidden', 'true');
     button.append(icon, node('span', name === 'Dashboard' ? (hrSection ? 'Back to Triton Group' : 'Home') : hrRoutes.has(name) ? (hrSection ? ({'People Directory':'Employee Roster','Performance & Development':'Evaluations & Development'}[hrRoutes.get(name)] || hrRoutes.get(name)) : 'Triton HR') : label));
-    if(name==='Rock-It CRM Original'){button.lastElementChild.style.whiteSpace='normal';button.lastElementChild.style.lineHeight='1.2';button.style.height='auto';button.style.minHeight='42px';button.lastElementChild.textContent='Rock-It CRM Original ↗';}
     button.onclick = () => {
       go(name);
       if (document.body.classList.contains('mobile-nav-open')) setMobileMenu(false);
@@ -3066,7 +3097,7 @@ function render() {
     };
     nav.replaceChildren(drawerClose,brand,navButton('Dashboard'),groupLabel('Company'),
       ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Contract Management','Inventory'].map(navButton),
-      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM Original'),navButton('Rock-It CRM I'),navButton('Rock-It CRM II')]:[]));
+      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM')]:[]));
   }
   closePortalSearch();
   renderMobileTabs(hrSection, activeModule);
@@ -3122,7 +3153,11 @@ function render() {
   if (construction.has(current)) {
     appendConstructionNotice(view);
   }
-  if (current === 'Contract Management') void renderContracts(view,resourceRequest.signal);
+  if (current === 'Rock-It CRM') {
+    if (!canViewToddFiles) { go('Dashboard'); return; }
+    renderRockItHub(view);
+  }
+  else if (current === 'Contract Management') void renderContracts(view,resourceRequest.signal);
   else if (current === 'Dashboard') renderDashboard(view);
   else if (personalFiles) {
     if (!canViewToddFiles) {
@@ -4214,6 +4249,7 @@ const searchModules=[
  ['Standard Operating Procedures','Reference Library','manuals procedures instructions how to documentation guide'],
  ['Club Records','Equipment Manuals','manuals hardware setup device instructions'],
  ['Files - Todd','Todd Files','personal work files documents'],
+ ['Rock-It CRM','Rock-It CRM','rockit rocket crm original live demo enhanced version I II sales customer relationship management'],
  ['Todd Documents','Todd Documents','personal work documents'],
  ['Accomplishments & Reviews','Accomplishments & Reviews','career accomplishments feedback performance review'],
  ['My Certificates','My Certificates','certificate course training completion'],
@@ -4239,7 +4275,7 @@ function portalResult(parent,title,detail,action,url){
 }
 function portalSearchNavigation(term){
  const terms=portalSearchWords(term),personal=microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com';
- const privateRoutes=new Set(['Files - Todd','Todd Documents','Accomplishments & Reviews','My Certificates']);
+ const privateRoutes=new Set(['Files - Todd','Todd Documents','Accomplishments & Reviews','My Certificates','Rock-It CRM']);
  const candidates=searchModules.filter(([route])=>routes.has(route)&&(!privateRoutes.has(route)||personal));
  const matched=candidates.filter(([,title,keywords])=>portalSearchMatched(title+' '+keywords,terms));
  const ranked=matched.map(m=>({m,score:portalSearchMatched(m[1],terms)?10:0})).sort((a,b)=>b.score-a.score).slice(0,8);
