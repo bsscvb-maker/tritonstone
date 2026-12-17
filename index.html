@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-header-20261217-v1"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-global-search-20261217-v2"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
 :root{color-scheme:dark;--ink:#f4f8ff;--muted:#c6d9f6;--line:#466589;--surface:#1c365c;--canvas:#132747;--charcoal:#162d50;--accent:#2856bd;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -781,52 +781,67 @@ body .speedship-alert h2{color:#ffdf91}
 }
 </style>
 <link rel="stylesheet" href="/tritonstone/assets/mobile-refinement.css?v=20261216-1">
-<style id="portal-header-20261217">
+<style id="portal-header-search-20261217">
 @media screen {
-  body > header.app-header {display:grid;grid-template-columns:minmax(132px,1fr) auto minmax(130px,1.2fr) auto;grid-template-rows:auto;align-items:center;gap:12px;min-height:64px;padding:9px clamp(12px,1.7vw,26px);color:#18324f;background:#f8fafc;border-bottom:3px solid #2860a7;box-shadow:0 3px 12px #091a3026;color-scheme:light}
-  body > .app-header .header-title {margin:0;min-width:0;padding:0}
-  body > .app-header .header-title .portal-context {font-size:.92rem;font-weight:750;color:#18324f;line-height:1.2}
-  body > .app-header .header-title strong {font-size:.76rem;color:#52677e;font-weight:600;line-height:1.3;white-space:normal}
-  body > .app-header .header-title .portal-build-stamp {font-size:.64rem;color:#52677e;background:transparent;padding:0;margin-top:3px}
-  body > .app-header #portalToolbar {display:flex;align-items:center;justify-content:flex-start;gap:4px;width:auto;flex-wrap:wrap;min-width:0;border:0;margin:0;padding:0}
-  body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:40px;min-height:40px;height:40px;padding:0;border:1px solid #d7e0ea;border-radius:7px;background:#fff;color:#234b78}
-  body > .app-header #portalToolbar :is(#back,#forward,#refresh):hover:not(:disabled) {background:#e7f0fc;border-color:#8aa9cd}
-  body > .app-header #portalToolbar :is(#back,#forward):disabled {opacity:.38}
-  body > .app-header #portalModuleJump {width:100%;min-width:0;min-height:40px;border:1px solid #d7e0ea;border-radius:7px;background:#edf2f7;color:#18324f;padding:8px 10px;font-size:.82rem;font-weight:600}
-  body > .app-header #portalAccount {display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
-  body > .app-header #accountName {display:block;max-width:20ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#244d76;font-size:.78rem;font-weight:700;background:#e4eef8;border-radius:5px;padding:5px 8px}
-  body > .app-header #signout {display:inline-flex;align-items:center;min-width:0;min-height:40px;height:auto;white-space:nowrap;border:1px solid #d2deeb;background:white;color:#18324f;border-radius:7px;font-size:.82rem;font-weight:700;padding:8px 12px}
-  body > .app-header #signout:hover {background:#e7f0fc;border-color:#8aa9cd}
-  body > .app-header #portalHeaderHome {display:grid;place-items:center;min-width:0;min-height:40px;min-inline-size:0;width:94px;padding:5px 8px;border:0;border-radius:6px;background:#18324f}
-  body > .app-header #portalHeaderHome:hover {background:#214d80}
-  body > .app-header #portalHeaderHome img {width:100%;height:28px;object-fit:contain;display:block;filter:brightness(0) invert(1)}
-  body > .app-header :is(button,select):focus-visible {outline:2px solid #2860a7;outline-offset:2px}
-  @media (min-width:901px) and (max-width:1250px) {
-    body > .app-header #accountName {display:none}
-    body > header.app-header {gap:8px}
-  }
-  @media (max-width:900px) {
-    body > header.app-header {grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto;gap:6px 10px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}
-    body > .app-header .header-title {grid-row:1;grid-column:1;align-self:center}
-    body > .app-header #portalAccount {grid-row:1;grid-column:2;gap:6px;justify-self:end}
-    body > .app-header #accountName {display:none}
-    body > .app-header #portalHeaderHome {width:75px;min-height:44px;padding:4px}
-    body > .app-header #signout {min-height:44px;padding:7px 9px}
-    body > .app-header #portalToolbar {grid-row:2;grid-column:1;justify-content:flex-start;gap:4px;flex-wrap:wrap}
-    body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:44px;min-height:44px}
-    body > .app-header #portalModuleJump {grid-row:2;grid-column:2;min-height:44px;max-width:100%;font-size:16px}
-    body > .app-header #portalToolbar #hrBackToGroup:not([hidden]) {flex-basis:100%;font-size:.77rem;min-height:44px}
-  }
-  @media (max-width:360px) {
-    body > .app-header #portalHeaderHome {width:60px}
-    body > .app-header #signout {padding-inline:7px;font-size:.75rem}
-    body > .app-header .header-title .portal-context {font-size:.78rem}
-    body > .app-header #portalModuleJump {width:124px;font-size:.8rem}
-  }
+ body > header.app-header {display:grid;grid-template-columns:max-content auto minmax(140px,1fr) auto;grid-template-rows:auto;align-items:center;gap:8px 12px;min-height:66px;padding:8px clamp(12px,1.5vw,22px);color:#edf5ff;background:#1c375c;border-bottom:2px solid #467cb5;box-shadow:0 3px 12px #091a3038;color-scheme:dark;overflow:visible}
+ body > .app-header .header-title {margin:0;min-width:0;padding:0;max-width:205px}
+ body > .app-header .header-title .portal-context {font-size:.98rem;font-weight:750;color:#fff;line-height:1.2}
+ body > .app-header .header-title strong {font-size:.76rem;color:#c8dbf3;font-weight:600;line-height:1.3;white-space:normal}
+ body > .app-header #portalToolbar {display:flex;align-items:center;justify-content:flex-start;gap:3px;width:auto;flex-wrap:wrap;min-width:0;border:0;margin:0;padding:0}
+ body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:38px;min-height:38px;height:38px;padding:0;border:1px solid #56779f;border-radius:7px;background:#254873;color:#e6f1ff}
+ body > .app-header #portalToolbar :is(#back,#forward,#refresh):hover:not(:disabled) {background:#345e90;border-color:#8eb6e4}
+ body > .app-header #portalToolbar :is(#back,#forward):disabled {opacity:.4}
+ body > .app-header #portalGlobalSearchForm {position:relative;display:flex;align-items:center;gap:0;margin:0;min-width:0;max-width:640px;width:100%;flex-wrap:nowrap;color:#edf5ff}
+ body > .app-header #portalGlobalSearch {min-height:40px;width:100%;min-width:0;padding:8px 10px;border:1px solid #6283ad;border-radius:8px 0 0 8px;background:#152e50;color:#fff;font-size:.9rem}
+ body > .app-header #portalGlobalSearch::placeholder {color:#bdd0e9}
+ body > .app-header #portalSearchSubmit {display:grid;place-items:center;flex:none;min-width:44px;min-height:40px;height:40px;padding:0;border:1px solid #6283ad;border-left:0;background:#2b5588;color:white;border-radius:0 8px 8px 0}
+ body > .app-header #portalSearchSubmit:hover {background:#3d6eaa}
+ body > .app-header #portalAccount {display:grid;grid-template-columns:minmax(0,auto) auto auto;align-items:center;justify-content:end;column-gap:8px;row-gap:3px;min-width:0}
+ body > .app-header #accountName {display:block;max-width:19ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e8f4ff;font-size:.82rem;font-weight:700;background:#2b4d77;border-radius:5px;padding:5px 7px}
+ body > .app-header #signout {display:inline-flex;align-items:center;min-width:0;min-height:38px;height:auto;white-space:nowrap;border:1px solid #6283ad;background:#254873;color:#fff;border-radius:7px;font-size:.82rem;font-weight:700;padding:7px 10px}
+ body > .app-header #signout:hover, body > .app-header #portalHeaderHome:hover {background:#345e90}
+ body > .app-header #portalHeaderHome {display:grid;place-items:center;min-width:0;min-height:38px;min-inline-size:0;width:86px;padding:4px 6px;border:0;border-radius:6px;background:transparent}
+ body > .app-header #portalHeaderHome img {width:100%;height:28px;object-fit:contain;display:block;filter:brightness(0) invert(1)}
+ body > .app-header #portalAccount .portal-build-stamp {grid-column:1/-1;justify-self:end;text-align:right;max-width:100%;font:650 .67rem/1.25 system-ui,sans-serif;color:#d0e3fa;background:transparent;padding:0;white-space:normal;overflow-wrap:anywhere}
+ body > .app-header #portalSearchResults {position:absolute;top:calc(100% + 7px);inset-inline-start:0;width:min(660px,calc(100vw - 30px));max-height:min(65dvh,540px);overflow:auto;overscroll-behavior:contain;z-index:50;padding:12px;background:#f3f7fc;border:1px solid #9ab3ce;border-radius:12px;box-shadow:0 15px 36px #091a3099;color:#163553;color-scheme:light}
+ #portalSearchResults :is(h2,p) {margin:0 0 7px;font-size:.85rem;color:#385775}
+ #portalSearchResults .portal-search-final {font-size:.76rem;color:#526b83;margin-top:8px}
+ #portalSearchResults .portal-search-group {display:grid;gap:4px;margin:7px 0 12px}
+ #portalSearchResults .portal-search-result {display:grid;gap:3px;text-align:left;width:100%;min-height:44px;padding:9px 10px;background:white;border:1px solid #dde7f1;border-radius:7px;text-decoration:none;color:#163553;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+ #portalSearchResults .portal-search-result:hover,#portalSearchResults .portal-search-result:focus-visible {background:#e5effb;border-color:#92b4d7}
+ #portalSearchResults .portal-search-result strong {font-size:.88rem}
+ #portalSearchResults .portal-search-result small {font-size:.72rem;color:#526b83}
+ body > .app-header :is(button,input,a):focus-visible {outline:2px solid #9cd6ff;outline-offset:2px}
+ @media (max-width:1200px) {
+  body > header.app-header {grid-template-columns:minmax(130px,1fr) minmax(0,2fr)!important;grid-template-rows:auto auto;gap:5px 9px;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left))}
+  body > .app-header .header-title {grid-row:1;grid-column:1;max-width:none}
+  body > .app-header #portalAccount {grid-row:1;grid-column:2;justify-self:end;max-width:100%;gap:3px 5px}
+  body > .app-header #portalToolbar {grid-row:2;grid-column:1;justify-content:flex-start;gap:3px;flex-wrap:wrap}
+  body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:40px;min-height:40px}
+  body > .app-header #portalGlobalSearchForm {grid-row:2;grid-column:2;max-width:none}
+  body > .app-header #portalGlobalSearch {font-size:16px;min-height:44px}
+  body > .app-header #portalSearchSubmit {min-height:44px}
+  body > .app-header #portalToolbar #hrBackToGroup:not([hidden]) {flex-basis:100%;font-size:.76rem;min-height:44px}
+  body > .app-header #portalSearchResults {inset-inline-start:auto;inset-inline-end:0}
+ }
+ @media (max-width:600px) {
+  body > header.app-header {grid-template-columns:132px minmax(0,1fr)!important}
+  body > .app-header #portalToolbar :is(#back,#forward,#refresh) {min-width:42px;min-height:44px}
+  body > .app-header #portalAccount {grid-template-columns:auto auto;justify-items:end;gap:2px 5px}
+  body > .app-header #accountName {grid-column:1/-1;justify-self:end;font-size:.74rem;padding:2px 5px;max-width:100%}
+  body.hr-workspace-active > .app-header #accountName {display:block}
+  body > .app-header #portalHeaderHome {width:64px;min-height:32px;padding:2px}
+  body > .app-header #signout {min-height:36px;padding:5px 7px;font-size:.75rem}
+  body > .app-header #portalAccount .portal-build-stamp {font-size:.59rem}
+  body > .app-header .header-title .portal-context {font-size:.84rem}
+  body > .app-header #portalGlobalSearch {padding-inline:7px}
+  body > .app-header #portalSearchSubmit {min-width:38px}
+  body > .app-header #portalSearchResults {position:fixed;top:calc(var(--portal-bar-height,140px) + 6px);left:10px;right:10px;width:auto;max-height:calc(100dvh - var(--portal-bar-height,140px) - var(--mobile-dock-height,66px) - 20px)}
+ }
 }
 </style>
 <a id="portalSkip" class="portal-skip" href="#view">Skip to content</a>
-<header class="app-header"><div class="header-title"><small class="portal-context">Triton Management Portal</small><strong id="portalPageTitle">Home</strong><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div><div class="toolbar" id="portalToolbar" role="group" aria-label="Page controls"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="forward" title="Forward" aria-label="Forward"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button id="refresh" title="Refresh" aria-label="Refresh"><svg class="portal-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><select id="portalModuleJump" aria-label="Find a portal module"><option value="">Find a module…</option></select><div id="portalAccount"><small id="accountName">Account</small><button type="button" id="signout">Sign out</button><button type="button" id="portalHeaderHome" aria-label="Triton Home" title="Triton Home"><img src="assets/triton-wordmark.png" alt="Triton Stone Group"></button></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="portalMobileTabs" aria-label="Mobile navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="assets/triton-wordmark.png" alt="Triton Stone Group"><img class="brand-globe" src="assets/triton-wordmark.png" alt="" aria-hidden="true"></div><h1>Triton Management Portal</h1><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view" tabindex="-1"></div></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
+<header class="app-header"><div class="header-title"><small class="portal-context">Triton Management Portal</small><strong id="portalPageTitle">Home</strong></div><div class="toolbar" id="portalToolbar" role="group" aria-label="Page controls"><button type="button" id="hrBackToGroup" hidden><span aria-hidden="true">← </span>Back to Triton Group</button><button id="back" title="Back" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button id="forward" title="Forward" aria-label="Forward"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button id="refresh" title="Refresh" aria-label="Refresh"><svg class="portal-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div><form id="portalGlobalSearchForm" role="search" aria-label="Search Triton Management Portal"><input id="portalGlobalSearch" type="search" placeholder="Search anything…" aria-label="Search people, vendors, documents and portal records" aria-controls="portalSearchResults" aria-expanded="false" autocomplete="off" maxlength="120"><button id="portalSearchSubmit" type="submit" aria-label="Search portal" title="Search portal"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button><div id="portalSearchResults" hidden role="region" aria-label="Portal search results"></div></form><div id="portalAccount"><small id="accountName">Account</small><button type="button" id="signout">Sign out</button><button type="button" id="portalHeaderHome" aria-label="Triton Home" title="Triton Home"><img src="assets/triton-wordmark.png" alt="Triton Stone Group"></button><time class="portal-build-stamp" id="portalBuildStamp" hidden></time></div></header><nav id="nav" aria-label="Portal navigation"></nav><nav id="portalMobileTabs" aria-label="Mobile navigation" hidden></nav><div id="login" class="login" hidden><div class="login-card"><div class="login-mark"><img style="filter:brightness(0) invert(1)!important" class="login-logo" src="assets/triton-wordmark.png" alt="Triton Stone Group"><img class="brand-globe" src="assets/triton-wordmark.png" alt="" aria-hidden="true"></div><h1>Triton Management Portal</h1><div id="signin"></div><span id="authStatus" role="status"></span><span id="authMessage" role="alert"></span></div></div><main class="portal-workspace"><div id="view" tabindex="-1"></div></main><script src="assets/pulse-presentation.js?v=sky261215"></script><script>const el = id => document.getElementById(id);
 const portalBar=document.querySelector('body > header.app-header');
 if(portalBar&&window.ResizeObserver)new ResizeObserver(()=>{
   document.documentElement.style.setProperty('--portal-bar-height',portalBar.offsetHeight+'px');
@@ -1386,7 +1401,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
   const config=operationModules[name];
   if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':name,config.description);
   const controls=node('div','','operations-controls');
-  const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);
+  const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);search.value=portalQueryFor(name==='Device Inventory'&&current==='Device Setup Queue'?'Device Setup Queue':name);
   const add=node('button','Add record','primary'),refresh=node('button','Refresh');
   controls.append(search,refresh,add);
   if(name==='Shipment Tracker'){const eta=node('button','Run ETA Update');eta.onclick=()=>go('Shipping ETA');controls.append(eta);}
@@ -1532,7 +1547,7 @@ async function renderContracts(view,signal,interactive=false){
    button(bar,'Connect Microsoft',()=>renderContracts(view,signal,true));return;
  }
  const stats=add(host,'div','','ct-row'),controls=add(host,'div','','ct-row');
- const q=add(controls,'input');q.type='search';q.placeholder='Ask about a vendor, renewal, price or cancellation';q.setAttribute('aria-label','Search contract documents');
+ const q=add(controls,'input');q.type='search';q.placeholder='Ask about a vendor, renewal, price or cancellation';q.setAttribute('aria-label','Search contract documents');q.value=portalQueryFor('Contract Management');
  const filter=add(controls,'select');filter.setAttribute('aria-label','Source folder');
  const mode=add(controls,'select');mode.setAttribute('aria-label','Document type');
  for(const n of ['All records','Agreement candidate','Supporting record','Review','Needs text review'])add(mode,'option',n);
@@ -1777,7 +1792,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=automation-center261216c',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(import(new URL('devices/roster.mjs?v=portal-search261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -1965,8 +1980,9 @@ function selectRoute() {
   resourceIndex = route === 'Onboarding' || route === 'HR: Employee Onboarding Resources' ? 1 : 0;
 }
 
-function go(name,params) {
+function go(name,params,searchTerm) {
   const destination = hrRoutes.has(current) ? hrResourceRoutes.get(name) ?? name : name;
+  portalDestinationQuery=searchTerm?{route:destination,term:searchTerm}:null;
   const url = new URL(routes.get(destination),portalRoot);
   if(params instanceof URLSearchParams)for(const [k,v] of params)url.searchParams.set(k,v);
   if (location.pathname !== url.pathname || location.search !== url.search) {
@@ -1981,6 +1997,7 @@ function go(name,params) {
 selectRoute();
 window.addEventListener('popstate',() => {
   position = history.state?.portalPosition ?? 0;
+  portalDestinationQuery=null;
   selectRoute();
   render();
 });
@@ -2887,7 +2904,7 @@ function render() {
   hrBackToGroup.hidden = !hrSection;
   hrBackToGroup.onclick = () => go('Dashboard');
   const heading = document.querySelector('.header-title .portal-context');
-  heading.textContent = hrSection ? 'Triton Stone HR Management Portal' : 'Triton Management Portal';
+  heading.textContent = 'Triton Management Portal';
   brand.onclick = () => {
     go(hrSection ? 'HR: Overview' : 'Dashboard');
     if (document.body.classList.contains('mobile-nav-open')) setMobileMenu(false);
@@ -2973,9 +2990,7 @@ function render() {
       ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Contract Management','Inventory'].map(navButton),
       groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'));
   }
-  const jump = el('portalModuleJump');
-  jump.replaceChildren(new Option('Find a module…',''), ...Array.from(nav.querySelectorAll('button[data-portal-route]'), button => new Option(button.lastElementChild.textContent, button.dataset.portalRoute)));
-  jump.onchange = () => { const route = jump.value; jump.value = ''; if (route) { go(route); el('view').focus({preventScroll:true}); } };
+  closePortalSearch();
   renderMobileTabs(hrSection, activeModule);
   el('back').disabled = position === 0;
   el('forward').disabled = position === furthestPosition;
@@ -3078,10 +3093,12 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=automation-center261216c', portalRoot))
+    import(new URL('devices/roster.mjs?v=portal-search261217', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
-        return mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, getWorkbookWriteToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
+        const term=portalQueryFor('Device Inventory');
+        await mountRoster(view, signal, {node, loadBranches:inventoryBranches, manageLocations,locationDocuments:target=>appendModuleDocuments(target,'Branch Directory',signal), getToken: getSharePointToken, getPersonalToken: operationsToken, getWorkbookWriteToken, account: microsoftAccount?.username, userId: microsoftAccount?.localAccountId});
+        if(!signal.aborted&&term){const input=view.querySelector('input[aria-label="Search inventory"]');if(input){input.value=term;input.dispatchEvent(new Event('input',{bubbles:true}));}}
       })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'IT Assets could not load. Refresh the portal to retry.')); });
   }
@@ -4089,6 +4106,186 @@ el('back').onclick=()=>history.back();
 el('forward').onclick=()=>history.forward();
 el('refresh').onclick=()=>{const url=new URL(location.href);url.searchParams.set('refresh',Date.now().toString());location.replace(url.href);};
 
+
+/* Portal-wide search: scoped to the signed-in account and existing read-only sources. */
+let portalDestinationQuery=null, portalSearchController=null, portalSearchDelay=null, portalSearchRun='';
+const portalSearchInput=el('portalGlobalSearch'),portalSearchForm=el('portalGlobalSearchForm'),portalSearchResults=el('portalSearchResults');
+function portalQueryFor(route){return portalDestinationQuery?.route===route?portalDestinationQuery.term:''}
+function closePortalSearch(clear=false){
+  clearTimeout(portalSearchDelay);portalSearchController?.abort();portalSearchController=null;portalSearchRun='';
+  portalSearchResults.hidden=true;portalSearchResults.replaceChildren();portalSearchInput.setAttribute('aria-expanded','false');
+  if(clear)portalSearchInput.value='';
+}
+function portalSearchOpen(route,term,params){
+  if(!routes.has(route)||!microsoftAccount||!el('login').hidden)return;
+  closePortalSearch();go(route,params,term);el('view').focus({preventScroll:true});
+}
+const searchModules=[
+ ['Dashboard','Home','dashboard overview main portal'],
+ ['Task Tracker','Task Tracker','tasks assigned priority due dates follow up work'],
+ ['Shipment Tracker','Shipment Tracker','shipment shipping delivery container freight carrier tracking speedship fedex ups eta'],
+ ['Purchasing','Purchasing','purchase orders po supplier vendor orders approvals'],
+ ['Shipping ETA','Shipping ETA','ocean insights project44 arrival containers eta'],
+ ['Contract Management','Contract Management','contracts agreement renewal expiration cancellation leases pricing vendors supplier fusion desk phones telephone nextiva sangoma adcom appdirect nexustek ringcentral bluenote at&t att compucom rock-it rockit crm sps stone profit systems stone profits nu technology'],
+ ['Device Inventory','Asset Management','assets computer device equipment laptop dell hp microsoft tablet ipad samsung phone imei serial service tag employee assignment desktop monitor mifi warranty lifecycle inventory'], 
+ ['Device Inventory','Branch Locations','location branch directory office warehouse address contact portsmouth raleigh baton rouge charlotte',{inventory:'locations'}],
+ ['Device Setup Queue','Device Setup Queue','setup staging enrollment workspace one vmware uem intune chromebook'],
+ ['Employee Onboarding & Offboarding','Onboarding & Offboarding','employee hire transition equipment training access onboarding offboarding'],
+ ['KnowBe4','KnowBe4','security awareness phishing training completion roster leaderboard'],
+ ['Inventory','Inventory','inventory stock products'],
+ ['Standard Operating Procedures','Reference Library','manuals procedures instructions how to documentation guide'],
+ ['Club Records','Equipment Manuals','manuals hardware setup device instructions'],
+ ['Files - Todd','Todd Files','personal work files documents'],
+ ['Todd Documents','Todd Documents','personal work documents'],
+ ['Accomplishments & Reviews','Accomplishments & Reviews','career accomplishments feedback performance review'],
+ ['My Certificates','My Certificates','certificate course training completion'],
+ ['HR: Overview','Triton HR','human resources people employees payroll benefits'],
+ ...hrSections.filter(section=>section!=='Overview').map(section=>['HR: '+section,section,'hr employee people '+section])
+];
+function portalSearchWords(value){
+ return (value.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(word=>!['the','a','an','to','of','in','for','and','show','me','find','about','where','is','what','are','how','can','i','our'].includes(word));
+}
+function portalSearchMatched(value,terms){
+ const lower=String(value||'').toLowerCase();
+ return terms.length&&terms.every(word=>lower.includes(word));
+}
+function portalResultGroup(title){
+ const group=node('div','','portal-search-group');
+ group.append(node('h2',title));portalSearchResults.append(group);return group;
+}
+function portalResult(parent,title,detail,action,url){
+ const item=node(url?'a':'button','','portal-search-result');
+ if(url){item.href=url;item.target='_blank';item.rel='noopener noreferrer';}
+ else{item.type='button';item.onclick=action}
+ item.append(node('strong',title),node('small',detail));parent.append(item);return item;
+}
+function portalSearchNavigation(term){
+ const terms=portalSearchWords(term),personal=microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com';
+ const privateRoutes=new Set(['Files - Todd','Todd Documents','Accomplishments & Reviews','My Certificates']);
+ const candidates=searchModules.filter(([route])=>routes.has(route)&&(!privateRoutes.has(route)||personal));
+ const matched=candidates.filter(([,title,keywords])=>portalSearchMatched(title+' '+keywords,terms));
+ const ranked=matched.map(m=>({m,score:portalSearchMatched(m[1],terms)?10:0})).sort((a,b)=>b.score-a.score).slice(0,8);
+ const group=portalResultGroup('Portal destinations');
+ for(const {m:[route,title,keywords,params]} of ranked){
+  const filter=route==='Contract Management'||route==='Device Inventory'||route==='Task Tracker'||route==='Purchasing'||route==='Shipment Tracker'||route==='Employee Onboarding & Offboarding'||route==='Device Setup Queue';
+  const isVendor=route==='Contract Management'&&!portalSearchMatched(title,terms);
+  const useFilter=filter&&(isVendor||!portalSearchMatched(title,terms))&&!params;
+  const target=route==='Device Inventory'&&useFilter?{inventory:'assets'}:params;
+  portalResult(group,isVendor?title+' · '+term:title,isVendor?'Search vendor and agreement records':'Open module'+(useFilter?' with this search':''),
+    ()=>portalSearchOpen(route,useFilter?term:'',target?new URLSearchParams(target):undefined));
+ }
+ if(!ranked.some(({m})=>m[0]==='Contract Management'))portalResult(group,'Search contracts for “'+term+'”','Contract Management · vendor, document and PDF search',()=>portalSearchOpen('Contract Management',term));
+ if(!ranked.some(({m})=>m[0]==='Device Inventory'))portalResult(group,'Search IT assets for “'+term+'”','Asset Management · employee, asset tag, model, serial, location',()=>portalSearchOpen('Device Inventory',term,new URLSearchParams({inventory:'assets'})));
+}
+function preparePortalSearch(){
+ const term=portalSearchInput.value.trim();closePortalSearch();
+ if(!term||!microsoftAccount||!el('login').hidden)return;
+ portalSearchResults.hidden=false;portalSearchInput.setAttribute('aria-expanded','true');
+ portalSearchNavigation(term);
+ const status=node('p',term.length<2?'Type at least two characters to search records.':'Searching connected sources…','portal-search-final');
+ status.id='portalSearchStatus';status.setAttribute('role','status');portalSearchResults.append(status);
+ if(term.length>=2)portalSearchDelay=setTimeout(()=>runPortalSearch(term),750);
+}
+async function runPortalSearch(term){
+ if(term!==portalSearchInput.value.trim()||!microsoftAccount||!el('login').hidden||term.length<2||portalSearchRun===term)return;
+ clearTimeout(portalSearchDelay);portalSearchController?.abort();
+ const controller=new AbortController(),signal=controller.signal,account=microsoftAccount;
+ portalSearchController=controller;portalSearchRun=term;
+ const active=()=>!signal.aborted&&account===microsoftAccount&&!portalSearchResults.hidden&&portalSearchInput.value.trim()===term&&el('login').hidden;
+ const status=el('portalSearchStatus');if(!status)return;
+ const failures=[],seen=new Set();let fileCount=0,recordCount=0,assetCount=0,limited=false;
+ const terms=portalSearchWords(term),base='https://graph.microsoft.com/v1.0';
+ const get=async(path,token)=>{
+  signal.throwIfAborted();if(!active())throw Error('Search ended');
+  const url=new URL(path.startsWith('/')?base+path:path);
+  if(url.origin!=='https://graph.microsoft.com')throw Error('Unexpected search source');
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+  if(!response.ok)throw Error('Source unavailable');
+  return response.json();
+ };
+ const query="'"+encodeURIComponent(term.replace(/'/g,"''")).replace(/'/g,'%27')+"'";
+ const fields='?$select=id,name,webUrl,folder,file,parentReference&$top=30';
+ function safeDocument(item,scope){
+  try{
+   const url=new URL(item.webUrl);
+   if(url.protocol!=='https:'||!['tritonstonela.sharepoint.com','tritonstonela-my.sharepoint.com'].includes(url.hostname))return null;
+   const path=decodeURIComponent(url.pathname);
+   if(scope==='IT'&&!/^\/sites\/IT\//i.test(path))return null;
+   if(scope==='Portal'&&!/\/Triton Management Portal\//i.test(path)&&!/\/Triton Management Portal\//i.test(item.parentReference?.path||''))return null;
+   if(/\/_System Administration(?:\/|$)/i.test(path))return null;
+   if(!item.file&&!item.folder)return null;
+   return url.href;
+  }catch{return null}
+ }
+ async function displayFiles(scope,endpoint,token){
+  const data=await get(endpoint+'/search(q='+query+')'+fields,token);if(!active())return;
+  let group=null;if(data['@odata.nextLink'])limited=true;
+  for(const item of data.value||[]){
+   const url=safeDocument(item,scope);if(!url||seen.has(url))continue;seen.add(url);
+   group??=portalResultGroup(scope==='IT'?'IT SharePoint documents & folders':'Private portal documents');
+   const path=(item.parentReference?.path||'').split('root:').pop()?.replaceAll('/',' / ').trim();
+   portalResult(group,item.name,(item.folder?'Folder':'Document')+' · '+(path||scope)+' · Open in SharePoint',null,url);fileCount++;
+  }
+ }
+ async function searchIT(){
+  try{
+   const token=await getSharePointToken(false);
+   const site=await get('/sites/tritonstonela.sharepoint.com:/sites/IT',token);
+   const drive=await get('/sites/'+encodeURIComponent(site.id)+'/drive',token);
+   await displayFiles('IT','/drives/'+encodeURIComponent(drive.id)+'/root',token);
+  }catch(e){if(!signal.aborted)failures.push('IT SharePoint')}
+ }
+ async function searchPersonal(){
+  try{
+   const token=await operationsToken();
+   const folder=await get('/me/drive/root:/Triton%20Management%20Portal',token);
+   await displayFiles('Portal','/me/drive/items/'+encodeURIComponent(folder.id),token);
+  }catch(e){if(!signal.aborted)failures.push('portal documents')}
+ }
+ async function searchOperations(){
+  const names=['Task Tracker','Purchasing','Shipment Tracker','Employee Onboarding & Offboarding','Device Inventory'];
+  let token;try{token=await operationsToken()}catch{if(!signal.aborted)failures.push('operational records');return}
+  const batches=await Promise.allSettled(names.map(async name=>({name,...await readOperations(name,token,signal)})));
+  if(!active())return;let group=null;
+  for(const [i,batch] of batches.entries()){
+   if(batch.status!=='fulfilled'){failures.push(names[i]);continue}
+   const {name,records}=batch.value;
+   const matches=records.filter(record=>portalSearchMatched(JSON.stringify(record.values),terms));
+   if(matches.length>8)limited=true;
+   for(const record of matches.slice(0,8)){
+    const title=record.values?.[operationModules[name].fields[0]]||'Record';
+    const detail=[name==='Device Inventory'?'Device Setup Queue':name,record.values?.Status,record.values?.['Due date']].filter(Boolean).join(' · ');
+    group??=portalResultGroup('Matching portal records');
+    portalResult(group,title,detail,()=>portalSearchOpen(name==='Device Inventory'?'Device Setup Queue':name,String(title)));recordCount++;
+   }
+  }
+ }
+ async function searchAssets(){
+  try{
+   const {searchFleet}=await import(new URL('devices/roster.mjs?v=portal-search261217',portalRoot));
+   const result=await searchFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},term,signal);
+   if(!active())return;
+   if(result.total>result.matches.length)limited=true;
+   if(result.matches.length){
+    const group=portalResultGroup('Matching IT assets');
+    for(const item of result.matches){portalResult(group,item.title,[item.person,item.location,item.category,result.source].filter(Boolean).join(' · '),()=>portalSearchOpen('Device Inventory',item.lookup,new URLSearchParams({inventory:'assets'})));assetCount++}
+   }
+  }catch(e){if(!signal.aborted)failures.push('IT asset inventory')}
+ }
+ await Promise.allSettled([searchIT(),searchPersonal(),searchOperations(),searchAssets()]);
+ if(!active())return;
+ status.remove();status.textContent=(fileCount+recordCount+assetCount?'Found '+fileCount+' document/folder, '+recordCount+' operational record and '+assetCount+' IT asset match'+(fileCount+recordCount+assetCount===1?'':'es')+'.':'No matching documents or records were returned. Try a shorter keyword or use a module above.')+(limited?' Showing the first matching results; refine your search for more.':'')+(failures.length?' Sources unavailable: '+[...new Set(failures)].join(', ')+'.':'')+' Use individual modules for supplementary records and unindexed PDF text.';
+ portalSearchResults.append(status);
+}
+portalSearchInput.addEventListener('input',preparePortalSearch);
+portalSearchInput.addEventListener('focus',()=>{if(portalSearchResults.hidden&&portalSearchInput.value.trim())preparePortalSearch()});
+portalSearchForm.addEventListener('submit',event=>{event.preventDefault();const term=portalSearchInput.value.trim();if(!term)return;if(portalSearchResults.hidden)preparePortalSearch();void runPortalSearch(term)});
+portalSearchForm.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){event.preventDefault();closePortalSearch();portalSearchInput.focus()}
+ if(event.key==='ArrowDown'&&event.target===portalSearchInput&&!portalSearchResults.hidden){event.preventDefault();portalSearchResults.querySelector('.portal-search-result')?.focus()}
+});
+document.addEventListener('pointerdown',event=>{if(!portalSearchForm.contains(event.target))closePortalSearch()});
+
 const sessionKey = 'triton.microsoft.session.v1';
 const sessionDuration = 15 * 60 * 1000;
 const workAccountFingerprint = '04fe7a9947de219071076e7653dc3bb33295a683d3cbe94ac62550ec9bbdda10';
@@ -4119,6 +4316,8 @@ async function approvedAccount(account) {
 
 function endSession(message = '') {
   contractTextCache.clear();
+  closePortalSearch(true);
+  portalDestinationQuery=null;
   window.dispatchEvent(new Event('triton-session-ended'));
   clearTimeout(sessionTimer);
   sessionExpires = 0;
@@ -4142,7 +4341,7 @@ function startSession(account, expires) {
     try{localStorage.removeItem('triton.accounts.vault.v1')}catch{console.warn('Unable to remove retired portal data from this browser.')}
   }
   sessionExpires = expires;
-  el('accountName').textContent = account.name || account.username;
+  el('accountName').textContent = account.username.toLowerCase()==='thumphrey@tritonstone.com'?'Todd Humphrey':account.name || account.username;
   el('accountName').title = account.username;
   el('portalAccount').title = account.name || account.username;
   el('authMessage').textContent = '';
@@ -4151,7 +4350,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=automation-center261216c',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=portal-search261217',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
