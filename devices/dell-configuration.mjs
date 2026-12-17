@@ -1,19 +1,3 @@
-export const dellSummary = {
-  'Model': 'Dell OptiPlex 3080 Micro',
-  'Service tag': '7FM6WC3',
-  'Express service code': '16181742387',
-  'Processor': 'Intel Core i5-10500T, 6 cores, 12 threads, 2.3–3.8 GHz, 12 MB cache, 35 W',
-  'Factory memory': '8 GB DDR4, 1 × 8 GB, part HYXPX',
-  'Factory storage': '256 GB Toshiba BG4 PCIe SSD, part FWJTG; no second HDD',
-  'Factory wireless': 'No Wi-Fi / Bluetooth card supplied (R2WTD)',
-  'Factory adapter': '65 W Liteon, 4.5 mm barrel connector, part MGJN9',
-  'Factory power cord': 'US 110 V, 6 ft, 3-wire, part K2490',
-  'Factory OS': 'Windows 10 Pro 64-bit; English/French/Spanish installation components',
-  'Factory speaker': 'Internal speaker assembly VWX60',
-  'Factory cooling': '35 W heatsink/blower W77JN; SSD thermal plate 29GP9',
-  'Factory peripherals': 'Keyboard, mouse and stand omitted'
-};
-
 const manualRoot = 'https://www.dell.com/support/manuals/en-us/optiplex-3080-micro/optiplex3080_micro_specs/';
 const sections = [
   ['USB and external connections', 'ports-and-connectors?guid=guid-8cecb1fe-2dec-44f4-9c25-a771c75b8d8b&lang=en-us', [
@@ -29,19 +13,19 @@ const sections = [
     ['Adapter input', '100–240 V AC, 50–60 Hz, maximum 1.5 A'],
     ['Adapter temperatures', 'Operating 0–40°C; storage −40–70°C'],
     ['Power consumption', '65 W is the adapter rating. Actual consumption varies with workload and attached devices.'],
-    ['Battery', 'System board has a coin-cell battery. Dell’s captured service-tag parts list does not identify its replacement part or chemistry. Verify the installed battery before ordering.'],
+    ['Battery', 'System board has a coin-cell battery. Verify the installed battery before ordering.'],
     ['Operating power', 'External AC adapter supplies the computer; the coin cell retains clock / firmware settings.']
   ]],
   ['Memory and expansion', 'memory?guid=guid-f806e6f5-3400-4366-90f0-4ca5c3361116&lang=en-us', [
-    ['Memory slots', '2 DDR4 SODIMM slots; factory record lists one installed module'],
+    ['Memory slots', '2 DDR4 SODIMM slots'],
     ['Memory capacity', '4–64 GB, with 4 / 8 / 16 / 32 GB modules'],
-    ['Memory speed', '2666 MHz for this i5 platform; factory module description uses 2667'],
+    ['Memory speed', '2666 MHz supported on relevant i5 configurations'],
     ['Supported combinations', '1×4, 2×4, 1×8, 2×8, 1×16, 2×16, 1×32, 2×32 GB'],
     ['Matched modules', 'Dell recommends matching size, speed and technology for paired operation']
   ]],
   ['Networking', 'communications?guid=guid-25120817-dddf-4aed-baf6-cd32f9074c86&lang=en-us', [
     ['Ethernet controller', 'Realtek RTL8111HSD-CG, 10/100/1000 Mbps'],
-    ['Wireless installed at factory', 'None'],
+    
     ['Platform wireless options', 'Qualcomm QCA61x4A, Intel AX200 or Intel 3165; optional cards with 2.4 / 5 GHz support'],
     ['Platform Bluetooth options', 'QCA61x4A 5.0; AX200 5.1; Intel 3165 4.2. These describe optional modules, not this factory build.']
   ]],
@@ -53,9 +37,9 @@ const sections = [
     ['Primary drive', 'M.2 SSD when fitted; otherwise SATA drive']
   ]],
   ['Graphics and audio', 'audio-and-speaker?guid=guid-dcebbeae-f1e3-4418-8697-a69da85d428a&lang=en-us', [
-    ['Graphics', 'Intel UHD Graphics 630 with shared system memory, as specified for i5-10500T in Dell’s processor table'],
+    ['Graphics', 'Intel UHD Graphics options vary by processor'],
     ['Audio controller', 'Realtek ALC3246, 4-channel HD audio, 24-bit DAC / ADC, Intel HDA interface'],
-    ['Internal speaker', 'Factory speaker supplied; platform amplifier 2 W Class D, 2 W average / 2.5 W peak'],
+    ['Internal speaker', 'Platform amplifier 2 W Class D, 2 W average / 2.5 W peak'],
     ['Built-in microphone / subwoofer', 'Unsupported']
   ]],
   ['Chassis and system board', 'chipset?guid=guid-a9cbd1bf-175c-420a-b47d-4228a9342322&lang=en-us', [
@@ -76,7 +60,8 @@ const sections = [
 
 ];
 
-export function openDellConfiguration(node, ui) {
+export function openDellConfiguration(node, ui, record) {
+  if (!record || !/^[a-z0-9]{7}$/i.test(record.serviceTag || '') || !record.summary || typeof record.factoryText !== 'string') return;
   const dialog = node('dialog', '', 'dell-configuration');
   const close = node('button', 'Close');
   const print = node('button', 'Print configuration');
@@ -85,7 +70,7 @@ export function openDellConfiguration(node, ui) {
   dialog.addEventListener('close', () => dialog.remove());
   const actions = node('div', '', 'mdl-actions');
   actions.append(print, close);
-  dialog.append(actions, node('h1', 'Dell OptiPlex 3080 Micro'), node('p', 'Service tag 7FM6WC3 · Express service code 16181742387 · Checked December 15, 2026'));
+  dialog.append(actions, node('h1', record.model), node('p', `Service tag ${record.serviceTag} · Express service code ${record.expressServiceCode} · Checked ${record.checked}`));
   dialog.append(node('p', 'Factory-installed components and model specifications are labeled below. Current hardware and warranty dates are unverified.'));
   const addTable = (heading, rows, source) => {
     const section = node('details', '', 'it-panel');section.open=heading==='Factory configuration';
@@ -108,8 +93,8 @@ export function openDellConfiguration(node, ui) {
     }
     dialog.append(section);
   };
-  const support = 'https://www.dell.com/support/home/en-us/product-support/servicetag/7FM6WC3/overview';
-  addTable('Factory configuration', Object.entries(dellSummary), support);
+  const support = 'https://www.dell.com/support/home/en-us/product-support/servicetag/'+encodeURIComponent(record.serviceTag)+'/overview';
+  addTable('Factory configuration', Object.entries(record.summary), support);
   for (const [heading, path, rows] of sections) addTable(heading, rows, path ? manualRoot + path : support);
   const parts = node('details', '', 'it-panel');
   parts.append(node('summary', 'Original part numbers & quantities · repair reference'));
@@ -120,7 +105,7 @@ export function openDellConfiguration(node, ui) {
   for (const [label, href] of [
     ['Dell support', support],
     ['Setup and specifications', 'https://dl.dell.com/content/manual40950501-optiplex-3080-micro-setup-and-specifications.pdf?language=en-us'],
-    ['Manuals and repair guides', 'https://www.dell.com/support/product-details/en-us/servicetag/7FM6WC3/resources/manuals']
+    ['Manuals and repair guides', 'https://www.dell.com/support/product-details/en-us/servicetag/'+encodeURIComponent(record.serviceTag)+'/resources/manuals']
   ]) {
     const a = node('a', label);
     a.href = href;
@@ -131,14 +116,9 @@ export function openDellConfiguration(node, ui) {
   dialog.append(links);
   ui.append(dialog);
   dialog.showModal();
-  fetch(new URL('./dell-7FM6WC3.json', import.meta.url))
-    .then(response => {
-      if (!response.ok) throw Error('Dell parts record could not load.');
-      return response.json();
-    })
-    .then(data => {
+  try {
       status.remove();
-      const groups = data.factoryText.split(/\n(?=[A-Z0-9]{5} : )/).slice(1);
+      const groups = record.factoryText.split(/\n(?=[A-Z0-9]{5} : )/).slice(1);
       for (const text of groups) {
         const lines = text.split('\n');
         const details = node('details');
@@ -156,6 +136,5 @@ export function openDellConfiguration(node, ui) {
         details.append(table);
         parts.append(details);
       }
-    })
-    .catch(error => { status.textContent = error.message; });
+  } catch(error) { status.textContent = 'Dell parts record could not be displayed.'; }
 }

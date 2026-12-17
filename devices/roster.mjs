@@ -3,7 +3,7 @@ import {snapshot,serviceEnd,presentDell} from './dell-snapshot.mjs';
 import {monthlyExports, sharePointArchive} from '../knowbe4/history.mjs?v=2';
 import {extractRows} from '../knowbe4/report.mjs?v=4';
 import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
-import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-2';
+import {openDellConfiguration} from './dell-configuration.mjs?v=private261217';
 import {
   mergeAssets,
   filterAssets, assetMatcher,
@@ -642,7 +642,9 @@ export async function mountRoster(view, signal, {
     sourceNotes = [],
     driveRoot, attSource = null,
     attToken = null,
-    factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}},
+    factory = {},
+    dellReference = null,
+    referenceSample = null,
     factoryEtag = null,
     factoryReady = false,
     attEtag = null,
@@ -858,6 +860,28 @@ export async function mountRoster(view, signal, {
   let dellData=null;
   const fromDell=r=>dellTag(r)?dellData?.records.get(r.serial.toUpperCase()):undefined;
   const hasSpec=r=>Boolean(fromDell(r)||factory[compact(r.serial)]);
+  async function loadDellReference(token){
+    dellReference=null;
+    if(referenceSample){referenceSample.disabled=true;referenceSample.textContent='Dell reference · loading from SharePoint'}
+    try {
+      const res=await graph(sharedPath('Dell Sync')+'/dell-reference.json',token);
+      if(!res.ok)throw Error('Dell reference unavailable');
+      const url=new URL((await res.json())['@microsoft.graph.downloadUrl']);
+      if(url.protocol!=='https:'||!url.hostname.endsWith('.sharepoint.com'))throw Error('Unexpected download location');
+      const reply=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!reply.ok)throw Error('Dell reference unavailable');
+      const record=await reply.json();
+      if(!/^[a-z0-9]{7}$/i.test(record.serviceTag||'')||typeof record.model!=='string'||typeof record.factoryText!=='string'||!record.summary||typeof record.summary!=='object'||Array.isArray(record.summary))throw Error('Invalid Dell reference');
+      signal.throwIfAborted();
+      dellReference=record;
+      const key=compact(record.serviceTag);
+      if(!factory[key])factory[key]={values:record.summary,importedAt:record.checked,source:'Protected Dell reference'};
+      if(referenceSample){referenceSample.disabled=false;referenceSample.textContent=record.model+' · '+record.serviceTag}
+    } catch {
+      if(referenceSample)referenceSample.textContent='Dell reference unavailable · check SharePoint';
+      if(!signal.aborted)sourceNotes.push('Protected Dell reference unavailable');
+    }
+  }
   async function loadDell(token){
     try{
       const res=await graph(sharedPath('Dell Sync')+'/dell-snapshot.json',token);
@@ -2134,9 +2158,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         if(apiRecord)presentDell(content,apiRecord,dellData,node,detailsGroup);
         if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p',spec.source+' · '+spec.importedAt))}
         else if(!apiRecord)content.append(node('p','Factory specifications have not been imported for this service tag.'));
-        if(compact(record.serial)==='7fm6wc3'){
+        if(dellReference&&compact(record.serial)===compact(dellReference.serviceTag)){
           const full=node('button','View factory record');full.type='button';
-          full.onclick=()=>openDellConfiguration(node,ui);content.append(full);
+          full.onclick=()=>openDellConfiguration(node,ui,dellReference);content.append(full);
         }
         const a=node('a','Open Dell support for '+record.serial);
         a.href='https://www.dell.com/support/home/en-us/product-support/servicetag/'+encodeURIComponent(record.serial)+'/overview';a.target='_blank';a.rel='noopener noreferrer';
@@ -2388,8 +2412,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
   factorySection.append(factoryFile, factoryStatus, saveFactory);
   if(admin){
     const batch=node('div','','it-panel');
-    const sample=node('button','OptiPlex 3080 Micro · 7FM6WC3');
-    sample.onclick=()=>openDellConfiguration(node,ui);
+    const sample=node('button','Dell reference · loading from SharePoint');
+    referenceSample=sample; sample.disabled=true;
+    sample.onclick=()=>{if(dellReference)openDellConfiguration(node,ui,dellReference)};
     batch.append(node('h2','Dell reference record'),node('p','Original example. Only exact service tag matches count toward fleet coverage.'),sample,node('h2','Warranty lookup batches'),node('p','Copy up to 100 distinct tags for each Dell lookup. Import a file with Service Tag and Warranty End Date (YYYY-MM-DD). Include additional factory columns when available.'));
     const batches=node('div','','mdl-actions');batch.append(batches);sources.append(batch,factorySection);
     const showBatches=()=>{
@@ -2454,7 +2479,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if (!download.ok) throw Error('Shared specifications download failed.');
       const data = await download.json();
       if (!data.specifications || typeof data.specifications !== 'object') throw Error('Shared specifications file is invalid.');
-      factory = {'7fm6wc3': {values: dellSummary, importedAt: '2026-12-15', source: 'Dell service-tag record'}, ...data.specifications};
+      factory = {...data.specifications};
       factoryEtag = metadata.eTag;
       factoryReady = true;
       factoryStatus.textContent = Object.keys(factory).length + ' saved factory configurations loaded.';
@@ -2517,6 +2542,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         else await checkSnapshot();
       };
       await Promise.all([enrich(),loadFactory(),loadDell(token)]);
+      await loadDellReference(token);
       signal.throwIfAborted();
       loading=false;
       rebuild();
