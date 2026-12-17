@@ -1095,7 +1095,7 @@ const operationModules = {
   'Shipment Tracker': {path:'shipments/',icon:'▱',description:'Containers, arrival dates, and shipment follow-ups.',fields:['Container','Carrier','Status','Due date','Owner','Notes'],statuses:['Booked','In transit','Arrived','Delivered']},
   'Task Tracker': {path:'tasks/',icon:'✓',description:'Priorities, deadlines, and assigned work.',fields:['Task','Assigned to','Status','Due date','Priority','Notes'],statuses:['Open','In progress','Waiting','Completed']},
   'Device Inventory': {path:'devices/',icon:'▧',description:'Equipment assignments, available devices, and setup work.',fields:['Asset tag','Device / model','Status','Assigned to','Branch','Notes'],statuses:['Available','Awaiting setup','Assigned','Repair','Retired']},
-  'Employee Onboarding & Offboarding': {path:'employee-lifecycle/',icon:'☷',description:'Track equipment, access, and employee transitions.',fields:['Employee','Transition','Status','Due date','Owner','Notes'],statuses:['Not started','In progress','Completed'],checklist:['Accounts and access','Equipment issued or returned','Required documents','Manager confirmation']},
+  'Employee Onboarding & Offboarding': {path:'employee-lifecycle/',icon:'☷',label:'Employee Setup',description:'Track equipment, access, and employee transitions.',fields:['Employee','Transition','Status','Due date','Owner','Notes'],statuses:['Not started','In progress','Completed'],checklist:['Accounts and access','Equipment issued or returned','Required documents','Manager confirmation']},
   'Branch Directory': {path:'branches/',icon:'⌂',description:'Locations, branch contacts, and delivery details.',fields:['Branch','Contact','Email','Phone','Address','Notes'],statuses:[]},
   'Standard Operating Procedures': {path:'procedures/',icon:'▤',description:'Searchable instructions for recurring work.',fields:['Procedure','Category','Owner','Review date','Instructions'],statuses:[]}
 };
@@ -1410,7 +1410,7 @@ function renderSpeedShip(panel, signal) {
 
 async function renderOperations(view,name,signal,{showHero = true} = {}) {
   const config=operationModules[name];
-  if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':name,config.description);
+  if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':config.label||name,config.description);
   const controls=node('div','','operations-controls');
   const search=document.createElement('input');search.type='search';search.placeholder='Search '+name.toLowerCase();search.setAttribute('aria-label','Search '+name);search.value=portalQueryFor(name==='Device Inventory'&&current==='Device Setup Queue'?'Device Setup Queue':name);
   const add=node('button','Add record','primary'),refresh=node('button','Refresh');
@@ -3058,7 +3058,7 @@ function render() {
     return tile;
   }
   function navButton(name) {
-    const label = {'Employee Onboarding & Offboarding':'Onboarding & Offboarding','Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
+    const label = {'Employee Onboarding & Offboarding':'Employee Setup','Standard Operating Procedures':'Reference Library', 'Files - Todd':'Todd Files'}[name] || name;
     const glyph = {Dashboard:'⌂', 'Triton Pulse':'✦', 'Asset Management':'▧', 'Employee Onboarding & Offboarding':'☷', 'Files - Todd':'▧','Employee Resources':'☷','Standard Operating Procedures':'▤'}[name] || operationModules[name]?.icon;
     const button = node('button', '', name === 'Dashboard' ? 'nav-home' : 'nav-module');
     button.dataset.portalRoute = name;
@@ -3226,6 +3226,24 @@ function render() {
       .catch(error => { if (!signal.aborted) view.append(node('p', 'Outbound Mail could not load. ' + error.message)); });
   }
   else if(current==='Shipment Tracker') renderShipmentTracker(view,resourceRequest.signal);
+  else if(current==='Employee Onboarding & Offboarding') {
+    const signal=resourceRequest.signal, key=current;
+    import(new URL('employee-lifecycle/setup.mjs?v=20261217a',portalRoot))
+      .then(({mountEmployeeSetup})=>{if(signal.aborted)return;mountEmployeeSetup(view,signal,{
+        node,initialTab:portalQueryFor(key)?'Transition Records':'New Hires',renderRecords:(target,childSignal)=>renderOperations(target,key,childSignal,{showHero:false}),
+        loadPrivateTemplates:async()=>listPrivateFolderDocuments(['Employee Onboarding & Offboarding'],await operationsToken(),signal,0,/\.xlsx$/i),
+        readPrivateTemplate:async file=>{
+          const token=await operationsToken();
+          const response=await fetch('https://graph.microsoft.com/v1.0/me/drive/items/'+encodeURIComponent(file.id),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+          if(!response.ok)throw Error('Could not open private workbook.');
+          const meta=await response.json();
+          if(!meta['@microsoft.graph.downloadUrl'])throw Error('Workbook download is not available.');
+          const download=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
+          if(!download.ok)throw Error('Could not download workbook.');
+          return download.arrayBuffer();
+        },openAssets:()=>go('Asset Management')
+      });}).catch(error=>{if(!signal.aborted)view.append(node('p','Employee Setup could not load. '+error.message));});
+  }
   else if(operationModules[current]) void renderOperations(view,current,resourceRequest.signal);
   else {
     view.append(node('h1','Employee Resources'));
@@ -4243,7 +4261,7 @@ const searchModules=[
  ['Device Inventory','Asset Management','assets computer device equipment laptop dell hp microsoft tablet ipad samsung phone imei serial service tag employee assignment desktop monitor mifi warranty lifecycle inventory'], 
  ['Device Inventory','Branch Locations','location branch directory office warehouse address contact portsmouth raleigh baton rouge charlotte',{inventory:'locations'}],
  ['Device Setup Queue','Device Setup Queue','setup staging enrollment workspace one vmware uem intune chromebook'],
- ['Employee Onboarding & Offboarding','Onboarding & Offboarding','employee hire transition equipment training access onboarding offboarding'],
+ ['Employee Onboarding & Offboarding','Employee Setup','employee hire transition equipment training access onboarding offboarding'],
  ['KnowBe4','KnowBe4','security awareness phishing training completion roster leaderboard'],
  ['Inventory','Inventory','inventory stock products'],
  ['Standard Operating Procedures','Reference Library','manuals procedures instructions how to documentation guide'],
@@ -4673,7 +4691,7 @@ updateTritonActivity();
     "Branch Directory": "Look up branch locations, contacts, addresses, and directions.",
     "Reference Library": "Open equipment manuals, setup guides, and step-by-step work procedures.",
     "Asset Management": "View IT assets, locations and lifecycle reports.",
-    "Onboarding & Offboarding": "Open employee transition checklists.",
+    "Employee Setup": "Open employee transition checklists.",
     "Todd Files": "Open your private documents and training certificates."
   };
   const selector = "button:not(.brand)";
