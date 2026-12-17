@@ -2587,3 +2587,55 @@ export async function homeFleet(settings,signal){
     locations:new Set(assets.map(r=>r.location).filter(Boolean)).size,readAt,
     families:[...families].sort((a,b)=>b[1]-a[1])};
 }
+
+
+// Read-only portal search. Use the same inventory sources, normalization and session boundaries as IT Assets.
+let fleetSearchCache=null;
+if(typeof window!=='undefined')window.addEventListener('triton-session-ended',()=>{fleetSearchCache=null});
+export async function searchFleet(settings,query,signal){
+  const owner=settings.userId+':'+fold(settings.account);
+  if(!settings.userId||!settings.account||!String(query).trim())return {matches:[],total:0};
+  signal.throwIfAborted();
+  let items,source;
+  if(lastInventory?.owner===owner&&Date.now()-lastInventory.time<60000){
+    items=lastInventory.items;source='Current inventory view';
+  }else if(fleetSearchCache?.owner===owner&&Date.now()-fleetSearchCache.time<60000){
+    items=fleetSearchCache.items;source='Primary inventory workbook';
+  }else{
+    const warmed=takeWarm(owner);
+    const result=await (warmed?warmed.catch(()=>settings.getToken(false).then(token=>workbookClient(signal).readPrimary(token))):settings.getToken(false).then(token=>workbookClient(signal).readPrimary(token)));
+    signal.throwIfAborted();
+    const tabs=result.next;
+    items=mergeAssets(tabs.filter(t=>activeSheets.has(fold(t.name))).flatMap(t=>t.records).filter(isAssetSource));
+    const admin=fold(settings.account)==='thumphrey@tritonstone.com';
+    const hardware=['tag','serial','imei','manufacturer','type','model','touch','os','device','warranty','dueYear','price'],assignment=['person','location'];
+    const allowed=admin?[...assignment,...hardware]:assignment;
+    const edits=Object.create(null);
+    for(const [asset,fields] of (tabs.find(t=>t.name===portalSheet)?.changes||[]).slice(1)){
+      const change=JSON.parse(fields);
+      if(!asset||!change||typeof change!=='object'||Array.isArray(change))throw Error('Invalid inventory changes');
+      edits[asset]={...edits[asset],...change};
+    }
+    const keys=items.map(r=>['serial','imei','tag','device'].filter(k=>valid(r[k])&&!/contact|guest|warehouse|reception/i.test(r[k])).map(k=>k+'='+compact(r[k])).join('|')||(admin?'review:'+r.sources.map(s=>[s.sheet,s.row,get(s,'device name'),get(s,'name'),get(s,'location')].join(':')).join('|'):''));
+    items.forEach((r,i)=>{
+      if(/^macbook\b/i.test(r.model))r.type='Laptop';
+      const key=keys[i]&&keys.indexOf(keys[i])===keys.lastIndexOf(keys[i])?keys[i]:'';
+      if(key&&edits[key]){
+        for(const k of allowed)if(typeof edits[key][k]==='string')r[k]=edits[key][k];
+        r.title=r.device||r.model||r.type;
+        r.identifiers=[r.tag,r.serial,r.imei,r.device].filter(valid).map(compact);
+        r.search=fold([...hardware,...assignment].map(k=>r[k]).join(' '));
+      }
+      describeAsset(r);
+      const number=displayPhone(r.phone);
+      if(number)r.search+=' '+number+' '+number.replace(/\D/g,'');
+    });
+    fleetSearchCache={owner,time:Date.now(),items};source='Primary inventory workbook';
+  }
+  signal.throwIfAborted();
+  const matches=findRecords(items,query,'','');
+  return {total:matches.length,source,matches:matches.slice(0,10).map(r=>({
+    title:r.model||r.device||r.type||'IT asset',person:valid(r.person)?r.person:'',location:valid(r.location)?r.location:'',
+    category:r.category||r.type||'',lookup:[r.tag,r.serial,r.device].find(v=>valid(v)&&!/contact|guest|warehouse|reception/i.test(v))||query
+  }))};
+}
