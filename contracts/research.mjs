@@ -26,7 +26,7 @@ export function docTitle(f){
  return n||f.name;
 }
 export const topics=[
- {label:'Service levels / SLA',words:['sla','slas','service level','service levels','service level agreement','uptime','availability','downtime','service credit','response time','resolution time','service guarantee']},
+ {label:'Service levels / SLA',words:['sla','slas','service level','service levels','service level agreement','uptime','availability','downtime','service credit','response time','resolution time','service guarantee','slo','outage','outages','mttr','mean time to restore','network availability','unavailability','repair time']},
  {label:'Renewal',words:['renew','renewal','renews','auto renewal','automatic renewal','automatically renew','renewal term','extension','rollover']},
  {label:'Termination / notice',words:['cancel','cancellation','terminate','termination','notice','notice period','early termination','nonrenewal','non renewal']},
  {label:'Pricing & fees',words:['cost','costs','price','pricing','charges','charge','fee','fees','payment','payments','monthly','annual','annually','rate','rates','recurring','spend','spending']},
@@ -37,7 +37,7 @@ export const topics=[
 ];
 const stop=new Set('how much when what where does do the a our we can for in to is are and of my us on with have will it about from show me which by any please if should would find search tell contract contracts agreement agreements document documents file files vendor information their they this there I need know whether'.toLowerCase().split(' '));
 const distance=(a,b)=>{let prev=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const row=[i];for(let j=1;j<=b.length;j++)row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=row}return prev[b.length]};
-const fuzzy=(a,b)=>a===b||(a.length>=5&&b.length>=5&&Math.abs(a.length-b.length)<=2&&distance(a,b)<=(a.length>=7?2:1));
+const fuzzy=(a,b)=>a===b||((a==='agcon'&&b==='adcom')||(a==='adcom'&&b==='agcon'))||(a.length>=5&&b.length>=5&&Math.abs(a.length-b.length)<=2&&distance(a,b)<=(a.length>=7?2:1));
 const has=(hay,term)=>(' '+normalize(hay)+' ').includes(' '+normalize(term)+' ');
 function vendorHit(v,t){return words(vendorLabel(v)).some(w=>fuzzy(t,w))||has(v,t)}
 const topicMatch=t=>topics.find(topic=>topic.words.some(w=>w===t));
@@ -63,31 +63,53 @@ export function queryPlan(input,files,vendor=''){
  return {input,sets,scope,vendorTerms,hasQuery:!!normalized,labels:sets.filter(s=>s.concept).map(s=>s.label)};
 }
 function pageLabel(page){return page.source==='word'?'Word section '+page.num:'PDF page '+page.num}
-function sectionName(block,prior){
- const t=String(block.text||'').trim();
- if(block.isHeading&&t.length<130)return t;
- const m=t.match(/^(?:(?:section|article)\s+\d+(?:\.\d+)*[.:]?\s+.{1,65}|\d+(?:\.\d+)+[.)]?\s+[A-Z][^.]{1,55})/i);
- return m&&t.length<150?m[0]:prior;
+const cleanHeading=t=>String(t||'').trim();
+const structural=/^(?:article|section|exhibit|schedule|appendix|attachment|certificate of completion)\s+(?:[a-z0-9]+)?(?:\b|$)/i;
+const titleLike=/^(?:[A-Z][A-Za-z0-9 &.’'-]{0,45}\s+)?(?:master services? agreement|service agreement|service level agreement|statement of work|request for proposals?|terms and conditions|signature page|certificate of completion)\s*(?:\([A-Za-z]{2,6}\))?$/i;
+const credible=t=>t.length<=120&&!/\$\s*\d|\b\d{5}\b|\b(?:street|road|avenue|blvd|river rd)\b/i.test(t)&&(structural.test(t)||titleLike.test(t)||/^\d{1,2}(?:\.\d{1,2})+[.)]?\s+[A-Z]/.test(t));
+export function parseContractPage(num,lines,readPdfPage){
+ const head=lines.find(l=>credible(cleanHeading(l.text)));
+ const heading=head?.text||'Page '+num;
+ const parsed=readPdfPage(num,lines,new Set(head?[heading.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')]:[]));
+ return {...parsed,num,source:'pdf',label:heading,heading};
 }
+function clauseTitle(t){
+ const prefix=t.match(/^(?:section|article)\s+(\d{1,2}(?:\.\d{1,2})*)[.:]?\s*(.{0,85})/i);
+ if(prefix)return ('Section '+prefix[1]+(prefix[2]?' '+prefix[2].split(/(?<=[a-z])\.\s/)[0]:'')).trim();
+ const nested=t.match(/^(\d{1,2}(?:\.\d{1,2})+|\d{1,2}[.)])\s+([A-Z][^.\n:;]{1,80})(?:[.:;]|\s*$)/);
+ return nested?'Section '+nested[1].replace(/[.)]$/,'')+' · '+nested[2].trim():'';
+}
+const passageCache=new WeakMap();
 export function passages(pages){
- const output=[];let section='';
- for(const page of pages||[]){
-  if(page.source==='word')section=page.label||'';
+ if(!Array.isArray(pages))return [];
+ if(passageCache.has(pages))return passageCache.get(pages);
+ const output=[];let context='',section='';
+ for(const page of pages){
+  if(page.source==='word'){context=page.label||'';section=''}
   const blocks=page.blocks?.length?page.blocks:[{text:page.text||'',isHeading:false}];let para=0;
   for(const [index,b] of blocks.entries()){
    if(!b.text?.trim())continue;
-   section=sectionName(b,section);
+   const t=cleanHeading(b.text),clause=clauseTitle(t);
+   if(credible(t)&&/^(?:exhibit|schedule|appendix|attachment)\b/i.test(t)){context=t;section=''}
+   else if(clause){section=clause}
+   else if(credible(t)&&titleLike.test(t)){if(!context||!/^exhibit|^schedule|^appendix|^attachment/i.test(context))context=t;section=''}
+   else if(b.isHeading&&credible(t)&&!clause){section=t}
    if(!b.isHeading)para++;
-   output.push({text:b.text,heading:!!b.isHeading,num:page.num,source:page.source||'pdf',block:index,section,paragraph:b.isHeading?null:para,ref:pageLabel(page)+(section?' · '+section:'')+(!b.isHeading?' · extracted paragraph '+para:'')});
+   const location=[context,section].filter(Boolean).join(' · ');
+   output.push({text:b.text,heading:!!b.isHeading,num:page.num,source:page.source||'pdf',block:index,section:location,paragraph:b.isHeading?null:para,ref:pageLabel(page)+(location?' · '+location:'')+(!b.isHeading?' · extracted paragraph '+para:'')});
   }
  }
+ passageCache.set(pages,output);
  return output;
 }
-const termMatch=(hay,set)=>set.terms.some(t=>has(hay,t));
+const termMatch=(hay,set)=>{const normalized=' '+normalize(hay)+' ';return set.terms.some(t=>normalized.includes(' '+normalize(t)+' '))};
+export function metadataMatches(f,plan){const meta=[f.name,f.path,docTitle(f),vendorLabel(f.vendor),f.kind].join(' ');return plan.sets.every(s=>termMatch(meta,s))}
 export function searchDocument(f,plan){
  if(plan.scope.size&&!plan.scope.has(f.vendor))return null;
+ if(!plan.hasQuery)return {f,hits:[],score:0,match:'document'};
  const meta=[f.name,f.path,docTitle(f),vendorLabel(f.vendor),f.kind].join(' ');
  const needed=plan.sets.filter(s=>s.concept||!termMatch(meta,s));
+ if(!needed.length)return {f,hits:[],score:40,match:'document'};
  const src=passages(f.pages),hits=[];
  if(needed.length){
   for(let i=0;i<src.length;i++){
@@ -96,7 +118,7 @@ export function searchDocument(f,plan){
    const paired=!solo&&adj&&needed.every(s=>termMatch(b.text+' '+adj.text,s))&&needed.some(s=>termMatch(b.text,s));
    if(!solo&&!paired)continue;
    const hit={...b,text:paired?b.text+'\n\n'+adj.text:b.text,ref:paired?b.ref+' (and following text)':b.ref};
-   hit.score=(solo?12:4)+needed.reduce((n,s)=>n+s.terms.filter(t=>has(b.text,t)).length,0)+(b.heading?0:3);
+   hit.score=(solo?12:4)+needed.reduce((n,s)=>n+s.terms.filter(t=>has(b.text,t)).length,0)+(b.heading?0:3)+(/\b\d+\s*(?:\([^)]*\)\s*)?(?:%|hours?|days?|months?)\b/i.test(hit.text)?8:0)+(/\b(?:shall|must|objective|right to|entitled|guarantee)\b/i.test(hit.text)?4:0);
    if(!hits.some(h=>h.num===hit.num&&h.text.includes(hit.text)))hits.push(hit);
   }
  }
@@ -105,11 +127,11 @@ export function searchDocument(f,plan){
  if(!plan.hasQuery)return {f,hits:[],score:0,match:'document'};
  if(hits.length)return {f,hits,score:100+hits[0].score+(plan.scope.size?30:0),match:'passage'};
  if(allMetadata||(!needed.length&&plan.scope.size))return {f,hits:[],score:40,match:'document'};
- if(plan.scope.size&&needed.length)return {f,hits:[],score:10,match:/Indexed|Review/.test(f.state)?'not found':'pending'};
- if(needed.length&&plan.sets.some(s=>termMatch(meta,s)))return {f,hits:[],score:5,match:/Indexed|Review/.test(f.state)?'not found':'pending'};
+ if(plan.scope.size&&needed.some(s=>s.concept))return {f,hits:[],score:10,match:/Indexed|Review/.test(f.state)?'not found':'pending'};
+ if(needed.some(s=>s.concept)&&plan.sets.some(s=>termMatch(meta,s)))return {f,hits:[],score:5,match:/Indexed|Review/.test(f.state)?'not found':'pending'};
  return null;
 }
-export function highlightPattern(plan){const all=plan.sets.flatMap(s=>s.terms).filter(Boolean).sort((a,b)=>b.length-a.length);return all.length?new RegExp(all.map(s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&').replace(/ /g,'[\\s-]+')).join('|'),'gi'):null}
+export function highlightPattern(plan){const all=plan.sets.flatMap(s=>s.terms).filter(Boolean).sort((a,b)=>b.length-a.length);return all.length?new RegExp('\\b(?:'+all.map(s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&').replace(/ /g,'[\\s-]+')).join('|')+')\\b','gi'):null}
 const dateToken=/(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4})/.source;
 const dateRules=[
  ['Effective date',/\b(?:effective\s+date|effective\s+as\s+of|effective\s+on|effective\s+from|commencement\s+date|dated\s+as\s+of|entered\s+into\s+as\s+of|made\s+as\s+of|is\s+effective)\s*[:–—-]?\s*(?:is\s+|shall be\s+|the\s+)?/.source],
