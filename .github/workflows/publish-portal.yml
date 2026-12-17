@@ -1,0 +1,59 @@
+name: Publish Triton portal
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triton-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run portal regression tests
+        run: node --test tests/*.test.mjs
+      - name: Stage public static website
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          rm -rf _site/.github _site/scripts _site/tests _site/README.md
+          touch _site/.nojekyll
+          test -f _site/index.html
+          test -f _site/microsoft-auth.html
+          test -f _site/devices/roster.mjs
+          if find _site/devices -type f -iname 'dell-*.json' -print -quit | grep -q .; then
+            echo 'Device-specific Dell JSON must stay in authenticated storage.'
+            exit 1
+          fi
+          if find _site -type f \( -iname '*.xlsx' -o -iname '*.xls' -o -iname '*.env' -o -iname '*.pem' -o -iname '*.pfx' \) -print -quit | grep -q .; then
+            echo 'Potentially private data file found in public artifact.'
+            exit 1
+          fi
+          printf '%s\n' "$GITHUB_SHA" > _site/portal-release.txt
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified artifact
+        id: deployment
+        uses: actions/deploy-pages@v5
