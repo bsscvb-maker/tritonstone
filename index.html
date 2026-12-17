@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-global-search-20261217-v2"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-contract-reader-20261217-v3"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
 :root{color-scheme:dark;--ink:#f4f8ff;--muted:#c6d9f6;--line:#466589;--surface:#1c365c;--canvas:#132747;--charcoal:#162d50;--accent:#2856bd;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -1476,7 +1476,7 @@ async function renderContracts(view,signal,interactive=false){
  const button=(p,v,f)=>{const b=add(p,'button',v);b.type='button';b.onclick=f;return b};
  const link=(p,v,url)=>{const a=add(p,'a',v);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
  add(host,'style',`
- .ts-contracts{margin:auto;max-width:1240px;padding:clamp(12px,3vw,32px);color:#17334e;background:#f3f7fc;border-radius:18px;min-height:70vh;overflow-wrap:anywhere;font:15px/1.5 system-ui}
+ .ts-contracts{margin:auto;max-width:1540px;padding:clamp(12px,3vw,32px);color:#17334e;background:#f3f7fc;border-radius:18px;min-height:70vh;overflow-wrap:anywhere;font:15px/1.5 system-ui}
  .ts-contracts :is(h1,h2,p){margin:4px 0 10px;color:inherit}
  .ts-contracts h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1px}
  .ts-contracts .ct-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
@@ -1494,12 +1494,28 @@ async function renderContracts(view,signal,interactive=false){
  .ts-contracts dialog{box-sizing:border-box;width:min(1000px,96vw);height:92vh;border:0;border-radius:15px;color:#183b60}
  .ts-contracts dialog::backdrop{background:#08254199}
  .ts-contracts iframe{width:100%;height:78%;border:0}
- @media(max-width:620px){.ts-contracts .ct-card{flex-basis:38%;padding:10px}.ts-contracts{padding-bottom:100px}}
+
+ .ts-contracts{padding:0;overflow:visible;border:1px solid #6686a9;background:#e3ebf4}
+ .ts-contracts .ct-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:clamp(18px,2.7vw,30px);background:#1c375c;color:#fff;border-radius:16px 16px 0 0;border-bottom:4px solid #337ab9}
+ .ts-contracts .ct-hero h1{color:#fff;margin:0 0 5px}
+ .ts-contracts .ct-hero p{font-size:.9rem;color:#d4e4f6;margin:0}
+ .ts-contracts .ct-hero-controls{max-width:100%;min-width:0;display:grid;justify-items:end;text-align:right}
+ .ts-contracts .ct-hero-controls .ct-row{margin:0 0 5px}
+ .ts-contracts .ct-library{padding:clamp(13px,2.5vw,28px)}
+ .ts-contracts .ct-library-results{display:grid;gap:9px}
+ .ts-contracts .ct-library-results article{margin:0;padding:14px 17px}
+ .ts-contracts .ct-document-title{border:0;background:transparent;color:#154d81;text-align:left;padding:0;font-size:17px;min-height:38px;white-space:normal;overflow-wrap:anywhere}
+ .ts-contracts .ct-document-title:hover{text-decoration:underline;background:transparent;color:#154d81}
+ .ts-contracts .ct-reader-host{padding:6px 10px 10px}
+ @media(max-width:620px){.ts-contracts .ct-card{flex-basis:38%;padding:10px}.ts-contracts .ct-hero-controls{justify-items:start;text-align:left}.ts-contracts .ct-reader-host{padding:2px}.ts-contracts .ct-hero{padding:15px}.ts-contracts .ct-library{padding:12px}}
+
  `);
 
- add(host,'small','TRITON  /  IT DOCUMENTS');
- add(host,'h1','Contract Management');
- const bar=add(host,'div','','ct-row'),status=add(host,'p','Connecting to SharePoint…');
+ const hero=add(host,'header','','ct-hero');
+ const heroTitle=add(hero,'div');add(heroTitle,'h1','Contract Management');add(heroTitle,'p','Find contracts, agreements and vendor documents.');
+ const heroControls=add(hero,'div','','ct-hero-controls');
+ const bar=add(heroControls,'div','','ct-row'),status=add(heroControls,'p','Connecting to SharePoint…');
+ const library=add(host,'div','','ct-library'),readerHost=add(host,'div','','ct-reader-host');readerHost.hidden=true;
  status.setAttribute('role','status');
  const base='https://graph.microsoft.com/v1.0',site='https://tritonstonela.sharepoint.com/sites/IT',account=microsoftAccount;
  const alive=()=>!signal.aborted&&account===microsoftAccount&&host.isConnected;
@@ -1546,32 +1562,45 @@ async function renderContracts(view,signal,interactive=false){
    status.textContent='Unable to read the IT library. Use your authorized Triton account. '+(err.message.startsWith('SharePoint returned')?err.message:'');
    button(bar,'Connect Microsoft',()=>renderContracts(view,signal,true));return;
  }
- const stats=add(host,'div','','ct-row'),controls=add(host,'div','','ct-row');
+ const stats=add(library,'div','','ct-row'),controls=add(library,'div','','ct-row');
  const q=add(controls,'input');q.type='search';q.placeholder='Ask about a vendor, renewal, price or cancellation';q.setAttribute('aria-label','Search contract documents');q.value=portalQueryFor('Contract Management');
  const filter=add(controls,'select');filter.setAttribute('aria-label','Source folder');
  const mode=add(controls,'select');mode.setAttribute('aria-label','Document type');
  for(const n of ['All records','Agreement candidate','Supporting record','Review','Needs text review'])add(mode,'option',n);
- const actions=add(host,'div','','ct-row'),progress=add(host,'small'),summary=add(host,'p'),results=add(host,'div');
+ const actions=add(library,'div','','ct-row'),progress=add(library,'small'),summary=add(library,'p'),results=add(library,'div','','ct-library-results');
  const docs=()=>Array.from(files.values());
  const groups=['renew renewal renews automatically automatic extension rollover','cancel cancellation terminate termination notice penalty penalties early','cost costs price pricing charges fee fees payment payments monthly annually annual rate total recurring pay paying spend spending','expire expires expiration term effective commencement length duration end date','sla uptime availability guarantee outage credit service levels','lease rental equipment buyout return lessor'];
  const dialog=add(host,'dialog');
- signal.addEventListener('abort',()=>{if(dialog.open)dialog.close();files.clear()},{once:true});
+ let viewerController=null;
+ signal.addEventListener('abort',()=>{viewerController?.abort();if(dialog.open)dialog.close();files.clear()},{once:true});
  dialog.onclose=()=>dialog.replaceChildren();
- async function preview(f,num){
-   dialog.replaceChildren();const row=add(dialog,'div','','ct-row');
-   button(row,'Close',()=>dialog.close());link(row,'Open original',f.webUrl);
-   const note=add(dialog,'p','Loading…');dialog.showModal();
+ async function loadReaderBytes(f,readerSignal){
+   if(!alive()||readerSignal.aborted||!files.has(f.id))throw Error('Session ended');
+   if(f.size>50000000)throw Error('Use the original for files larger than 50 MB.');
+   token=await getSharePointToken(false);
+   readerSignal.throwIfAborted();
+   const meta=await get(drive+'/items/'+encodeURIComponent(f.id)),url=meta['@microsoft.graph.downloadUrl'];
+   if(!url||new URL(url).protocol!=='https:'||(f.eTag&&meta.eTag!==f.eTag))throw Error('File changed; refresh the library.');
+   const response=await fetch(url,{signal:readerSignal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+   if(!response.ok)throw Error('File could not load.');
+   const bytes=await response.arrayBuffer();readerSignal.throwIfAborted();return bytes;
+ }
+ function closeReader(){
+   viewerController?.abort();viewerController=null;readerHost.replaceChildren();readerHost.hidden=true;library.hidden=false;
+   host.scrollIntoView({block:'start'});draw();
+ }
+ async function preview(f,num=1){
+   viewerController?.abort();viewerController=new AbortController();const selectedSignal=viewerController.signal;
+   library.hidden=true;readerHost.hidden=false;readerHost.replaceChildren(node('p','Opening contract reader…'));
+   host.scrollIntoView({block:'start'});
    try{
-     const meta=await get(drive+'/items/'+f.id),url=meta['@microsoft.graph.downloadUrl'];
-     if(!url||!url.startsWith('https://'))throw Error();
-     const response=await fetch(url,{signal,cache:'no-store'});
-     if(!response.ok)throw Error();
-     const blob=URL.createObjectURL(new Blob([await response.arrayBuffer()],{type:'application/pdf'}));
-     if(!note.isConnected||!dialog.open){URL.revokeObjectURL(blob);return}
-     dialog.addEventListener('close',()=>URL.revokeObjectURL(blob),{once:true});
-     note.textContent=f.name+' · Page '+num;
-     const frame=add(dialog,'iframe');frame.title=f.name;frame.src=blob+'#page='+num;
-   }catch{note.textContent='Preview unavailable. Use Open original in SharePoint.'}
+     const {mountContractReader}=await import(new URL('contracts/reader.mjs?v=20261217-1',portalRoot));
+     if(selectedSignal.aborted||!alive())return;
+     await mountContractReader(readerHost,{file:f,files:docs(),signal:selectedSignal,onChoose:next=>preview(next,1),onBack:closeReader,onReminders:reminders,loadBytes:loadReaderBytes,pdfPageLines,readPdfPage,appendHighlights,initialPage:num,onIndexed:(pages,state)=>{
+       if(!alive()||selectedSignal.aborted)return;f.pages=pages;f.state=state;
+       if(f.eTag&&state==='Indexed')contractTextCache.set(cacheKey(f),{pages:f.pages,state:f.state});
+     }});
+   }catch{if(!selectedSignal.aborted&&alive()){readerHost.replaceChildren(node('p','The contract reader could not load.'));button(readerHost,'Return to library',closeReader);link(readerHost,'Open original',f.webUrl)}}
  }
  function reminders(f){
    dialog.replaceChildren();button(dialog,'Close',()=>dialog.close());
@@ -1627,10 +1656,9 @@ async function renderContracts(view,signal,interactive=false){
      }
      if(needed.length&&!hits.length)continue;
      count++;
-     const card=add(results,'article');add(card,'small',f.path);add(card,'h2',f.name);
+     const card=add(results,'article');add(card,'small',f.path);const name=add(card,'h2');button(name,f.name,()=>preview(f,1)).className='ct-document-title';
      add(card,'small',f.kind+' · Modified '+new Date(f.lastModifiedDateTime).toLocaleDateString()+' · '+(f.pdf?f.state:'Open original to review'));
-     const row=add(card,'div','','ct-row');link(row,'Open original',f.webUrl);
-     if(f.pdf)button(row,'View PDF',()=>preview(f,1));
+     const row=add(card,'div','','ct-row');button(row,'Open contract reader',()=>preview(f,1)).className='primary';link(row,'Open original',f.webUrl);
      button(row,'Deadline reminders',()=>reminders(f));
      for(const hit of hits){
        const block=add(card,'div','','ct-hit');add(block,'p',hit.text);
