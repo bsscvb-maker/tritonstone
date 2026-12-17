@@ -2020,6 +2020,7 @@ function selectRoute() {
 }
 
 function go(name,params,searchTerm) {
+  if(name==='Rock-It CRM II'){location.assign(new URL('rock-it-demo-ii.html',portalRoot));return;}
   if(name==='Rock-It CRM'){location.assign(new URL('rock-it-demo.html',portalRoot));return;}
   const destination = hrRoutes.has(current) ? hrResourceRoutes.get(name) ?? name : name;
   portalDestinationQuery=searchTerm?{route:destination,term:searchTerm}:null;
@@ -2981,6 +2982,7 @@ function render() {
       'Asset Management':['#1266e5','M2 4h15v4M2 4v13h10M9 17v3m-4 0h7m3-10h7v11h-7z M18 18h1'],
       Inventory:['#b76a0e','M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4'],
       'Files - Todd':['#087fae','M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z'],
+      'Rock-It CRM II':['#d39a00','M7 5v14M17 5v14M4 5h6m4 0h6M4 19h6m4 0h6'],
       'Rock-It CRM':['#cf3559','M2 7a10 10 0 0 0 20 0Z M5 7a7 7 0 0 0 14 0 M9 10l.4 1 M15 10l-.4 1'],
       'HR: Overview':['#9847cc','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5q6 3 0 7m1 2q5 1 5 6']
     }[name];
@@ -3029,7 +3031,7 @@ function render() {
     };
     nav.replaceChildren(drawerClose,brand,navButton('Dashboard'),groupLabel('Company'),
       ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Contract Management','Inventory'].map(navButton),
-      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM')]:[]));
+      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM'),navButton('Rock-It CRM II')]:[]));
   }
   closePortalSearch();
   renderMobileTabs(hrSection, activeModule);
