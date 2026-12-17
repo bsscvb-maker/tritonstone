@@ -1408,7 +1408,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(s.success){
         box.append(node('p','Last verified publication · '+s.count+' of '+s.total+' tags matched'));
         if(s.count!==s.total)box.append(node('strong','Review unmatched devices under Equipment → Dell configuration coverage → Awaiting import.'));
-        if(cfg.enabled){const anchor=Date.UTC(2026,11,16,22,17),period=14*86400000,next=anchor+(Math.floor((Date.now()-anchor)/period)+1)*period;box.append(node('p','Next scheduled sync · '+when(next)));}
+        if(cfg.enabled){const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));const wallNow=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second),anchor=Date.UTC(2026,11,16,5),period=14*86400000,next=anchor+(Math.floor((wallNow-anchor)/period)+1)*period;box.append(node('p','Next scheduled sync · '+new Date(next).toLocaleString('en-US',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'})+' ET'));}
         if(Date.parse(s.success)>Number(dellData?.time||0))box.append(node('strong','Select Refresh inventory to load the latest Dell records.'));
       }
       if(cfg.tags&&JSON.stringify(tags)!==JSON.stringify(cfg.tags))box.append(node('strong','Inventory changed. Save settings to refresh the service tag list.'));
