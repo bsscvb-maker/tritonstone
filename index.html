@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-dashboard-start-20261217-v4"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TRITON Management Portal</title><meta name="portal-release" content="portal-dashboard-fast-20261217-v5"><link rel="stylesheet" href="/tritonstone/hr/insights.css?v=sky261215"><link rel="stylesheet" href="/tritonstone/devices/roster.css?v=sky261215"><style>
 :root{color-scheme:dark;--ink:#f4f8ff;--muted:#c6d9f6;--line:#466589;--surface:#1c365c;--canvas:#132747;--charcoal:#162d50;--accent:#2856bd;--rail:232px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,sans-serif}
@@ -1216,10 +1216,10 @@ function startSpeedShipAlerts(account) {
       checking = false;
     }
   }
+  const firstPoll=setTimeout(poll,10000);
   const timer = setInterval(poll, 5 * 60 * 1000);
   document.addEventListener('visibilitychange', poll, {signal});
-  stopSpeedShipAlerts = () => { controller.abort(); clearInterval(timer); stack.remove(); };
-  void poll();
+  stopSpeedShipAlerts = () => { controller.abort(); clearTimeout(firstPoll); clearInterval(timer); stack.remove(); };
 }
 
 function renderShipmentTracker(view, signal) {
@@ -1765,11 +1765,27 @@ function renderDashboard(view) {
   const fleet=panel(add(side,'article','','ops-box'),'Asset Classification','IT Assets',it('equipment'));
   const shortcuts=add(page,'div','','ops-links');
   for(const [label,fn] of [['Task Tracker',route('Task Tracker')],['Shipments',route('Shipment Tracker')],['IT Assets',it('dashboard')],['Contracts',route('Contract Management')],['Locations',it('locations')],['Lifecycle',it('lifecycle')]])btn(shortcuts,label,fn);
+  // Render Home first. Read the primary cards before starting background follow-ups.
+  const notices=[],unavailable=[];
+  let pending=0;
   const token=operationsToken();
-  const read=async(name,file)=>readOperations(name,await token,signal,file);
-  const jobs=[];
+  const read=async(name,file)=>readOperations(name,await token,AbortSignal.any([signal,AbortSignal.timeout(25000)]),file);
+  const after=(ms,fn)=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',cancel);Promise.resolve().then(()=>{signal.throwIfAborted();return fn()}).then(resolve,reject)},ms);
+    function cancel(){clearTimeout(timer);reject(signal.reason)}
+    if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
+  });
+  function drawProgress(){
+    if(signal.aborted)return;
+    stamp.textContent=pending?'Updating '+pending+' sections…':'Checked '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    attention.hidden=!(notices.length||unavailable.length);
+    attention.replaceChildren();
+    for(const [label,n,fn] of notices)btn(attention,n+' · '+label,fn);
+    if(unavailable.length)add(attention,'small','Unavailable · '+unavailable.join(', '));
+  }
   function track(promise,success,failure){
-    jobs.push(promise.then(data=>{if(!signal.aborted)success(data)}).catch(()=>{if(!signal.aborted)failure()}));
+    pending++;
+    void promise.then(data=>{if(!signal.aborted)success(data)}).catch(()=>{if(!signal.aborted)failure()}).finally(()=>{pending--;drawProgress()});
   }
   const failed=(host,stat)=>()=>{host.replaceChildren(node('small','Unable to refresh. Open the report to retry.'));stat('—','Unavailable')};
   function bar(host,entries){
@@ -1778,7 +1794,7 @@ function renderDashboard(view) {
       const part=add(strip,'i');part.style.flex=String(n);part.style.backgroundColor=color;part.title=name+' · '+n;
     }
   }
-  const tasks=read('Task Tracker');
+  const tasks=personal?after(700,()=>read('Task Tracker')):read('Task Tracker');
   const closed=r=>/^(completed|closed|received|delivered|retired|cancelled|canceled)$/i.test(String(r.values?.Status||'').trim());
   track(personal?read(null,'todd-accomplishments.json'):tasks,({records,etag})=>{
     queue.replaceChildren();
@@ -1807,7 +1823,7 @@ function renderDashboard(view) {
     groups.forEach(([,name],i)=>btn(tabs,name+' · '+lists[i].length,()=>show(i)));
     show(Math.max(0,lists.findIndex(l=>l.length)));
   },failed(queue,workStat));
-  track(import(new URL('knowbe4/dashboard.mjs?v=home261215',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId)),result=>{
+  track(after(150,()=>import(new URL('knowbe4/dashboard.mjs?v=home261215',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId))),result=>{
     training.replaceChildren();
     if(!result?.counts.total){trainingStat('—','No campaign data');add(training,'small','No campaign data available.');return}
     const {month,counts:c}=result;
@@ -1820,7 +1836,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(import(new URL('devices/roster.mjs?v=portal-search261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal)),data=>{
+  track(after(350,()=>import(new URL('devices/roster.mjs?v=portal-search261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -1833,7 +1849,6 @@ function renderDashboard(view) {
     const states=new Set(records.map(r=>r.values.State).filter(Boolean));
     siteStat(etag?records.length:'—',etag?states.size+' states · View locations':'Directory unavailable');
   },()=>siteStat('—','Directory unavailable'));
-  const notices=[],unavailable=[];
   function follow(label,n,action){if(n)notices.push([label,n,action])}
   function operational(request,name,fn){
     track(request,({records,etag})=>{if(etag)fn(records.filter(r=>!closed(r)))},()=>unavailable.push(name));
@@ -1843,21 +1858,15 @@ function renderDashboard(view) {
     follow('Overdue tasks',rows.filter(r=>due(r)&&due(r)<day(0)).length,route('Task Tracker'));
     follow('Tasks due today',rows.filter(r=>due(r)===day(0)).length,route('Task Tracker'));
   });
-  operational(read('Shipment Tracker'),'Containers',rows=>{
+  operational(after(1200,()=>read('Shipment Tracker')),'Containers',rows=>{
     const open=rows.filter(r=>r.values.Status!=='Arrived'&&r.values['Due date']);
     follow('Past arrival date',open.filter(r=>r.values['Due date']<day(0)).length,route('Shipment Tracker'));
     follow('Arrivals within 7 days',open.filter(r=>r.values['Due date']>=day(0)&&r.values['Due date']<day(7)).length,route('Shipment Tracker'));
   });
-  operational(read('Shipment Tracker',speedShipFile),'SpeedShip',rows=>follow('Open SpeedShip shipments',rows.length,route('Shipment Tracker',{feed:'speedship'})));
-  operational(read('Device Inventory'),'Setup queue',rows=>follow('Awaiting setup',rows.filter(r=>r.values.Status==='Awaiting setup').length,route('Device Setup Queue')));
-  operational(read('Employee Onboarding & Offboarding'),'Employee transitions',rows=>follow('Open employee transitions',rows.length,route('Employee Onboarding & Offboarding')));
-  Promise.allSettled(jobs).then(()=>{
-    if(signal.aborted)return;
-    stamp.textContent='Checked '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-    attention.hidden=!(notices.length||unavailable.length);
-    for(const [label,n,fn] of notices)btn(attention,n+' · '+label,fn);
-    if(unavailable.length)add(attention,'small','Unavailable · '+unavailable.join(', '));
-  });
+  operational(after(1800,()=>read('Shipment Tracker',speedShipFile)),'SpeedShip',rows=>follow('Open SpeedShip shipments',rows.length,route('Shipment Tracker',{feed:'speedship'})));
+  operational(after(2400,()=>read('Device Inventory')),'Setup queue',rows=>follow('Awaiting setup',rows.filter(r=>r.values.Status==='Awaiting setup').length,route('Device Setup Queue')));
+  operational(after(3000,()=>read('Employee Onboarding & Offboarding')),'Employee transitions',rows=>follow('Open employee transitions',rows.length,route('Employee Onboarding & Offboarding')));
+  drawProgress();
 }
 const hrSections = ['Overview','People Directory','Org Chart','ADP','Benefits & Leave','Open Enrollment','Hiring','Onboarding','HR Requests',
   'Payroll & Job Changes','Training & Compliance','Performance & Development','Employee Relations','Offboarding',
@@ -4387,7 +4396,7 @@ function startSession(account, expires) {
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
   }
-  void loadNovemberPulse().catch(() => {});
+  // The newsletter loads only when opened; alert polling runs after Home has painted.
   startSpeedShipAlerts(account);
 }
 
@@ -4411,8 +4420,13 @@ async function completeMicrosoftSignIn(result) {
   const expires = Date.now() + sessionDuration;
   sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
 
-  const fresh=new URL(portalRoot);fresh.searchParams.set('fresh',String(Date.now()));
-  location.replace(fresh.href);
+  // The sign-in result is already validated; avoid a second full document and MSAL startup.
+  history.replaceState({portalPosition:0},'',portalRoot);
+  position=0;
+  furthestPosition=0;
+  selectRoute();
+  startSession(result.account,expires);
+  signIn.disabled=false;
   return;
 }
 
