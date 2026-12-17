@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Daily Triton portal background]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,6 +17,9 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      latest_background: ${{ steps.background.outputs.slug }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -40,6 +47,16 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$GITHUB_SHA" > _site/portal-release.txt
+      - name: Identify background for live verification
+        id: background
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          latest = json.loads(Path('assets/backgrounds/daily-sources.json').read_text())[-1]['slug']
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('slug=' + latest + '\n')
+          PY
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
@@ -57,3 +74,30 @@ jobs:
       - name: Publish verified artifact
         id: deployment
         uses: actions/deploy-pages@v5
+      - name: Verify published release and background
+        env:
+          LATEST_BACKGROUND: ${{ needs.build.outputs.latest_background }}
+        run: |
+          python - <<'PY'
+          import os, time, urllib.request
+          root = 'https://triton-stone-group.github.io/tritonstone/'
+          latest = os.environ['LATEST_BACKGROUND']
+          sha = os.environ['GITHUB_SHA']
+          for attempt in range(30):
+              try:
+                  suffix = '?verify=' + str(time.time_ns())
+                  with urllib.request.urlopen(root+'portal-release.txt'+suffix,timeout=15) as release:
+                      marker=release.read().decode().strip()
+                  with urllib.request.urlopen(root+suffix,timeout=15) as page:
+                      index=page.read().decode()
+                  with urllib.request.urlopen(root+'assets/backgrounds/'+latest+'.webp'+suffix,timeout=15) as photo:
+                      header=photo.read(12)
+                  if marker == sha and latest in index and header[:4]==b'RIFF' and header[8:]==b'WEBP':
+                      print('Verified live release and background:', sha)
+                      break
+              except (OSError, UnicodeError) as exc:
+                  print('Waiting for Pages:',type(exc).__name__)
+              time.sleep(15)
+          else:
+              raise RuntimeError('Published release or background failed verification')
+          PY
