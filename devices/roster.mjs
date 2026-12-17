@@ -289,7 +289,8 @@ const graphRoot = 'https://graph.microsoft.com/v1.0';
 const siteHost = 'tritonstonela.sharepoint.com';
 const sitePath = '/sites/IT';
 const libraryPath = sitePath + '/Shared Documents';
-const folderPath = ['Device Management', 'Device Inventory'];
+const folderPath = ['Triton Management Portal', 'Device Inventory'];
+const legacyFolderPath = ['Device Management', 'Device Inventory'];
 const folderUrl = new URL('https://tritonstonela-my.sharepoint.com/shared');
 folderUrl.searchParams.set('id', libraryPath + '/' + folderPath.join('/'));
 folderUrl.searchParams.set('listurl', 'https://' + siteHost + libraryPath);
@@ -456,7 +457,7 @@ function workbookClient(signal){
       const library = data.value.find(item => item.webUrl && fold(decodeURIComponent(new URL(item.webUrl).pathname).replace(/\/$/, '')) === fold(libraryPath));
       if (library) {
         driveRoot = graphRoot + '/drives/' + encodeURIComponent(library.id);
-        return driveRoot + '/root:/' + [...folderPath, workbookName].map(encodeURIComponent).join('/');
+        return driveRoot;
       }
       url = data['@odata.nextLink'];
     }
@@ -464,13 +465,19 @@ function workbookClient(signal){
   }
 
   async function readPrimary(token){
-    const endpoint=await resolveWorkbook(token);
-    const response=await graph(endpoint, token);
+    const root=await resolveWorkbook(token);
+    let activeFolderPath=folderPath;
+    const endpoint=path=>root+'/root:/'+[...path,workbookName].map(encodeURIComponent).join('/');
+    let response=await graph(endpoint(activeFolderPath), token);
+    if(response.status===404){
+      activeFolderPath=legacyFolderPath;
+      response=await graph(endpoint(activeFolderPath), token);
+    }
     if(!response.ok)throw Error('MDL workbook returned '+response.status+'.');
     const metadata=await response.json();
     const next=await downloadWorkbook(metadata,token);
     if(!next.some(tab=>fold(tab.name)==='mdl'&&tab.records.length))throw Error('The MDL sheet has no inventory rows.');
-    return {next,driveRoot,itemId:metadata.id,name:metadata.name,url:metadata.webUrl,readAt:Date.now()};
+    return {next,driveRoot,activeFolderPath,activeFolderId:metadata.parentReference?.id,itemId:metadata.id,name:metadata.name,url:metadata.webUrl,readAt:Date.now()};
   }
   return {readPrimary,downloadWorkbook,graph};
 }
@@ -640,7 +647,7 @@ export async function mountRoster(view, signal, {
     limit = 8,
     mode = 'overview',
     sourceNotes = [],
-    driveRoot, attSource = null,
+    driveRoot, activeFolderPath, activeFolderId, attSource = null,
     attToken = null,
     factory = {},
     dellReference = null,
@@ -764,7 +771,7 @@ export async function mountRoster(view, signal, {
   let edits=Object.create(null),ready=false,workbookId;
   const sharedPath = name => {
     if (!driveRoot) throw Error('Connect to IT SharePoint before accessing shared inventory records.');
-    return driveRoot + '/root:/' + [...folderPath, name].map(encodeURIComponent).join('/');
+    return activeFolderId ? driveRoot+'/items/'+encodeURIComponent(activeFolderId)+':/'+encodeURIComponent(name) : driveRoot + '/root:/' + [...activeFolderPath, name].map(encodeURIComponent).join('/');
   };
   function loadWorkbookEdits(tabs) {
     const next = Object.create(null);
@@ -2514,6 +2521,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(warm&&pendingInventory?.read===warm)pendingInventory=null;
       signal.throwIfAborted();
       driveRoot=result.driveRoot;
+      activeFolderPath=result.activeFolderPath;
+      activeFolderId=result.activeFolderId;
       workbookId=result.itemId;
       purchaseRows=admin?purchasesFrom(result.next):null;
       loadWorkbookEdits(result.next);

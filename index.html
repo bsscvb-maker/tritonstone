@@ -1847,7 +1847,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(after(350,()=>import(new URL('devices/roster.mjs?v=private261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
+  track(after(350,()=>import(new URL('devices/roster.mjs?v=storage-migration-20261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -3206,7 +3206,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=private261217', portalRoot))
+    import(new URL('devices/roster.mjs?v=storage-migration-20261217', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         const term=portalQueryFor('Device Inventory');
@@ -3236,7 +3236,9 @@ function render() {
           const get=async path=>{const r=await fetch('https://graph.microsoft.com/v1.0'+path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});if(!r.ok)throw Error('SharePoint returned '+r.status);return r.json();};
           const site=await get('/sites/tritonstonela.sharepoint.com:/sites/IT');
           const drive=await get('/sites/'+encodeURIComponent(site.id)+'/drive');
-          const meta=await get('/drives/'+encodeURIComponent(drive.id)+'/root:/Employee%20Setup/Employee%20Role%20Requirements.xlsx');
+          const masterRoot='/drives/'+encodeURIComponent(drive.id)+'/root:/';
+          const newMaster=await fetch('https://graph.microsoft.com/v1.0'+masterRoot+'Triton%20Management%20Portal/Employee%20Setup/Employee%20Role%20Requirements.xlsx',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal});
+          const meta=newMaster.status===404?await get(masterRoot+'Employee%20Setup/Employee%20Role%20Requirements.xlsx'):newMaster.ok?await newMaster.json():(()=>{throw Error('SharePoint returned '+newMaster.status)})();
           if(!meta['@microsoft.graph.downloadUrl'])throw Error('Workbook download is unavailable.');
           const download=await fetch(meta['@microsoft.graph.downloadUrl'],{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal});
           if(!download.ok)throw Error('Workbook download failed.');
@@ -4405,7 +4407,7 @@ async function runPortalSearch(term){
  }
  async function searchAssets(){
   try{
-   const {searchFleet}=await import(new URL('devices/roster.mjs?v=private261217',portalRoot));
+   const {searchFleet}=await import(new URL('devices/roster.mjs?v=storage-migration-20261217',portalRoot));
    const result=await searchFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},term,signal);
    if(!active())return;
    if(result.total>result.matches.length)limited=true;
@@ -4493,7 +4495,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=private261217',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=storage-migration-20261217',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
