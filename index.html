@@ -556,6 +556,9 @@ main.portal-workspace{position:relative;isolation:isolate}
 @media screen and (min-width:691px){
   .portal-workspace::before{background-attachment:fixed}
 }
+@media screen and (max-width:690px){
+  .workspace-photo-label{bottom:calc(var(--mobile-dock-height,66px) + 8px);left:max(8px,env(safe-area-inset-left,0px));max-width:calc(100vw - 20px)}
+}
 @media print{
   .portal-workspace::before,.workspace-photo-label{display:none}
 }
@@ -1955,29 +1958,47 @@ const workspacePhotos = [
   ["vacuum-seam-setter", "Vacuum stone seam setter"]
 ];
 const workspacePhotoKey = 'triton.workspace-photo.next';
+const workspacePhotoPersistentKey = 'triton.workspace-photo.next.v2';
 let workspacePhotoPath;
 let workspacePhotoLabel = '';
 let nextWorkspacePhoto = 0;
-try {
-  const saved = Number(sessionStorage.getItem(workspacePhotoKey));
-  if (Number.isInteger(saved) && saved >= 0 && saved < workspacePhotos.length) nextWorkspacePhoto = saved;
-} catch {
-  // Rotation still works during navigation when storage is unavailable.
+
+function readWorkspacePhotoIndex(storage, key) {
+  try {
+    const raw = window[storage].getItem(key);
+    if (raw === null || !/^\d+$/.test(raw)) return null;
+    const saved = Number(raw);
+    return Number.isInteger(saved) && saved >= 0 && saved < workspacePhotos.length ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
-function rotateWorkspacePhoto(path) {
-  if (path === workspacePhotoPath) return;
-  workspacePhotoPath = path;
+nextWorkspacePhoto = readWorkspacePhotoIndex('localStorage', workspacePhotoPersistentKey)
+  ?? readWorkspacePhotoIndex('sessionStorage', workspacePhotoKey)
+  ?? 0;
+
+function rotateWorkspacePhoto(route) {
+  // One new image per module navigation or full document load, not per UI re-render.
+  if (route === workspacePhotoPath) return;
+  const workspace = document.querySelector('.portal-workspace');
+  if (!workspace || !workspacePhotos.length) return;
+  workspacePhotoPath = route;
+  nextWorkspacePhoto = readWorkspacePhotoIndex('localStorage', workspacePhotoPersistentKey) ?? nextWorkspacePhoto;
   const [file, label] = workspacePhotos[nextWorkspacePhoto];
   const url = new URL('assets/backgrounds/' + file + '.webp', portalRoot);
-  document.querySelector('.portal-workspace').style.setProperty('--workspace-photo', 'url("' + url.href + '")');
+  workspace.style.setProperty('--workspace-photo', 'url("' + url.href + '")');
   workspacePhotoLabel = label;
-  nextWorkspacePhoto = (nextWorkspacePhoto + 1) % workspacePhotos.length;
-  try {
-    sessionStorage.setItem(workspacePhotoKey, String(nextWorkspacePhoto));
-  } catch {
-    // Keep the next image in memory.
+  let labelNode = workspace.querySelector('.workspace-photo-label');
+  if (!labelNode) {
+    labelNode = document.createElement('span');
+    labelNode.className = 'workspace-photo-label';
+    workspace.append(labelNode);
   }
+  labelNode.textContent = label;
+  nextWorkspacePhoto = (nextWorkspacePhoto + 1) % workspacePhotos.length;
+  try { window.localStorage.setItem(workspacePhotoPersistentKey, String(nextWorkspacePhoto)); } catch {}
+  try { window.sessionStorage.setItem(workspacePhotoKey, String(nextWorkspacePhoto)); } catch {}
 }
 
 const routeNames = new Map(Array.from(Array.from(routes).filter(([name]) => !hrRoutes.has(name)),([name,path]) => [portalRoot.pathname + path,name]));
@@ -2012,7 +2033,7 @@ function selectRoute() {
   }
   if(route==='Asset Management') route='Device Inventory';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('contracts')==='1') route='Contract Management';
-  rotateWorkspacePhoto(location.pathname);
+  rotateWorkspacePhoto(route);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
     ? 'Employee Resources' : route==='Triton Pulse'?'HR: Triton Pulse':route;
