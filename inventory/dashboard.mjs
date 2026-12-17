@@ -317,6 +317,108 @@ export function drawInventory(target, snapshot) {
   target.replaceChildren(report);show('Overview');
 }
 
+
+const calendarDate = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+function validCalendarDate(s,year) {
+  if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s)||!s.startsWith(year+'-'))return false;
+  const d=new Date(s+'T00:00:00Z');
+  return !Number.isNaN(+d)&&d.toISOString().slice(0,10)===s;
+}
+export function validateInventoryCalendar(data) {
+  if(data?.version!==1||!Number.isInteger(data.year)||data.year<2000||data.year>2100||!Array.isArray(data.events)||data.events.length>500)throw Error('Invalid inventory calendar.');
+  const seen=new Set();
+  return data.events.map(e=>{
+    if(!e||!['inventory','holiday','event'].includes(e.type)||typeof e.title!=='string'||!e.title.trim()||e.title.length>160||
+      typeof e.region!=='string'||e.region.length>80||!validCalendarDate(e.start,data.year)||!validCalendarDate(e.end,data.year)||e.end<e.start)
+      throw Error('Invalid calendar event.');
+    const key=JSON.stringify([e.type,e.title,e.region,e.start,e.end]);
+    if(seen.has(key))throw Error('Duplicate calendar event: '+e.title);
+    seen.add(key);return {type:e.type,title:e.title,region:e.region,start:e.start,end:e.end};
+  }).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title));
+}
+export function summarizeInventoryCalendar(events,today) {
+  const counts=events.filter(e=>e.type==='inventory');
+  return {total:counts.length, upcoming:counts.filter(e=>e.start>today).length, active:counts.filter(e=>e.start<=today&&e.end>=today).length,
+    elapsed:counts.filter(e=>e.end<today).length,next:counts.find(e=>e.start>today)||null};
+}
+function localDate() {const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+function calendarRange(e) {const fmt=s=>calendarDate.format(new Date(s+'T00:00:00Z'));return fmt(e.start)+(e.start===e.end?'':' – '+fmt(e.end));}
+
+async function mountInventoryCalendar(view,signal,getToken) {
+  const report=el('section',undefined,'inventory-report');
+  report.style.marginBottom='16px';
+  const box=panel('Physical inventory schedule','Plan inventory counts by location and product scope. Schedule dates are not confirmation of count completion.');
+  const readout=el('p','Loading private inventory schedule…','inv-muted');readout.setAttribute('role','status');
+  const body=el('div');
+  const settings=el('details');settings.append(el('summary','Manage calendar data'));
+  const file=el('input');file.type='file';file.accept='.json,application/json';file.disabled=true;
+  const label=el('label','Import approved calendar JSON');label.append(file);
+  const save=el('button','Save to private work OneDrive','inv-branch');save.disabled=true;
+  settings.append(label,save);
+  box.append(readout,body,settings);report.append(box);view.append(report);
+  const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/'+['Triton Management Portal','_System Administration','inventory-calendar.json'].map(encodeURIComponent).join('/');
+  const get=(url,options)=>fetch(url,{cache:'no-store',referrerPolicy:'no-referrer',signal,...options});
+  let etag=null, loaded=false, pending=null;
+  const show=data=>{
+    const events=validateInventoryCalendar(data);
+    const today=localDate();
+    const stats=summarizeInventoryCalendar(events,today);
+    const kpis=el('div',undefined,'inv-kpis');
+    for(const [label,value] of [['Scheduled counts',stats.total],['Upcoming',stats.upcoming],['Scheduled now',stats.active],['Past window · unverified',stats.elapsed]])
+      kpis.append(append(el('div',undefined,'inv-stat'),el('small',label),el('strong',String(value))));
+    const next=stats.next;
+    const note=el('p',next?'Next scheduled count: '+next.title+' · '+calendarRange(next):'No additional counts scheduled in this calendar.','inv-insight');
+    const filters=el('div',undefined,'inv-controls');
+    const search=el('input');search.type='search';search.placeholder='Find a location';search.setAttribute('aria-label','Find a location or event');
+    const type=el('select');type.setAttribute('aria-label','Event type');
+    for(const [v,l] of [['inventory','Inventory counts'],['all','All events'],['holiday','Holidays'],['event','Company events']]){const o=el('option',l);o.value=v;type.append(o);}
+    const region=el('select');region.setAttribute('aria-label','Region');
+    for(const v of ['',...new Set(events.filter(e=>e.region).map(e=>e.region))]){const o=el('option',v||'All regions');o.value=v;region.append(o);}
+    const listing=el('div');
+    function draw(){
+      const q=search.value.trim().toLowerCase();
+      const rows=events.filter(e=>(type.value==='all'||e.type===type.value)&&(!region.value||e.region===region.value)&&(!q||(e.title+' '+e.region).toLowerCase().includes(q)));
+      listing.replaceChildren(rows.length?table(['Dates','Location / event','Region / type','Schedule status'],rows.map(e=>[calendarRange(e),e.title,e.region||e.type,e.type!=='inventory'?'—':e.end<today?'Past · results unverified':e.start>today?'Upcoming':'Within count window'])):el('p','No events match these filters.'));
+    }
+    search.oninput=draw;type.onchange=()=>{if(type.value!=='inventory'&&type.value!=='all')region.value='';draw();};region.onchange=draw;draw();
+    filters.append(search,type,region);
+    body.replaceChildren(el('h3',String(data.year)+' inventory calendar'),kpis,note,filters,listing);
+  };
+  file.onchange=async()=>{
+    try{
+      if(!file.files[0])return;
+      const data=JSON.parse(await file.files[0].text());validateInventoryCalendar(data);
+      show(data);pending=data;save.disabled=!loaded;
+      readout.textContent='Local preview only. Save to your private work OneDrive to keep it available.';
+    }catch(error){readout.textContent=error.message;}
+  };
+  save.onclick=async()=>{
+    if(!pending||!loaded)return;
+    save.disabled=true;file.disabled=true;
+    try{
+      const token=await getToken(true);
+      const response=await get(endpoint+':/content',{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(pending)});
+      if(!response.ok)throw Error(response.status===412?'Calendar was created or changed elsewhere. Reload before saving.':'Could not save calendar ('+response.status+').');
+      etag=(await response.json()).eTag;pending=null;file.value='';settings.open=false;
+      readout.textContent='Saved in your private work OneDrive.';
+    }catch(error){if(!signal.aborted)readout.textContent=error.message;}
+    finally{save.disabled=!pending||!loaded;file.disabled=false;}
+  };
+  try{
+    const token=await getToken();
+    const response=await get(endpoint,{headers:{Authorization:'Bearer '+token}});
+    if(response.status===404){loaded=true;settings.open=true;readout.textContent='No calendar saved yet. Import the approved calendar JSON.';return;}
+    if(!response.ok)throw Error('Could not load calendar ('+response.status+').');
+    const metadata=await response.json();
+    const url=new URL(metadata['@microsoft.graph.downloadUrl']);
+    if(url.protocol!=='https:')throw Error('Unexpected calendar download address.');
+    const result=await get(url,{credentials:'omit'});
+    if(!result.ok)throw Error('Could not download inventory calendar.');
+    show(await result.json());etag=metadata.eTag;loaded=true;readout.textContent='Private work OneDrive calendar.';
+  }catch(error){if(!signal.aborted)readout.textContent=error.message;}
+  finally{save.disabled=!pending||!loaded;file.disabled=false;}
+}
+
 export async function mountInventory(view, signal, getToken, root) {
   const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
   const controls=el('div',undefined,'inv-setup');
@@ -342,7 +444,9 @@ export async function mountInventory(view, signal, getToken, root) {
   };
   settings.append(el('summary','Manage comparison data'),label,save,download,fileLabel);
   controls.append(message,settings);
-  view.append(style,result,controls);
+  view.append(style);
+  void mountInventoryCalendar(view,signal,getToken);
+  view.append(result,controls);
   const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/'+['Triton Management Portal','_System Administration','inventory-comparison.json'].map(encodeURIComponent).join('/');
   let etag=null;
   let loaded=false;
