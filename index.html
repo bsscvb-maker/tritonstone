@@ -1996,6 +1996,15 @@ function rotateWorkspacePhoto(route) {
     workspace.append(labelNode);
   }
   labelNode.textContent = label;
+  if (file.startsWith('commons-')) {
+    const credit = document.createElement('a');
+    credit.href = new URL('assets/backgrounds/credits.html#' + file, portalRoot).href;
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    credit.textContent = ' · photo credit';
+    credit.style.cssText = 'color:inherit;text-decoration:underline;pointer-events:auto';
+    labelNode.append(credit);
+  }
   nextWorkspacePhoto = (nextWorkspacePhoto + 1) % workspacePhotos.length;
   try { window.localStorage.setItem(workspacePhotoPersistentKey, String(nextWorkspacePhoto)); } catch {}
   try { window.sessionStorage.setItem(workspacePhotoKey, String(nextWorkspacePhoto)); } catch {}
