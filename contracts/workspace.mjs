@@ -1,5 +1,5 @@
-import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts} from './research.mjs';
-import {mountContractReader,extractWordSections} from './reader.mjs?v=20261217-research2';
+import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches} from './research.mjs?v=20261217-research3';
+import {mountContractReader,extractWordSections} from './reader.mjs?v=20261217-research3';
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs';
 const PDFWORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
 const styles='\
@@ -64,7 +64,7 @@ const styles='\
 .ct-workspace .ct-blank{padding:25px;color:#bdd2e7}\
 .ct-workspace .ct-detail .ct-blank{padding:clamp(25px,4vw,54px);color:#57728b;min-height:420px;display:grid;align-content:center;justify-items:start}\
 .ct-workspace .ct-blank h2{font-size:22px;color:#1c456a}\
-.ct-workspace .ct-reader-host{min-width:0}\
+.ct-workspace .ct-reader-host{min-width:0;scroll-margin-top:85px} .ct-workspace .ct-reader-host .cr-selected-block{scroll-margin-top:115px}\
 .ct-workspace dialog{width:min(650px,94vw);max-height:85vh;border:0;border-radius:12px;padding:24px;background:#f9fbfd;color:#1e3b56;overflow:auto}\
 .ct-workspace dialog::backdrop{background:#071a2bc9}\
 .ct-workspace dialog :is(button,input,select){min-height:40px;padding:8px 12px;color:#194971;background:white;border:1px solid #aac0d5;border-radius:7px}\
@@ -156,9 +156,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
     for(let num=1;num<=pdf.numPages;num++){
      if(!alive())return;
      const page=await pdf.getPage(num),content=await page.getTextContent(),lines=pdfPageLines(content.items,num);
-     const head=lines.find(l=>/^(?:article|section|schedule|exhibit|appendix|certificate of completion)\b|^\d+(?:\.\d+)*[.)]?\s+[A-Z]/i.test(l.text)&&l.text.length<125);
-     const parsed=readPdfPage(num,lines,new Set(head?[head.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')]:[]));
-     pages.push({...parsed,num,source:'pdf',label:head?.text||'Page '+num,heading:head?.text||'Page '+num});
+     const parsed=parseContractPage(num,lines,readPdfPage);pages.push(parsed);
      if(parsed.text.trim().length<30)review=true;page.cleanup();
     }
     saveIndex(f,pages,review?'Review':'Indexed');
@@ -169,10 +167,15 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  function candidates(plan=currentPlan()){
   return docs().filter(f=>(!type.value||type.value===f.kind)&&(!plan.scope.size||plan.scope.has(f.vendor)));
  }
+ function searchTarget(plan,scope){
+  if(!plan.hasQuery||!plan.sets.length)return [];
+  if(plan.sets.every(s=>!s.concept)){const named=scope.filter(f=>metadataMatches(f,plan));if(named.length)return named;}
+  return scope;
+ }
  function pump(){
-  if(!alive()||!runReady)return;
+  if(!alive()||!runReady||loading)return;
   const plan=currentPlan(),scope=candidates(plan),chosen=files.get(selectedId);
-  const target=plan.hasQuery?scope:chosen?[chosen]:[];
+  const target=searchTarget(plan,scope);
   const todo=[...new Map([...(chosen?[chosen]:[]),...target].map(f=>[f.id,f])).values()].filter(f=>f.state==='Not indexed'&&!attempted.has(f.id)&&!active.has(f.id));
   todo.sort((a,b)=>(Number(b.id===selectedId)-Number(a.id===selectedId))+(Number(!!searchDocument(b,plan))-Number(!!searchDocument(a,plan)))*.2||Number(b.kind==='Contracts & agreements')-Number(a.kind==='Contracts & agreements')||a.name.localeCompare(b.name));
   while(workerCount<3&&todo.length){void indexFile(todo.shift())}
@@ -243,8 +246,8 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
    if(groups&&f.kind!==prevKind){add(pane,'div',f.kind,'ct-group');prevKind=f.kind}
    const b=button(pane,'',()=>{selectedId=f.id;manualSelection=true;draw();pump();if(matchMedia('(max-width:700px)').matches)detail.scrollIntoView({block:'start',behavior:'smooth'})},'ct-result');
    b.setAttribute('aria-current',String(f.id===selectedId));add(b,'span',vendorLabel(f.vendor),'ct-vendor');add(b,'strong',docTitle(f));
-   const text=f.kind+' · '+f.format.toUpperCase()+(result.hits.length?' · '+result.hits.length+' matching passages':result.match==='pending'?' · Reading source':result.match==='not found'?' · No text match located':'');
-   add(b,'small',text);
+   const text=f.kind+' · '+f.format.toUpperCase()+(result.hits.length?' · '+result.hits.length+' matching passages':result.match==='pending'?(f.state==='Unsupported'?' · Original only':' · Reading source'):result.match==='not found'?' · No text match located':'');
+   add(b,'small',text);if(ranked.some(x=>x.f.id!==f.id&&x.f.name===f.name))add(b,'small',f.path);
    if(result.hits.length){const h=result.hits[0],p=add(b,'p','','ct-snippet');appendHighlights(p,h.text.length>180?h.text.slice(0,177)+'…':h.text,highlightPattern(plan));add(b,'small',h.source==='word'?'Word section '+h.num:'PDF page '+h.num)}
   }
   pane.scrollTop=scroll;
@@ -252,9 +255,9 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   const chosen=ranked.find(r=>r.f.id===selectedId);detailView(chosen,plan);
   if(loading)progress.textContent='Connecting to SharePoint and discovering relevant documents…';
   else{
-   const unread=scope.filter(f=>['Not indexed','Reading'].includes(f.state)).length,review=scope.filter(f=>['Review','Unsupported'].includes(f.state)).length;
+   const target=searchTarget(plan,scope),unread=target.filter(f=>['Not indexed','Reading'].includes(f.state)).length,review=target.filter(f=>['Review','Unsupported'].includes(f.state)).length;
    const who=plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):'';
-   progress.textContent=workerCount?'Reading relevant documents in the background'+who+'… Results appear as text is extracted.':plan.hasQuery?(unread?'Preparing full-text search'+who+'…':('Search complete'+who+(review?' · Some originals require manual review.':''))):'Search by vendor, document name, or a question about a contract.';
+   progress.textContent=workerCount?'Reading relevant documents in the background'+who+'… Results appear as text is extracted.':plan.hasQuery&&plan.sets.length?(unread?'Preparing full-text search'+who+'…':('Search complete'+who+(review?' · Some originals require manual review.':''))):plan.hasQuery?'Documents available'+who+'. Select a document to read it.':'Search by vendor, document name, or a question about a contract.';
    if(missed)progress.textContent+=' Some source folders were unavailable.';
   }
  }
@@ -265,7 +268,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  try{
   token=await getSharePointToken(interactive);const info=await get('/sites/tritonstonela.sharepoint.com:/sites/IT');drive='/drives/'+(await get('/sites/'+info.id+'/drive')).id;
   await list(drive+'/root/children'+fields,f=>{if(!f.folder||/contract|adcom|agcon|at&t|bluenote|camera|compucom|fusion|nexustek|nextiva|appdirect|sangoma|nu technology|old device|ringcentral|rock[- ]it|sps|zold aged|vendor|lease|agreement/i.test(f.name))collect(f)});
-  while(queue.length&&alive()){const ids=queue.splice(0,4);await Promise.all(ids.map(async id=>{try{await list(drive+'/items/'+id+'/children'+fields,collect)}catch{missed++}}));draw();if(q.value) {runReady=true;pump()}}
+  while(queue.length&&alive()){const ids=queue.splice(0,4);await Promise.all(ids.map(async id=>{try{await list(drive+'/items/'+id+'/children'+fields,collect)}catch{missed++}}));draw();if(q.value)runReady=true}
   if(!alive())return;loading=false;runReady=true;draw();pump();
  }catch(err){
   if(!alive())return;loading=false;progress.textContent='Unable to read the IT library. Connect your authorized Triton Microsoft account.';
