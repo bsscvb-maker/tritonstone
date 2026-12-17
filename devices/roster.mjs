@@ -1380,7 +1380,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     if(loading||preview||!driveRoot||!primaryAt){notice.textContent='Refresh inventory to load the current Dell list.';return}
     const path=sharedPath('Dell Sync')+'/';
     const tags=[...new Set(records.filter(dellTag).map(r=>r.serial.toUpperCase()))].sort();
-    const when=t=>t?new Date(t).toLocaleString():'Awaiting first run';
+    const when=t=>t?new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET':'Awaiting first run';
     const runs='https://github.com/triton-stone-group/triton-automation/actions/';
     try{
       const token=await getToken(false);
@@ -1396,9 +1396,9 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }
       const file='automation-dell.json';
       const [config,result]=await Promise.all([read(file),read('automation-status.json')]);
-      const cfg=config.data||{},s=result.data||{},pending=!!cfg.request&&cfg.request!==s.request;
+      const cfg=config.data||{},s=result.data||{};
       const expiry=s.expiry||'2027-04-15';
-      notice.textContent=(cfg.enabled?'Enabled · Every '+cfg.days+' days':'Recurring updates paused')+(pending?' · Update queued':'');
+      notice.textContent=cfg.enabled?'Enabled · Every 14 days':'Recurring updates paused';
       const counts=node('div');
       counts.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0';
       for(const [label,value] of [['Unique Dell tags',tags.length],['Saved for sync',cfg.tags?.length||0],['Matched in portal',tags.filter(k=>dellData?.records.has(k)).length],['Missing or invalid',records.filter(r=>r.manufacturer==='Dell'&&!dellTag(r)).length]]){
@@ -1408,46 +1408,44 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       if(s.success){
         box.append(node('p','Last verified publication · '+s.count+' of '+s.total+' tags matched'));
         if(s.count!==s.total)box.append(node('strong','Review unmatched devices under Equipment → Dell configuration coverage → Awaiting import.'));
-        if(cfg.enabled)box.append(node('p','Next update due · '+when(Date.parse(s.success)+cfg.days*86400000)+' · Runs at the following GitHub check'));
+        if(cfg.enabled){const anchor=Date.UTC(2026,11,16,22,17),period=14*86400000,next=anchor+(Math.floor((Date.now()-anchor)/period)+1)*period;box.append(node('p','Next scheduled sync · '+when(next)));}
         if(Date.parse(s.success)>Number(dellData?.time||0))box.append(node('strong','Select Refresh inventory to load the latest Dell records.'));
       }
       if(cfg.tags&&JSON.stringify(tags)!==JSON.stringify(cfg.tags))box.append(node('strong','Inventory changed. Save settings to refresh the service tag list.'));
-      const select=node('select');select.setAttribute('aria-label','Dell update frequency');
-      for(const d of [1,7,14])select.add(new Option(d===1?'Daily':'Every '+d+' days',d,false,d===(cfg.days||14)));
       const check=node('input');check.type='checkbox';check.checked=!!cfg.enabled;
       const label=node('label');label.append(check,' Enable recurring updates');
-      const actions=node('div','','mdl-actions'),save=node('button','Save settings'),queue=node('button','Queue update'),reload=node('button','Refresh status');
+      const actions=node('div','','mdl-actions'),save=node('button','Save settings'),reload=node('button','Refresh status');
       actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0';
-      actions.append(label,select,save,queue,reload);
-      box.append(actions,node('p','GitHub checks every six hours. Saving or queuing copies the current list of unique Dell service tags to Dell Sync. Pausing stops future scheduled updates. An update already queued can still run.'));
-      const link=node('a','Run immediately in GitHub · choose sync');link.href=runs+'workflows/dell.yml';link.target='_blank';link.rel='noopener';box.append(link);
+      const link=node('a','Sync Now');link.href=runs+'workflows/dell.yml';link.target='_blank';link.rel='noopener';link.style.cssText='display:inline-flex;align-items:center;padding:10px 16px;border-radius:8px;background:#174c86;color:white;font-weight:600;text-decoration:none';
+      actions.append(label,save,link,reload);
+      box.append(actions,node('p','Automatic sync runs every 14 days. Sync Now opens the private GitHub workflow; select Run workflow (sync is preselected) to start it. If inventory tags have changed, save settings first. Pausing stops scheduled updates only.'));
       box.append(node('h3','Run history'));
       for(const row of s.history||[]){
         const entry=node('a',when(row.at)+' · '+row.message);entry.href=runs+'runs/'+encodeURIComponent(row.run);entry.target='_blank';entry.rel='noopener';entry.style.display='block';box.append(entry);
       }
       if(!s.history?.length)box.append(node('p','No fleet runs recorded.'));
       reload.onclick=()=>dashboard();
-      queue.disabled=pending;
+      
       if(!s.success&&!cfg.enabled){
         check.disabled=true;
         box.append(node('p','Complete a successful fleet update to unlock recurring updates.'));
       }
       if(!tags.length||tags.length>1000){
-        save.disabled=queue.disabled=true;
+        save.disabled=true;
         box.append(node('p','Sync requires 1 to 1,000 distinct Dell tags.'));
       }
-      async function persist(run){
+      async function persist(){
         if(!tags.length||tags.length>1000||demo||loading||preview||!admin||signal.aborted)return;
-        save.disabled=queue.disabled=true;
+        save.disabled=true;
         try{
           const bearer=await getWorkbookWriteToken();
-          const data={enabled:check.checked,days:Number(select.value),tags,request:run?crypto.randomUUID():cfg.request||null};
+          const data={enabled:check.checked,days:14,tags,request:cfg.request||null};
           const response=await fetch(path+file+':/content'+(config.etag?'':'?@microsoft.graph.conflictBehavior=fail'),{signal,method:'PUT',headers:{Authorization:'Bearer '+bearer,'Content-Type':'application/json',...(config.etag?{'If-Match':config.etag}:{})},body:JSON.stringify(data)});
           if(!response.ok)throw Error('Save failed ('+response.status+'). Refresh status before retrying.');
           if(section==='Automation Center')dashboard();
         }catch(e){notice.textContent='Could not save settings. Refresh status and check SharePoint access.'}
       }
-      save.onclick=()=>persist(false);queue.onclick=()=>persist(true);
+      save.onclick=()=>persist();
     }catch{notice.textContent='Could not read Dell Sync. Refresh inventory and check SharePoint access.'}
   }
   function dashboard(){
