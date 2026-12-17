@@ -10,7 +10,6 @@ on:
       - 'scripts/refresh-background.py'
 permissions:
   contents: write
-  pages: write
 concurrency:
   group: triton-daily-background
   cancel-in-progress: false
@@ -38,30 +37,3 @@ jobs:
             git commit -m 'Refresh daily Triton portal background'
             git push origin HEAD:main
           fi
-      - name: Request GitHub Pages build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
-      - name: Verify new photo and catalog are published
-        run: |
-          python - <<'PY'
-          import json, time, urllib.request
-          from pathlib import Path
-          latest=json.loads(Path('assets/backgrounds/daily-sources.json').read_text())[-1]['slug']
-          root='https://triton-stone-group.github.io/tritonstone/'
-          for attempt in range(30):
-              try:
-                  suffix='?verify='+str(time.time_ns())
-                  with urllib.request.urlopen(root+suffix,timeout=15) as page:
-                      index=page.read().decode()
-                  with urllib.request.urlopen(root+'assets/backgrounds/'+latest+'.webp'+suffix,timeout=15) as photo:
-                      header=photo.read(12)
-                  if latest in index and header[:4]==b'RIFF' and header[8:]==b'WEBP':
-                      print('Verified published background:',latest)
-                      break
-              except (OSError, UnicodeError) as exc:
-                  print('Waiting for Pages:',type(exc).__name__)
-              time.sleep(15)
-          else:
-              raise RuntimeError('GitHub Pages did not publish the daily background within the verification window')
-          PY
