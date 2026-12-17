@@ -6,10 +6,10 @@ import {deviceViewer, deviceViewerStyles} from './device-viewer.mjs?v=angles1';
 import {dellSummary, openDellConfiguration} from './dell-configuration.mjs?v=7FM6WC3-2';
 import {
   mergeAssets,
-  filterAssets,
+  filterAssets, assetMatcher,
   normalize,
   valid
-} from './inventory-model.mjs?v=it-4';
+} from './inventory-model.mjs?v=assigned261217';
 // Business reporting groups stay separate from the inventory's technical fields.
 function describeAsset(r){
   const form=fold(r.type);
@@ -383,13 +383,9 @@ export function readRoster(workbook, utils) {
 }
 
 export function findRecords(records, query, location, type) {
-  const term = fold(query);
-  const id = compact(query);
-  const words = term.split(/\s+/).filter(Boolean);
-  const result = records.filter(record =>
-    (!location || record.location === location) && (!type || record.type === type) &&
-    (!words.length || words.every(word => record.search.includes(word)) ||
-      (id && record.identifiers.some(value => value.includes(id)))));
+  const matches=assetMatcher(records,query),id=compact(query);
+  const result=records.filter(record=>(!location||record.location===location)&&
+    (!type||record.type===type)&&matches(record));
   if (id) result.sort((a, b) => Number(b.identifiers.includes(id)) - Number(a.identifiers.includes(id)));
   return result;
 }

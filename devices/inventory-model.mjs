@@ -100,21 +100,49 @@ export function mergeAssets(input) {
   }
   for (const row of output) {
     row.conflicts = [...new Set(row.conflicts)];
-    row.search = fold([row.title, row.type, row.manufacturer, row.person, row.location, row.tag, row.serial, row.imei, ...row.sources.flatMap(source => source.fields.map(field => field.value))].join(' '));
+    row.search = fold([row.title, row.type, row.manufacturer, row.person, row.location, row.tag, row.serial, row.imei, row.device, row.model, row.phone, row.os].join(' '));
     row.identifiers = [row.tag, row.serial, row.imei, row.device].filter(valid).map(compact);
   }
   return output;
 }
 
+// Read current assignments after edits. Never search hidden workbook cells.
+const nameParts = value => fold(value).normalize('NFKD').replace(/\p{M}/gu,'')
+  .replace(/['’]/g,'').match(/[\p{L}\p{N}]+/gu) || [];
+
+export function assetMatcher(records, query) {
+  const term=fold(query);
+  if(!term)return ()=>true;
+  const names=nameParts(term);
+  if(names.length && /^[\p{L}\p{M}\s.,’'-]+$/u.test(term)){
+    const assigned=row=>{
+      const parts=nameParts(row.person);
+      return names.every(word=>parts.includes(word));
+    };
+    if(records.some(assigned))return assigned;
+  }
+  const words=term.split(/\s+/),id=compact(term);
+  const required=words.filter(word=>/^[a-z]+$/.test(word)&&records.some(r=>nameParts(r.person).includes(word)));
+  return row=>{
+    const parts=nameParts(row.person);
+    if(!required.every(word=>parts.includes(word)))return false;
+    const phone=String(row.phone||'').replace(/\D/g,'');
+    if(id && (/^\d+$/.test(id)&&phone.includes(id) ||
+      [row.tag,row.serial,row.imei,row.device].some(v=>valid(v)&&compact(v).includes(id))))return true;
+    const details=fold([row.model,row.modelGroup,row.manufacturer,row.category,row.type,row.location,
+      row.tag,row.serial,row.imei,row.device,row.phone,row.os,row.touch,
+      /2-in-1/.test(row.type)?'convertible 2in1 2n1':''].join(' '));
+    return words.every(word=>details.includes(word) || (nameParts(word).length===1 && parts.includes(nameParts(word)[0])));
+  };
+}
+
 export function filterAssets(records, filters) {
-  const query = fold(filters.query),
-    words = query.split(/\s+/).filter(Boolean),
-    id = compact(query);
+  const matches=assetMatcher(records,filters.query),id=compact(filters.query);
   return records.filter(row => (!filters.location || row.location === filters.location) &&
       (!filters.type || row.type === filters.type) && (!filters.manufacturer || row.manufacturer === filters.manufacturer) &&
       (!filters.touch || row.touch === filters.touch) && (!filters.source || row.sources.some(source => source.sheet === filters.source)) &&
       (!filters.quality || (filters.quality === 'conflicts' ? row.conflicts.length : !row.serial && !row.imei)) &&
-      (!words.length || words.every(word => row.search.includes(word)) || (id && row.identifiers.some(value => value.includes(id)))))
+      matches(row))
     .sort((a, b) => {
       if (id) {
         const exact = Number(b.identifiers.includes(id)) - Number(a.identifiers.includes(id));
