@@ -289,8 +289,8 @@ const graphRoot = 'https://graph.microsoft.com/v1.0';
 const siteHost = 'tritonstonela.sharepoint.com';
 const sitePath = '/sites/IT';
 const libraryPath = sitePath + '/Shared Documents';
-const folderPath = ['Triton Management Portal', 'Device Inventory'];
-const legacyFolderPath = ['Device Management', 'Device Inventory'];
+const folderPath = ['Triton Management Portal', 'Asset Management'];
+const legacyFolderPaths = [['Triton Management Portal', 'Device Inventory'], ['Device Management', 'Device Inventory']];
 const folderUrl = new URL('https://tritonstonela-my.sharepoint.com/shared');
 folderUrl.searchParams.set('id', libraryPath + '/' + folderPath.join('/'));
 folderUrl.searchParams.set('listurl', 'https://' + siteHost + libraryPath);
@@ -469,8 +469,9 @@ function workbookClient(signal){
     let activeFolderPath=folderPath;
     const endpoint=path=>root+'/root:/'+[...path,workbookName].map(encodeURIComponent).join('/');
     let response=await graph(endpoint(activeFolderPath), token);
-    if(response.status===404){
-      activeFolderPath=legacyFolderPath;
+    for(const fallback of legacyFolderPaths){
+      if(response.status!==404)break;
+      activeFolderPath=fallback;
       response=await graph(endpoint(activeFolderPath), token);
     }
     if(!response.ok)throw Error('MDL workbook returned '+response.status+'.');
