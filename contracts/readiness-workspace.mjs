@@ -1,5 +1,5 @@
 import {makeReadinessUI,readinessStore,milestoneStyles} from './milestones.mjs?v=20261218-readiness2';
-import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches} from './intel-research.mjs?v=20261217-intel1';
+import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches,answerEvidence} from './intel-research.mjs?v=20261218-answer1';
 import {mountContractReader,extractWordSections} from './intel-reader.mjs?v=20261217-intel1';
 import {parseCandidateDate,deadlineCandidates,summaryEvidence,computedNoticeDates} from './intelligence.mjs?v=20261217-intel2';
 
@@ -359,6 +359,33 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  }
  function chooseVendor(name){mode='vendors';q.value='';type.value='';vendor.value=name;selectedId=null;manualSelection=false;runReady=true;draw();pump()}
  function showQuestion(question,v=''){mode='search';type.value='';vendor.value=v;q.value=question;runQuery(true)}
+ function renderDirectAnswer(plan,scope){
+  if(!plan.intent)return;
+  const label={expiration:'Contract expiration',renewal:'Contract renewal',notice:'Cancellation / notice deadline',effective:'Contract effective date',duration:'Contract duration'}[plan.intent];
+  const pending=loading||scope.some(f=>['Not indexed','Reading'].includes(f.state));
+  const incomplete=scope.some(f=>['Review','Unsupported'].includes(f.state))||missed>0;
+  const box=add(overview,'section','','ci-contract-summary');
+  add(box,'h2',label+(plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):''));
+  const findings=answerEvidence(scope,plan.intent);
+  const projections=plan.intent==='expiration'?scope.filter(f=>['Contracts & agreements','Amendments & renewals','SLAs & service schedules'].includes(f.kind)).flatMap(f=>reviewTerms(f).filter(r=>r.label==='Projected term anniversary').map(r=>({f,r}))):[];
+  if(pending)add(box,'p','Checking agreements and amendments. Results below are preliminary.','ci-subtle');
+  if(!findings.some(x=>x.values.length)&&plan.intent!=='duration'){
+   add(box,'h3',pending?'No explicit date located yet':plan.intent==='expiration'?'Current contract end date not verified':'No explicit date located in readable agreements');
+   add(box,'p',plan.intent==='expiration'?'The provisions below may describe the initial term or automatic renewal. A service activation date, amendment, or renewal history may be needed to establish the current end date.':'Review the relevant provisions and original agreement before relying on a deadline.');
+  }
+  if(!findings.length&&!projections.length&&plan.intent==='duration')add(box,'p',pending?'Looking for the term length…':'No contract duration was located in the readable agreements.');
+  if(findings.filter(x=>x.values.length).length>1)add(box,'p','Multiple agreements contain dates. These may cover separate services or superseding terms; no single controlling date has been assumed.','ci-subtle');
+  for(const {f,values,clauses,renewal} of findings){
+   const card=add(box,'article','','ci-evidence');add(card,'h3',docTitle(f));add(card,'small',vendorLabel(f.vendor)+' · '+f.kind);
+   for(const {value,passage} of values){const d=parseCandidateDate(value);add(card,'h3',(plan.intent==='expiration'?'Stated end date: ':'Stated date: ')+(d?.date||value));add(card,'p',passage.text);button(card,'Read source · '+passage.ref,()=>preview(f,passage),'ct-open')}
+   const dates=new Set(values.map(x=>x.passage.text));
+   for(const hit of [...new Map([...renewal,...clauses].map(h=>[h.ref,h])).values()].filter(h=>!dates.has(h.text)).slice(0,3)){add(card,'p',hit.text);button(card,'Read provision · '+hit.ref,()=>preview(f,hit),'ct-open')}
+   link(card,'SharePoint original',f.webUrl,'ct-open');
+  }
+  for(const {f,r} of projections){const card=add(box,'article','','ci-evidence');add(card,'h3','Conditional initial-term anniversary · '+docTitle(f));add(card,'p',r.value);add(card,'small','This is not a verified current expiration date.');button(card,'Read calculation basis · '+r.hit.ref,()=>preview(f,r.hit),'ct-open')}
+  if(plan.intent==='notice')for(const item of computedNoticeDates(scope)){const card=add(box,'article','','ci-evidence');add(card,'h3','Calculated notice deadline: '+item.date);add(card,'p',docTitle(item.f)+' · '+item.noticeDays+' calendar days before stated expiration. Verify the controlling term.');button(card,'Read notice clause',()=>preview(item.f,item.hit),'ct-open');button(card,'Read expiration clause',()=>preview(item.f,item.basis),'ct-open')}
+  if(incomplete)add(box,'p','Some originals could not be fully read. Verify the controlling signed agreement and amendments in SharePoint.','ci-subtle');
+ }
  function renderOverview(plan,scope,ranked){
   overview.replaceChildren();overview.classList.remove('ci-vendor-directory');
   for(const [key,b] of tabButtons)b.setAttribute('aria-pressed',String(mode===key));
@@ -458,6 +485,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   }
   if(!plan.hasQuery){overview.hidden=true;return}
   if(!plan.sets.length){overview.hidden=true;return}
+  renderDirectAnswer(plan,scope);
   add(overview,'h2','Relevant contract language');
   const hits=ranked.filter(r=>r.hits.length);
   if(!hits.length){add(overview,'p',loading||workerCount||searchTarget(plan,scope).some(f=>f.state==='Not indexed')?'Searching accessible contract text…':'No matching extractable clause located. Try another term or review the originals.');return}
