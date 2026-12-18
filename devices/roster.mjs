@@ -525,7 +525,7 @@ export async function mountRoster(view, signal, {
   source.rel = 'noopener noreferrer';
   source.hidden = true;
   const refresh = node('button', 'Refresh inventory');
-  actions.append(source, refresh);
+  actions.append(refresh);
   // Synthetic data exists only in this view. It never enters the inventory or editing paths.
   let demo=false,priorView=null;
   const demoButton=node('button','Demo','lifecycle-demo');
@@ -637,7 +637,7 @@ export async function mountRoster(view, signal, {
   async function runLocationAction(action,id){
     manageStatus.textContent='Loading locations…';
     try{await manageLocations(ui,signal,action,id,syncBranches);manageStatus.textContent=''}
-    catch(e){if(!signal.aborted){manager.open=true;manageStatus.textContent=e.message}}
+    catch(e){if(!signal.aborted){manager.open=true;manageStatus.textContent='Unable to complete this request. Please try again.'}}
   }
   for(const [action,label] of [['add','Add branch'],['import','Import directory'],['download','Download directory']]){
     const btn=node('button',label);btn.onclick=()=>runLocationAction(action);manageTools.append(btn);
@@ -753,9 +753,9 @@ export async function mountRoster(view, signal, {
   const navButtons=sections.map((name,i)=>{
     const btn=node('button',name);
     btn.onclick=()=>go(i);
-    nav.append(btn);return btn;
+    if(i!==5)nav.append(btn);return btn;
   });
-  function go(i,save=true,subset=null){
+  function go(i,save=true,subset=null){if(i===5&&!admin)i=0;
     if(demo)setDemo(false);
     demoButton.hidden=sections[i]!=='Lifecycle';
     if(i!==2)locationQuery='';
@@ -2130,10 +2130,10 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         }
         employee.value = currentEmployee;
         employee.disabled = !allowed.includes('person');
-        message.textContent = 'Changes save to the Portal Asset Changes worksheet in ' + workbookName + '.' + locationStatus;
+        message.textContent = 'Changes will be saved.' + locationStatus;
       } catch (error) {
         if (dialog.open && !signal.aborted) {
-          message.textContent = 'Employee choices are unavailable. ' + error.message + ' Reopen the asset to retry.' + locationStatus;
+          message.textContent = 'Employee choices are unavailable. Reopen the asset to retry.' + locationStatus;
         }
       }
     };
@@ -2151,8 +2151,8 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         }
         if(!Object.keys(changes).length)throw Error('No changes to save.');
         if(openedVersion!==version||loading||preview)throw Error('Inventory changed. Reopen the asset to review the latest values.');
-        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved to '+workbookName+'.';
-      }catch(error){message.textContent=error.message;save.disabled=false}
+        await persist(record,changes);dialog.close();rebuild();remember();status.textContent='Changes saved.';
+      }catch(error){message.textContent='Unable to complete this request. Please try again.';save.disabled=false}
     };
     const w=coverage(record),est=estimate(record);
     const life=panes.get('Warranty & lifecycle');
@@ -2169,7 +2169,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         detailsGroup(content,'Dell · '+record.serial,[['Model',record.model],['Form factor',record.type],['Operating system',record.os],['Touchscreen',record.touch]]);
         const apiRecord=fromDell(record);
         if(apiRecord)presentDell(content,apiRecord,dellData,node,detailsGroup);
-        if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p',spec.source+' · '+spec.importedAt))}
+        if(spec){detailsGroup(content,'Imported Dell record',Object.entries(spec.values));content.append(node('p','Updated '+spec.importedAt))}
         else if(!apiRecord)content.append(node('p','Factory specifications have not been imported for this service tag.'));
         if(dellReference&&compact(record.serial)===compact(dellReference.serviceTag)){
           const full=node('button','View factory record');full.type='button';
@@ -2258,7 +2258,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }
       workbookStatus.textContent = 'Verified: the test row was saved and read back from '+workbookName+'.';
     } catch (error) {
-      workbookStatus.textContent = error.message;
+      workbookStatus.textContent = 'Unable to complete this request. Please try again.';
     } finally {
       verifyWorkbook.disabled = false;
     }
@@ -2336,7 +2336,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       }], data.sourceName || 'Saved AT&T snapshot');
       return true;
     } catch (error) {
-      sourceNotes.push(error.message);
+      sourceNotes.push('Some results are unavailable.');
       return false;
     }
   }
@@ -2347,7 +2347,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       attEtag = await saveShared(attFileName, attSnapshot, attEtag);
       sourceStatus.textContent = 'AT&T snapshot saved to SharePoint. Refresh to verify.';
     } catch (error) {
-      sourceStatus.textContent = error.message;
+      sourceStatus.textContent = 'Unable to complete this request. Please try again.';
     } finally {
       saveAtt.disabled = false;
     }
@@ -2362,7 +2362,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       attLink.href = attSource.webUrl;
       attLink.hidden = false;
     } catch (error) {
-      sourceStatus.textContent = error.message;
+      sourceStatus.textContent = 'Unable to complete this request. Please try again.';
     } finally {
       candidatePicker.disabled = false;
     }
@@ -2372,7 +2372,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
     if (!allowed.length) throw Error('The selected workbook needs an AT&T List sheet.');
     tabs = tabs.filter(tab => fold(tab.name) !== 'at&t list').concat(setTabs(allowed, name));
     sourceNotes = sourceNotes.filter(note => !note.startsWith('AT&T'));
-    sourceNotes.push('AT&T loaded from ' + name);
+    sourceNotes.push('Cellular records loaded');
     attSnapshot = {
       sourceName: name,
       importedAt: new Date().toISOString(),
@@ -2391,7 +2391,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       const file = importAtt.files[0];
       if (file) await attachAtt(await parse(await file.arrayBuffer(), false), file.name + ' (session import)');
     } catch (error) {
-      sourceStatus.textContent = error.message;
+      sourceStatus.textContent = 'Unable to complete this request. Please try again.';
     }
   };
   connectAtt.onclick = async () => {
@@ -2408,7 +2408,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       attLink.href = attSource.webUrl;
       attLink.hidden = false;
     } catch (error) {
-      sourceStatus.textContent = error.message;
+      sourceStatus.textContent = 'Unable to complete this request. Please try again.';
     } finally {
       connectAtt.disabled = false;
     }
@@ -2470,7 +2470,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       factoryStatus.textContent = count + ' factory configurations imported for this session.';
       draw();
     } catch (error) {
-      factoryStatus.textContent = error.message;
+      factoryStatus.textContent = 'Unable to complete this request. Please try again.';
     }
   };
   async function loadFactory() {
@@ -2497,7 +2497,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       factoryReady = true;
       factoryStatus.textContent = Object.keys(factory).length + ' saved factory configurations loaded.';
     } catch (error) {
-      factoryStatus.textContent = error.message;
+      factoryStatus.textContent = 'Unable to complete this request. Please try again.';
     }
   }
   saveFactory.onclick = async () => {
@@ -2507,7 +2507,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
       factoryEtag = await saveShared(factoryFileName, {specifications:factory}, factoryEtag);
       factoryStatus.textContent = 'Factory specifications saved to SharePoint.';
     } catch (error) {
-      factoryStatus.textContent = error.message;
+      factoryStatus.textContent = 'Unable to complete this request. Please try again.';
     } finally {
       saveFactory.disabled = false;
     }
@@ -2552,7 +2552,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
             await attachAtt(data,attSource.name);
             attLink.href=attSource.webUrl;attLink.hidden=false;
           }else sourceNotes.push('AT&T workbook connection needed');
-        }catch(error){sourceNotes.push(error.message)}
+        }catch(error){sourceNotes.push('Some results are unavailable.')}
         if(!tabs.some(tab=>fold(tab.name)==='at&t list'))await loadAttSnapshot();
         else await checkSnapshot();
       };
@@ -2573,7 +2573,7 @@ body:has(.life-report) .life-report .life-scale i{display:none}
         ui.querySelectorAll('dialog').forEach(d=>d.close());
       }
       freshness.textContent=records.length?'Refresh incomplete · Showing inventory from '+dateText(primaryAt||savedTime):'Inventory unavailable';
-      status.textContent=error.message;
+      status.textContent='Unable to complete this request. Please try again.';
     } finally {
       loading=false;refresh.disabled=false;
       if(!demo&&!records.length)overview.replaceChildren(node('p','Check Sources & specifications or refresh inventory.'));
