@@ -1048,7 +1048,7 @@ async function appendModuleDocuments(view,name,signal) {
   async function load(){
     refresh.disabled=true;status.hidden=false;status.textContent=certificates?'Loading certificates…':'Loading private documents…';
     try{const token=await operationsToken();const batches=await Promise.all(roots.map(root=>listPrivateFolderDocuments(root,token,signal)));signal.throwIfAborted();files=[...new Map(batches.flat().map(file=>[file.id,file])).values()].sort((a,b)=>a.name.localeCompare(b.name));status.textContent=certificates?'':files.length+' private PDFs';status.hidden=certificates;draw();}
-    catch(error){if(!signal.aborted)status.textContent=error.message;}
+    catch(error){if(!signal.aborted)status.textContent='Unable to complete this request. Please try again.';}
     finally{refresh.disabled=false;}
   }
   search.oninput=draw;refresh.onclick=load;await load();
@@ -1092,7 +1092,7 @@ async function previewPrivateDocument(file,signal,displayTitle=file.name.replace
     pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
     pdf=await pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false}).promise;
     if(controller.signal.aborted){void pdf.destroy();return;}await paint();
-  }catch(error){if(!controller.signal.aborted)status.textContent=error.message;}
+  }catch(error){if(!controller.signal.aborted)status.textContent='Unable to complete this request. Please try again.';}
 }
 
 const operationModules = {
@@ -1333,7 +1333,7 @@ function renderSpeedShip(panel, signal) {
       lastRefresh = new Date().toLocaleString();
       draw();
     } catch (error) {
-      if (!signal.aborted) status.textContent = 'Could not load the SpeedShip feed. ' + error.message;
+      if (!signal.aborted) status.textContent = 'Unable to load shipments. Please try again.';
     } finally {
       refresh.disabled = false;
     }
@@ -1400,7 +1400,7 @@ function renderSpeedShip(panel, signal) {
         dialog.close();
         void load();
       } catch (error) {
-        if (!signal.aborted) message.textContent = error.message;
+        if (!signal.aborted) message.textContent = 'Unable to complete this request. Please try again.';
       } finally {
         save.disabled = false;
         cancel.disabled = false;
@@ -1448,7 +1448,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
   async function load(){
     ready=false;add.disabled=true;refresh.disabled=true;
     try{const token=await operationsToken();const data=await readOperations(name,token,signal);signal.throwIfAborted();records=data.records;etag=data.etag;ready=true;status.textContent=records.length+' records · Private OneDrive storage';draw();}
-    catch(error){if(!signal.aborted){status.textContent=error.message+' Refresh to retry.';}}
+    catch(error){if(!signal.aborted){status.textContent='Unable to complete this request. Please try again.'+' Refresh to retry.';}}
     finally{add.disabled=!ready;refresh.disabled=false;}
   }
   async function save(next,button,feedback){
@@ -1462,7 +1462,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
       const response=await fetch(operationsEndpoint(name)+':/content',{method:'PUT',headers,body:JSON.stringify({records:next}),signal});
       if(!response.ok)throw Error(response.status===412?'Records changed on another device. Refresh before saving.':'OneDrive did not save the record ('+response.status+'). Microsoft write access may need approval.');
       return true;
-    }catch(error){feedback.textContent=error.message;return false;}
+    }catch(error){feedback.textContent='Unable to complete this request. Please try again.';return false;}
     finally{button.disabled=false;}
   }
   function editor(record){
@@ -1494,7 +1494,7 @@ async function renderContracts(view,signal,interactive=false){
  const account=microsoftAccount;
  const loading=node('div','Opening Contract Management…','module-documents');view.replaceChildren(loading);
  try{
-  const {mountContractWorkspace}=await import(new URL('contracts/readiness-workspace.mjs?v=20261218-answer2',portalRoot));
+  const {mountContractWorkspace}=await import(new URL('contracts/readiness-workspace.mjs?v=privacy261218',portalRoot));
   if(signal.aborted||account!==microsoftAccount)return;
   await mountContractWorkspace(view,{signal,account,isCurrent:()=>account===microsoftAccount,getSharePointToken,getWorkbookWriteToken,portalRoot,initialQuery:portalQueryFor('Contract Management'),onRefresh:()=>render(),cache:contractTextCache,pdfPageLines,readPdfPage,appendHighlights,interactive});
  }catch(err){if(!signal.aborted){loading.textContent='Contract Management could not load. Refresh the portal and try again.';if(!loading.isConnected)view.replaceChildren(loading);console.error('Contract workspace load failed',err)}}
@@ -1601,7 +1601,7 @@ function renderDashboard(view) {
     groups.forEach(([,name],i)=>btn(tabs,name+' · '+lists[i].length,()=>show(i)));
     show(Math.max(0,lists.findIndex(l=>l.length)));
   },failed(queue,workStat));
-  track(after(150,()=>import(new URL('knowbe4/dashboard.mjs?v=worker261218',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId))),result=>{
+  track(after(150,()=>import(new URL('knowbe4/dashboard.mjs?v=privacy261218',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId))),result=>{
     training.replaceChildren();
     if(!result?.counts.total){trainingStat('—','No campaign data');add(training,'small','No campaign data available.');return}
     const {month,counts:c}=result;
@@ -1614,7 +1614,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(after(350,()=>import(new URL('devices/roster.mjs?v=worker261218',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
+  track(after(350,()=>import(new URL('devices/roster.mjs?v=privacy261218',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -2087,7 +2087,7 @@ async function renderToddDocuments(view, signal) {
       ? count + (count === 1 ? ' private document' : ' private documents')
       : 'No documents filed yet. Save work files in your private OneDrive under Triton Management Portal / Files - Todd / Documents.';
   } catch (error) {
-    if (!signal.aborted) status.textContent = error.message;
+    if (!signal.aborted) status.textContent = 'Unable to complete this request. Please try again.';
   }
 }
 
@@ -2813,7 +2813,7 @@ header .pulse-tools-toggle[aria-expanded="true"]::before{content:"›"}
       showIssue(html);
     } catch (error) {
       if (!signal.aborted) {
-        status.textContent = error.message || 'The November issue could not be saved.';
+        status.textContent = 'Unable to complete this request. Please try again.';
         setup.hidden = false;
       }
     } finally {
@@ -3033,12 +3033,12 @@ function render() {
     const signal=resourceRequest.signal;
     if(new URLSearchParams(location.search).get('section')==='inventory'){
       const back=node('button','← Admin Center','records-hub-back');back.onclick=()=>go('Admin Center');view.append(back);
-      import(new URL('inventory/dashboard.mjs?v=sourceexcel261218final',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
+      import(new URL('inventory/dashboard.mjs?v=privacy261218',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
         if(!signal.aborted&&microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com')mountInventoryCalendarAdmin(view,signal,portalRoot,{getReadToken:getSharePointToken,onViewChange:saveInventoryView,getWriteToken:async()=>{if(microsoftAccount?.username?.toLowerCase()!=='thumphrey@tritonstone.com')throw Error('Admin access required.');return getWorkbookWriteToken();}});
       }).catch(()=>{if(!signal.aborted)view.append(node('p','Inventory administration could not load. Refresh the portal to retry.'));});
     }else{
       const page=node('section','','records-hub'),hero=node('header','','records-hub-heading'),grid=node('div','','records-hub-grid');hero.append(node('h1','Admin Center'));
-      const card=node('button','','records-hub-card');card.type='button';card.append(node('span','','records-hub-photo records-photo-reference'));const copy=node('span','','records-hub-copy');copy.append(node('strong','Inventory'),node('span','Calendar imports, original source files and source discrepancies.'));card.append(copy);card.onclick=()=>go('Admin Center',new URLSearchParams({section:'inventory'}));grid.append(card);page.append(hero,grid);view.append(page);
+      const card=node('button','','records-hub-card');card.type='button';card.append(node('span','','records-hub-photo records-photo-reference'));const copy=node('span','','records-hub-copy');copy.append(node('strong','Inventory'),node('span','Calendar imports, original source files and source discrepancies.'));card.append(copy);card.onclick=()=>go('Admin Center',new URLSearchParams({section:'inventory'}));grid.append(card);const assets=node('button','','records-hub-card');assets.type='button';assets.append(node('span','','records-hub-photo records-photo-reference'));const assetsCopy=node('span','','records-hub-copy');assetsCopy.append(node('strong','Asset Management'),node('span','Source and specifications administration'));assets.append(assetsCopy);assets.onclick=()=>go('Device Inventory',new URLSearchParams({inventory:'sources'}));grid.append(assets);page.append(hero,grid);view.append(page);
     }
   }
   else if (current === 'Rock-It CRM') {
@@ -3078,19 +3078,19 @@ function render() {
   else if(current==='Triton Pulse') renderTritonPulse(view, resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=worker261218', portalRoot))
+    import(new URL('knowbe4/dashboard.mjs?v=privacy261218', portalRoot))
       .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken, microsoftAccount.homeAccountId); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('inventory/dashboard.mjs?v=sourceexcel261218final', portalRoot))
+    import(new URL('inventory/dashboard.mjs?v=privacy261218', portalRoot))
       .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot, {getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken,onViewChange:saveInventoryView}); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=worker261218', portalRoot))
+    import(new URL('devices/roster.mjs?v=privacy261218', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         const term=portalQueryFor('Device Inventory');
@@ -3107,12 +3107,12 @@ function render() {
     const signal = resourceRequest.signal;
     import(new URL('outbound-mail/mail.js', portalRoot))
       .then(({renderMail}) => { if (!signal.aborted) return renderMail(view, signal, {node, hero: operationHero, getToken: operationsToken}); })
-      .catch(error => { if (!signal.aborted) view.append(node('p', 'Outbound Mail could not load. ' + error.message)); });
+      .catch(error => { if (!signal.aborted) view.append(node('p', 'Outbound Mail could not load. Please try again.')); });
   }
   else if(current==='Shipment Tracker') renderShipmentTracker(view,resourceRequest.signal);
   else if(current==='Employee Onboarding & Offboarding') {
     const signal=resourceRequest.signal, key=current;
-    import(new URL('employee-lifecycle/setup.mjs?v=20261217b',portalRoot))
+    import(new URL('employee-lifecycle/setup.mjs?v=privacy261218',portalRoot))
       .then(({mountEmployeeSetup})=>{if(signal.aborted)return;mountEmployeeSetup(view,signal,{
         node,initialTab:portalQueryFor(key)?'Transition Records':'New Hires',renderRecords:(target,childSignal)=>renderOperations(target,key,childSignal,{showHero:false}),
         loadSharedMaster:async(interactive)=>{
@@ -3139,7 +3139,7 @@ function render() {
           if(!download.ok)throw Error('Could not download workbook.');
           return download.arrayBuffer();
         },openAssets:()=>go('Asset Management')
-      });}).catch(error=>{if(!signal.aborted)view.append(node('p','Employee Setup could not load. '+error.message));});
+      });}).catch(error=>{if(!signal.aborted)view.append(node('p','Employee Setup could not load. Please try again.'));});
   }
   else if(operationModules[current]) void renderOperations(view,current,resourceRequest.signal);
   else {
@@ -4131,7 +4131,7 @@ function renderResources(view) {
         return;
       }
       status.textContent = error instanceof OneDriveFileError
-        ? error.message : 'The PDF could not be opened. Try again.';
+        ? 'The PDF could not be opened. Try again.' : 'The PDF could not be opened. Try again.';
       connect.hidden = false;
     }
   }
@@ -4300,7 +4300,7 @@ async function runPortalSearch(term){
  }
  async function searchAssets(){
   try{
-   const {searchFleet}=await import(new URL('devices/roster.mjs?v=worker261218',portalRoot));
+   const {searchFleet}=await import(new URL('devices/roster.mjs?v=privacy261218',portalRoot));
    const result=await searchFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},term,signal);
    if(!active())return;
    if(result.total>result.matches.length)limited=true;
@@ -4389,7 +4389,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=worker261218',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=privacy261218',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
