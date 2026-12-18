@@ -420,7 +420,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
     for(let year=max;year>=2022;year--){const option=el('option',String(year));years.append(option)}
     years.value=String(max);label.append(years);filters.append(label);const archiveButton=el('button','Browse original schedules');archiveButton.type='button';archiveButton.onclick=()=>show(archive);filters.append(archiveButton);const content=el('div');calendar.append(filters,content);
     let controller;
-    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=history261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub});}catch(error){if(!sub.aborted&&!signal.aborted)content.append(el('p','Calendar unavailable: '+error.message));}};
+    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=history-workbook261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub});}catch(error){if(!sub.aborted&&!signal.aborted)content.append(el('p','Calendar unavailable: '+error.message));}};
     signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
   }
   shell.append(nav,calendar,performance,archive);view.append(style,shell);
