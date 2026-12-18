@@ -1905,6 +1905,67 @@ function renderRockItHub(view) {
     grid.append(link);
   }
   page.append(hero,grid);
+  const signal=resourceRequest.signal;
+  const fileName='Rock-It-CRM-Executive-Demonstration-Widescreen-Final.mp4';
+  const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/Triton%20Management%20Portal/'+fileName;
+  const panel=node('section','','crm-film');
+  const css=node('style',`
+  .rock-it-hub .crm-film{width:min(100%,680px);margin:22px auto 0;border:1px solid #567293;border-radius:16px;overflow:hidden;background:#0e2039;color:#f4f8ff;grid-column:1/-1}
+  .crm-film .film-head,.crm-film .film-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;flex-wrap:wrap}
+  .crm-film .film-head strong{font-size:17px}.crm-film small{font-size:13px;color:#c3d8ef}
+  .crm-film video{display:block;width:100%;aspect-ratio:16/9;background:black;object-fit:contain}
+  .crm-film button{border-radius:8px;padding:11px 17px;color:white;background:#235d9f;border:1px solid #76a8da;font-weight:650;cursor:pointer}
+  .crm-film button:hover{background:#3371b4}.crm-film [hidden]{display:none!important}
+  .crm-film .film-tools small{flex:1 1 220px;line-height:1.5}
+  `);
+  const head=node('div','','film-head');
+  head.append(node('strong','Rock-It CRM · Executive demonstration'),node('small','5:53  ·  1080p'));
+  const video=node('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.hidden=true;
+  video.setAttribute('aria-label','Rock-It CRM executive demonstration');
+  const tools=node('div','','film-tools'),status=node('small','Looking for the presentation in OneDrive…');
+  status.setAttribute('role','status');
+  const action=node('button','Choose presentation'),pick=node('input');
+  pick.type='file';pick.accept='video/mp4,.mp4';pick.hidden=true;action.hidden=true;
+  tools.append(status,action,pick);panel.append(css,head,video,tools);page.append(panel);
+  let objectUrl;
+  signal.addEventListener('abort',()=>{video.pause();video.removeAttribute('src');video.load();if(objectUrl)URL.revokeObjectURL(objectUrl)},{once:true});
+  function ready(src){
+    if(signal.aborted)return;
+    video.src=src;video.hidden=false;action.hidden=false;action.textContent='Full screen';
+    action.onclick=()=>{if(video.requestFullscreen)video.requestFullscreen().catch(()=>status.textContent='Use the full-screen icon on the player.');else video.webkitEnterFullscreen?.()};
+    status.textContent='Press play to start the presentation.';
+  }
+  function missing(message){
+    if(signal.aborted)return;
+    status.textContent=message;video.hidden=true;action.hidden=false;action.textContent='Choose presentation';action.onclick=()=>pick.click();
+  }
+  video.onerror=()=>{if(video.hasAttribute('src'))missing('Playback unavailable. Choose the final MP4 to play it here.')};
+  pick.onchange=async()=>{
+   const file=pick.files[0];if(!file)return;pick.value='';
+   if(file.size!==24224030)return missing('Select the final widescreen MP4 (5:53).');
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+   if(digest!=='41ac04db7e21b4792d47cd694f2e14961e2119fdf1281bf484c73da67ac66aba')return missing('Choose the original final widescreen recording.');
+   if(signal.aborted)return;
+   objectUrl=URL.createObjectURL(file);ready(objectUrl);
+   status.textContent='Saving the presentation to your private work OneDrive…';
+   try{
+    const token=await operationsToken(true);
+    const res=await fetch(endpoint+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'video/mp4','If-None-Match':'*'},body:file});
+    if(!res.ok)throw Error();
+    status.textContent='Saved to OneDrive. Press play to begin.';
+   }catch{status.textContent='Ready for this session. The OneDrive copy could not be saved.'}
+  };
+  (async()=>{
+    try{
+     const token=await operationsToken();
+     const response=await fetch(endpoint,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
+     if(response.status===404)return missing('Choose the final MP4 once to play it here and save it in your private work OneDrive.');
+     if(!response.ok)throw Error();
+     const item=await response.json(),url=item['@microsoft.graph.downloadUrl'];
+     if(!url||new URL(url).protocol!=='https:'||item.size!==24224030)throw Error();
+     ready(url);
+    }catch{missing('OneDrive unavailable. Choose the final MP4 to play here and retry saving.')}
+  })();
   view.append(page);
 }
 
