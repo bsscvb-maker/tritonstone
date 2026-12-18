@@ -73,7 +73,7 @@ function renderSummary(report, summary, winnersOnly) {
 
 function renderReport(output, report, files, label, historical = false) {
   const reportTitle = text('h2', label || 'KnowBe4 Training Report');
-  const sources = text('p', (historical ? 'Archived campaign: ' : 'Active List: ' + files.active.name + '  |  Training status: ') + files.campaign.name, 'kb-sources');
+  const sources = text('p', '', 'kb-sources');sources.hidden=true;
   const metrics = text('div', undefined, 'kb-metrics');
   const data = [
     ['Completed', report.summary.Completed], ['In progress', report.summary['In Progress']],
@@ -333,7 +333,7 @@ function printOverview(entry, winners) {
   if (date) {
     const updated = new Date(date);
     if (!Number.isNaN(updated.valueOf())) {
-      page.append(text('p', 'SharePoint workbook updated ' +
+      page.append(text('p', 'Updated ' +
         new Intl.DateTimeFormat('en-US', {dateStyle:'medium',timeZone:'America/New_York'}).format(updated), 'kb-print-source'));
     }
   }
@@ -547,7 +547,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
   const controls = text('div', undefined, 'kb-controls');
   const refresh = text('button', 'Retry loading history');
   refresh.hidden = true;
-  const connect = text('button', 'Connect SharePoint', 'primary');
+  const connect = text('button', 'Connect', 'primary');
   const source = text('a', undefined, 'kb-sharepoint-link');
   source.title = 'Open SharePoint folder';
   source.setAttribute('aria-label', source.title);
@@ -580,7 +580,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     field.append(text('span', label), select);
     period.append(field);
   }
-  period.append(source);
+  
   card.setAttribute('aria-label', 'Monthly history');
   const trend = text('section', undefined, 'kb-trends kb-no-print');
   const chartBody = text('div', undefined, 'kb-card');
@@ -685,7 +685,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
       const original = text('td');
       const href = entry.file?.webUrl;
       const workbookLink = href && /^https:\/\/tritonstonela(?:-my)?\.sharepoint\.com\//i.test(href);
-      if (workbookLink || !entry.file) {
+      if (false) {
         const icon = text(workbookLink ? 'a' : 'span', undefined, 'kb-excel-icon');
         const sheet = text('span', undefined, 'kb-excel-sheet');
         const badge = text('span', 'X', 'kb-excel-badge');
@@ -749,10 +749,10 @@ function mountHistory(panel, signal, getToken, cacheScope) {
         try {
           if (entry.file.size > 25 * 1024 * 1024) throw Error('Workbook exceeds 25 MB.');
           const loading = selected === entry.key ? output.querySelector('.kb-loading-message') : null;
-          if (loading) loading.textContent = 'Downloading the selected workbook from SharePoint…';
+          if (loading) loading.textContent = 'Loading results…';
           const blob = await archive.download(entry.file, token);
           const file = new File([blob], entry.file.name);
-          if (loading?.isConnected) loading.textContent = 'Reading the workbook and preparing totals and winners…';
+          if (loading?.isConnected) loading.textContent = 'Preparing results…';
           const sheets = await readWorkbook(file, await library);
           signal.throwIfAborted();
           entry.detail = monthlyReport(sheets);
@@ -762,7 +762,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
           locationCache.set(saveKey(entry.file), entry.locationCounts);
           entry.error = '';
         } catch (error) {
-          entry.error = 'Could not read export. ' + error.message;
+          entry.error = 'Training results unavailable.';
         }
       })();
     }
@@ -809,7 +809,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
     refresh.disabled = connect.disabled = true;
     refresh.hidden = true;
     connect.hidden = true;
-    status.textContent = 'Checking SharePoint for monthly exports…';
+    status.textContent = 'Loading training history…';
     table.hidden = true;
     trend.hidden = true;
     historyPrint.disabled = true;
@@ -876,7 +876,7 @@ function mountHistory(panel, signal, getToken, cacheScope) {
         ['interaction_required', 'consent_required', 'login_required'].includes(error.errorCode);
       connect.hidden = !needsAccess;
       refresh.hidden = needsAccess;
-      status.textContent = needsAccess ? 'Connect SharePoint with your Triton Microsoft account to load the archive.' : error.message;
+      status.textContent = needsAccess ? 'Connect with your Triton Microsoft account to load the archive.' : 'Training results unavailable. Please try again.';
       if (!cached) monthOverview(output, {key: selected || current, checking: true, error: status.textContent});
     } finally {
       refresh.disabled = connect.disabled = false;
@@ -980,7 +980,7 @@ export function mountKnowBe4(view, signal, getToken, cacheScope = 'session') {
       renderReport(output, compare(roster, training), files, label);
       progress.textContent = 'Report ready.';
     } catch (error) {
-      if (!signal.aborted) progress.textContent = error.message || 'Could not read the exports.';
+      if (!signal.aborted) progress.textContent = 'Training results unavailable. Please try again.';
     } finally {
       for (const control of [run, active, campaign, title]) control.disabled = false;
     }
