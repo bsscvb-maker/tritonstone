@@ -15,11 +15,11 @@ const vendorLogoUrls={
  'AppDirect (formerly ADCom)':'https://images.seeklogo.com/logo-png/48/1/appdirect-logo-png_seeklogo-489695.png',
  'AT&T':'https://i.headtopics.com/images/2026/9/10/thestarphoenix/at-t-announces-new-iphone-18-pro-pro-max-and-folda-at-t-announces-new-iphone-18-pro-pro-max-and-folda-1453914D546A24B86C329F53849482B5-16x9.webp',
  'Fusion Connect':'https://www.fusionconnect.com/hubfs/images/press-releases/default.jpg',
- 'Nextiva':'https://customnetworks.com/assets/partners/nextiva-logo.png',
+ 'Nextiva':'https://images.seeklogo.com/logo-png/33/1/nextiva-logo-png_seeklogo-333421.png',
  'NexusTek':'https://mma.prnewswire.com/media/2611765/Frame_1597879553_Logo.jpg?p=facebook',
  'Ricoh':'https://okhotsk-valley.com/images/wp/ricoh_logo_2x.png',
  'RingCentral':'https://logowik.com/content/uploads/images/ringcentral2048.logowik.com.webp',
- 'Vector Security':'https://www.securitysystemsnews.com/uploads/blog/c2eb2f9e2bae5a1e1ab817c1679a7be1.png'
+ 'Vector Security':'https://cdn.brandfetch.io/idscLOqDIe/w/200/h/195/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1789861857032'
 };
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs';
 const PDFWORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
@@ -154,6 +154,9 @@ const intelligenceStyles = `
 @media(max-width:1100px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(max-width:380px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:1fr}}
+
+.ct-workspace .ci-vendor-directory .ci-brand-tile{aspect-ratio:1/1;background:radial-gradient(ellipse at center,#526d82 0%,#344b60 48%,#17283a 100%)}
+.ct-workspace .ci-vendor-directory .ci-logo-frame img{width:96%;height:96%;max-width:none;object-fit:contain;filter:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cfilter%20id%3D%22knockout%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%201%200%200%200%20%200%200%201%200%200%20%20-.333%20-.333%20-.333%200%201%22%2F%3E%3CfeComponentTransfer%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%225%22%20intercept%3D%220%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeComposite%20in2%3D%22SourceGraphic%22%20operator%3D%22in%22%2F%3E%3C%2Ffilter%3E%3C%2Fsvg%3E#knockout");}
 @media(prefers-reduced-motion:reduce){.ct-workspace .ci-vendor-directory .ci-brand-tile,.ct-workspace .ci-vendor-directory .ci-logo-frame img{transition:none}.ct-workspace .ci-vendor-directory .ci-brand-tile:hover{transform:none}}
 `;
 export async function mountContractWorkspace(view,{signal,account,isCurrent,getSharePointToken,portalRoot,initialQuery='',onRefresh,cache,pdfPageLines,readPdfPage,appendHighlights,interactive=false}){
