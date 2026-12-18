@@ -1908,8 +1908,10 @@ function renderRockItHub(view) {
   }
   page.append(hero,grid);
   const signal=resourceRequest.signal;
-  const fileName='Rock-It-CRM-Executive-Demonstration-Widescreen-Final.mp4';
+  const fileName='Rock-It-CRM-Executive-Demonstration-CEO-Vision.mp4';
+  const previousFileName='Rock-It-CRM-Executive-Demonstration-Widescreen-Final.mp4';
   const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/Triton%20Management%20Portal/'+fileName;
+  const previousEndpoint='https://graph.microsoft.com/v1.0/me/drive/root:/Triton%20Management%20Portal/'+previousFileName;
   const panel=node('section','','crm-film');
   const css=node('style',`
   .rock-it-hub .crm-film{width:min(100%,680px);margin:22px auto 0;border:1px solid #567293;border-radius:16px;overflow:hidden;background:#0e2039;color:#f4f8ff;grid-column:1/-1}
@@ -1952,12 +1954,12 @@ function renderRockItHub(view) {
     if(signal.aborted)return;
     tools.hidden=false;cover.hidden=true;status.textContent=message;video.hidden=true;action.hidden=false;action.textContent='Choose presentation';action.onclick=()=>pick.click();
   }
-  video.onerror=()=>{if(video.hasAttribute('src'))missing('Playback unavailable. Choose the final MP4 to play it here.')};
+  video.onerror=()=>{if(video.hasAttribute('src'))missing('Playback unavailable. Choose the revised CEO Vision MP4 to play it here.')};
   pick.onchange=async()=>{
    const file=pick.files[0];if(!file)return;pick.value='';
-   if(file.size!==24224030)return missing('Select the final widescreen MP4 (5:53).');
+   if(file.size!==26662164)return missing('Select the revised CEO Vision MP4 (6:14).');
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
-   if(digest!=='41ac04db7e21b4792d47cd694f2e14961e2119fdf1281bf484c73da67ac66aba')return missing('Choose the original final widescreen recording.');
+   if(digest!=='3df597b11d9dd416b8e614a1659277d4d381ce1f819b012a7edae3eea0917014')return missing('Choose the revised CEO Vision recording.');
    if(signal.aborted)return;
    objectUrl=URL.createObjectURL(file);ready(objectUrl);
    status.textContent='Saving the presentation to your private work OneDrive…';
@@ -1972,12 +1974,16 @@ function renderRockItHub(view) {
     try{
      const token=await operationsToken();
      const response=await fetch(endpoint,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
-     if(response.status===404)return missing('Choose the final MP4 once to play it here and save it in your private work OneDrive.');
+     if(response.status===404){
+       const previous=await fetch(previousEndpoint,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
+       if(previous.ok){const item=await previous.json(),url=item['@microsoft.graph.downloadUrl'];if(url&&new URL(url).protocol==='https:'&&item.size===24224030){ready(url);tools.hidden=false;status.textContent='Previous edition is available. Upload the revised CEO Vision video (6:14) once to make it the default.';action.hidden=false;action.textContent='Upload CEO Vision edition';action.onclick=()=>pick.click();return;}}
+       return missing('Choose the revised CEO Vision MP4 (6:14) once to play it here and save it in your private work OneDrive.');
+     }
      if(!response.ok)throw Error();
      const item=await response.json(),url=item['@microsoft.graph.downloadUrl'];
-     if(!url||new URL(url).protocol!=='https:'||item.size!==24224030)throw Error();
+     if(!url||new URL(url).protocol!=='https:'||item.size!==26662164)throw Error();
      ready(url);
-    }catch{missing('OneDrive unavailable. Choose the final MP4 to play here and retry saving.')}
+    }catch{missing('OneDrive unavailable. Choose the revised CEO Vision MP4 to play here and retry saving.')}
   })();
   view.append(page);
 }
