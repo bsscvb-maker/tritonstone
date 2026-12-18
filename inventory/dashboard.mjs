@@ -189,13 +189,6 @@ function drawComparison(target,snapshot,from,to) {
   const moneyChanges=[...rows].sort((a,b)=>a.move-b.move);
   const allCodes=[...new Set([from,to].flatMap(y=>snapshot.years[y].map(r=>r.code)))].sort();
   const report=el('div',undefined,'inventory-report inv-flow');
-  const hero=append(el('div',undefined,'inv-hero inv-editorial'),el('div','TRITON STONE GROUP  /  OPERATIONS','inv-brand'),
-    el('h1','Inventory performance'),el('p',from+' vs. '+to),
-    el('strong',rows.length+' matched branches'));
-  const print=el('button','Print overview');print.onclick=()=>{show('Overview');window.print();};
-  hero.append(append(el('div',undefined,'inv-toolbar'),print));
-  report.append(hero);
-
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');
   const panels={};
   const buttons={};
@@ -351,21 +344,19 @@ function drawComparison(target,snapshot,from,to) {
 function drawAnnual(target,snapshot,year){
  const {rows,audit,total,sourceCount}=analyzeAnnual(snapshot,year);
  const report=el('div',undefined,'inventory-report inv-flow');
- const hero=append(el('div',undefined,'inv-hero inv-editorial'),el('h1','Inventory performance'),el('p',year+' reported inventory results'),el('strong',rows.length+' validated branches'));
- const print=el('button','Print overview');print.onclick=()=>{show('Overview');window.print();};hero.append(append(el('div',undefined,'inv-toolbar'),print));report.append(hero);
  const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');const panels={},buttons={};
  for(const key of ['Overview','Branches','Categories','Audit history','Data checks']){const b=el('button',key);b.onclick=()=>show(key);buttons[key]=b;nav.append(b);panels[key]=el('div',undefined,'inv-flow-body');}
  function show(key){for(const k of Object.keys(panels)){panels[k].hidden=k!==key;if(k===key)buttons[k].setAttribute('aria-current','page');else buttons[k].removeAttribute('aria-current');}}
  report.append(nav,...Object.values(panels));
  const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):'Verify source';
- const metric=(label,value)=>append(el('article',undefined,'inv-stat'),el('small',label),el('strong',value));
+ const metric=(label,value,sub,tip)=>{const card=append(el('article',undefined,'inv-stat inv-perf-kpi'),el('small',label),el('strong',value));if(sub)card.append(el('span',sub,'inv-muted'));if(tip)card.title=tip;return card;};
  const overview=panels.Overview;
- overview.append(append(el('div',undefined,'inv-kpis'),metric('Average SKU accuracy',total.accuracy===null?'—':rate(total.accuracy)),metric('Signed net adjustment',dollars(total.dollars)),metric('Absolute branch net adjustments',money(total.magnitude)),metric('Validated branches',String(rows.length))));
- const note=panel('Reporting coverage');note.append(el('p',rows.length+' validated branch results from '+sourceCount+' source rows. Accuracy is the equal-weight average of validated branches, not a company-wide SKU-weighted rate. Signed adjustments offset each other. Results are reported counts, not proof of final financial sign-off.'));overview.append(note);
+ overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',total.accuracy===null?'—':rate(total.accuracy),'Branch average','Equal-weight average of validated branches; not a company-wide SKU-weighted rate.'),metric('Net Adjustment',dollars(total.dollars),'After branch offsets','Signed branch net adjustments summed after positive and negative amounts offset.'),metric('Absolute Branch Net',money(total.magnitude),'Before branch offsets','Sum of the absolute net adjustment at each validated branch; not gross SKU adjustments.'),metric('Validated Results',String(rows.length)+' / '+sourceCount,'Source rows validated','Validated branches divided by source rows; excluded rows require source review.')));
+ overview.append(el('p','Reported inventory count results only · Not final financial sign-off.','inv-perf-note'));
  const byAccuracy=[...rows].sort((a,b)=>a.total[2]-b.total[2]),byLoss=[...rows].sort((a,b)=>a.total[0]-b.total[0]);
- const actions=panel('Where to look first'),grid=el('div',undefined,'inv-insights');
+ const actions=panel('Needs attention'),grid=el('div',undefined,'inv-insights inv-perf-attention');
  function branchButton(code){const b=el('button',code,'inv-branch');b.onclick=()=>openBranch(code);return b;}
- if(rows.length){for(const [title,row,detail] of [['Lowest reported accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest negative net adjustment',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
+ if(rows.length){for(const [title,row,detail] of [['Lowest Accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest Negative Net',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
  actions.append(grid);overview.append(actions);
  const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;
  const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
@@ -389,10 +380,13 @@ export function drawInventory(target,snapshot,{onViewChange}={}){
  for(const year of available){const option=el('option',String(year));option.value=String(year);selector.append(option);}
  const requested=Number(params.get('perfYear'));selector.value=String(available.includes(requested)?requested:available[0]);
  const compare=el('select');compare.setAttribute('aria-label','Compare with year');
- const controls=append(el('div',undefined,'inv-panel inv-controls'),append(el('label','Year '),selector),append(el('label','Compare with '),compare));
- const body=el('div');target.replaceChildren(controls,body);
+ const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');
+ const print=el('button','Print');print.type='button';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
+ const controls=append(el('div',undefined,'inv-perf-controls'),append(el('label','Year '),selector),append(el('label','Compare '),compare),print);
+ const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title,scope),controls);
+ const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
  function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
- function render(){const year=Number(selector.value),prior=Number(compare.value);if(compare.value){try{drawComparison(body,snapshot,prior,year);}catch(e){body.replaceChildren(el('p',e.message,'inv-panel'));}}else drawAnnual(body,snapshot,year);}
+ function render(){const year=Number(selector.value),prior=Number(compare.value);title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched branches · Year-over-year comparison';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p',e.message,'inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent='Reported inventory counts · Validated branch data';drawAnnual(body,snapshot,year);}}
  function change(){onViewChange?.({perfYear:selector.value,perfCompare:compare.value});render();}
  compareOptions(params.get('perfCompare')||'');selector.onchange=()=>{compareOptions(compare.value);change();};compare.onchange=change;render();
 }
@@ -463,7 +457,7 @@ async function mountPerformance(view, signal, getToken, root, shared) {
 }
 
 export async function mountInventory(view, signal, getToken, root, shared) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-clean261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=execcompact261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
@@ -495,7 +489,7 @@ function setupCalendar(calendar,signal,root,shared,adminMode=false){
   }
 
 export function mountInventoryCalendarAdmin(view,signal,root,shared){
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-clean261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=execcompact261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const calendar=el('div');shell.append(calendar);view.append(style,shell);setupCalendar(calendar,signal,root,shared,true);
 }
