@@ -1799,21 +1799,41 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('change',event=>{const target=event.target;if(target instanceof Element && target.closest('.portal-workspace') && target.matches('select[aria-label="Calendar year"],select[aria-label="Calendar view"]'))rotateWorkspacePhoto('subpage:'+ (++workspaceSubpageSequence));});
 const routeNames = new Map(Array.from(Array.from(routes).filter(([name]) => !hrRoutes.has(name)),([name,path]) => [portalRoot.pathname + path,name]));
-// A full portal load (including a browser refresh or a route-redirect page) starts at Home.
-const startupUrl = new URL(portalRoot);
-// Keep only cache-busting parameters; discard stale module and filter parameters.
-const startupParams = new URL(location.href).searchParams;
-for (const key of ['fresh','refresh']) {
-  if (startupParams.has(key)) startupUrl.searchParams.set(key,startupParams.get(key));
+// Keep the current module and state on reload, including links redirected from module folders.
+const startupUrl=new URL(location.href);
+const priorPosition=history.state?.portalPosition;
+let position=Number.isInteger(priorPosition)&&priorPosition>=0?priorPosition:0;
+const trailKey='triton.portal.nav.v2';
+let workspaceHistory=[];
+try{if(Number.isInteger(priorPosition))workspaceHistory=JSON.parse(sessionStorage.getItem(trailKey)||'[]');}catch{}
+if(!Array.isArray(workspaceHistory))workspaceHistory=[];
+let furthestPosition=Math.max(position,workspaceHistory.length-1);
+history.replaceState({...history.state,portalPosition:position},'',startupUrl);
+function rememberWorkspace(){
+  workspaceHistory[position]=current;
+  try{sessionStorage.setItem(trailKey,JSON.stringify(workspaceHistory));}catch{}
 }
-// MSAL may still need an authentication response during a mobile redirect.
-if (sessionStorage.getItem('triton.microsoft.redirect.pending') === '1') {
-  startupUrl.hash=location.hash;
-  startupUrl.search=location.search;
+function updatePageControls(){
+  el('back').disabled=position===0||workspaceHistory[position-1]!==current;
+  el('forward').disabled=position>=furthestPosition||workspaceHistory[position+1]!==current;
 }
-history.replaceState({portalPosition:0},'',startupUrl);
-let position = history.state?.portalPosition ?? 0;
-let furthestPosition = position;
+function portalUrl(name){
+  const url=new URL(routes.get(name),portalRoot);
+  if(url.pathname===portalRoot.pathname)return url;
+  const canonical=new URL(portalRoot);canonical.search=url.search;canonical.searchParams.set('portal-section',name);return canonical;
+}
+function pushPortalState(url){
+  workspaceHistory=workspaceHistory.slice(0,position+1);
+  history.pushState({portalPosition:++position},'',url);
+  furthestPosition=position;
+}
+function saveInventoryView(patch){
+  if(current!=='Inventory'&&current!=='Admin Center')return;
+  const url=new URL(location.href);
+  for(const [k,v] of Object.entries(patch))url.searchParams.set(k,String(v));
+  if(url.href===location.href)return;
+  pushPortalState(url);rememberWorkspace();updatePageControls();
+}
 let current;
 let resourceIndex;
 let newsletterActive;
@@ -1823,11 +1843,10 @@ function selectRoute() {
   let route = location.pathname === portalRoot.pathname && hrRoutes.has(hrRoute)
     ? hrRoute : location.pathname===new URL('devices/',portalRoot).pathname&&new URLSearchParams(location.search).get('inventory')==='management'
       ? 'Asset Management' : routeNames.get(location.pathname) ?? 'Dashboard';
+  const redirected=new URLSearchParams(location.search).get('portal-section');
+  if(location.pathname===portalRoot.pathname&&routes.has(redirected))route=redirected;
   const legacy = new Map([['Daily Work','Task Tracker'],['People & Training','Employee Onboarding & Offboarding'],['Records & Resources','Asset Management']]);
-  if(route==='Asset Management'||legacy.has(route)){
-    route=legacy.get(route) || route;
-    history.replaceState(history.state,'',new URL(routes.get(route),portalRoot));
-  }
+  if(legacy.has(route))route=legacy.get(route);
   if(route==='Asset Management') route='Device Inventory';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('contracts')==='1') route='Contract Management';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('crm')==='1') route='Rock-It CRM';
@@ -1837,16 +1856,16 @@ function selectRoute() {
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
     ? 'Employee Resources' : route==='Triton Pulse'?'HR: Triton Pulse':route;
   resourceIndex = route === 'Onboarding' || route === 'HR: Employee Onboarding Resources' ? 1 : 0;
+  rememberWorkspace();
 }
 
 function go(name,params,searchTerm) {
   const destination = hrRoutes.has(current) ? hrResourceRoutes.get(name) ?? name : name;
   portalDestinationQuery=searchTerm?{route:destination,term:searchTerm}:null;
-  const url = new URL(routes.get(destination),portalRoot);
+  const url = portalUrl(destination);
   if(params instanceof URLSearchParams)for(const [k,v] of params)url.searchParams.set(k,v);
   if (location.pathname !== url.pathname || location.search !== url.search) {
-    history.pushState({portalPosition:++position},'',url);
-    furthestPosition = position;
+    pushPortalState(url);
   }
   selectRoute();
   render();
@@ -2958,8 +2977,7 @@ function render() {
   }
   closePortalSearch();
   renderMobileTabs(hrSection, activeModule);
-  el('back').disabled = position === 0;
-  el('forward').disabled = position === furthestPosition;
+  updatePageControls();
   const view = el('view');
   view.replaceChildren();
   if (!el('login').hidden) return;
@@ -3015,8 +3033,8 @@ function render() {
     const signal=resourceRequest.signal;
     if(new URLSearchParams(location.search).get('section')==='inventory'){
       const back=node('button','← Admin Center','records-hub-back');back.onclick=()=>go('Admin Center');view.append(back);
-      import(new URL('inventory/dashboard.mjs?v=kpi261218',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
-        if(!signal.aborted&&microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com')mountInventoryCalendarAdmin(view,signal,portalRoot,{getReadToken:getSharePointToken,getWriteToken:async()=>{if(microsoftAccount?.username?.toLowerCase()!=='thumphrey@tritonstone.com')throw Error('Admin access required.');return getWorkbookWriteToken();}});
+      import(new URL('inventory/dashboard.mjs?v=nav261218',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
+        if(!signal.aborted&&microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com')mountInventoryCalendarAdmin(view,signal,portalRoot,{getReadToken:getSharePointToken,onViewChange:saveInventoryView,getWriteToken:async()=>{if(microsoftAccount?.username?.toLowerCase()!=='thumphrey@tritonstone.com')throw Error('Admin access required.');return getWorkbookWriteToken();}});
       }).catch(()=>{if(!signal.aborted)view.append(node('p','Inventory administration could not load. Refresh the portal to retry.'));});
     }else{
       const page=node('section','','records-hub'),hero=node('header','','records-hub-heading'),grid=node('div','','records-hub-grid');hero.append(node('h1','Admin Center'));
@@ -3066,8 +3084,8 @@ function render() {
   }
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('inventory/dashboard.mjs?v=kpi261218', portalRoot))
-      .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot, {getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken}); })
+    import(new URL('inventory/dashboard.mjs?v=nav261218', portalRoot))
+      .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot, {getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken,onViewChange:saveInventoryView}); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
   }
   else if(current==='Device Inventory') {
@@ -4122,9 +4140,9 @@ function renderResources(view) {
   else void openResource();
 }
 
-el('back').onclick=()=>history.back();
-el('forward').onclick=()=>history.forward();
-el('refresh').onclick=()=>{const url=new URL(portalRoot);url.searchParams.set('refresh',Date.now().toString());location.replace(url.href);};
+el('back').onclick=()=>{if(!el('back').disabled)history.back();};
+el('forward').onclick=()=>{if(!el('forward').disabled)history.forward();};
+el('refresh').onclick=()=>{const url=new URL(location.href);url.searchParams.set('refresh',Date.now().toString());history.replaceState(history.state,'',url);location.reload();};
 
 
 /* Portal-wide search: scoped to the signed-in account and existing read-only sources. */
@@ -4400,10 +4418,7 @@ async function completeMicrosoftSignIn(result) {
   const expires = Date.now() + sessionDuration;
   sessionStorage.setItem(sessionKey,JSON.stringify({accountId:result.account.homeAccountId,expires}));
 
-  // The sign-in result is already validated; avoid a second full document and MSAL startup.
-  history.replaceState({portalPosition:0},'',portalRoot);
-  position=0;
-  furthestPosition=0;
+  // Preserve the requested workspace after the validated sign-in.
   selectRoute();
   startSession(result.account,expires);
   signIn.disabled=false;
@@ -4425,7 +4440,7 @@ signIn.onclick = async () => {
     const request = {scopes:graphScope, prompt:'select_account'};
     if (mobileSignIn) {
       sessionStorage.setItem(redirectPendingKey,'1');
-      await microsoft.acquireTokenRedirect({...request,redirectStartPage:portalRoot.href});
+      await microsoft.acquireTokenRedirect({...request,redirectStartPage:location.href});
     } else {
       await completeMicrosoftSignIn(await microsoft.acquireTokenPopup(request));
     }
