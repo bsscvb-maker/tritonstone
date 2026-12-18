@@ -151,3 +151,8 @@ section.inv-module-shell,section.inv-module-shell .inv-cal{background:transparen
 @media screen and (max-width:900px){.inv-module-shell .inv-perf-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.inv-module-shell .inv-perf-kpis .inv-metric-card{min-height:120px;aspect-ratio:auto}.inv-metric-card .inv-metric-tip{max-width:140px}}
 @media screen and (max-width:380px){.inv-module-shell .inv-perf-kpis{grid-template-columns:1fr}}
 @media print{.inv-metric-tip{display:none!important}}
+
+/* Readable dashboard values with responsive card text. */
+.inv-module-shell .inv-perf-kpis .inv-metric-card strong{font-size:clamp(1.45rem,2.25vw,2.6rem);line-height:1.15;overflow-wrap:anywhere}.inv-module-shell .inv-perf-kpis .inv-metric-card small{font-size:clamp(.9rem,1.1vw,1.06rem);line-height:1.3}.inv-module-shell .inv-perf-kpis .inv-metric-card{min-height:144px;padding:14px 12px}.inv-module-shell .inv-perf-attention{grid-template-columns:repeat(2,minmax(0,1fr))}.inv-module-shell .inv-perf-attention .inv-insight strong{font-size:1.3rem}
+@media screen and (min-width:901px) and (max-width:1120px){.inv-module-shell .inv-perf-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media screen and (max-width:600px){.inv-module-shell .inv-perf-kpis .inv-metric-card{min-height:120px;padding:10px 6px}.inv-module-shell .inv-perf-attention{grid-template-columns:1fr}}
