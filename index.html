@@ -1522,7 +1522,7 @@ function renderDashboard(view) {
     add(b,'span',label);const v=add(b,'strong','—'),note=add(b,'small','Loading…');
     return (value,detail)=>{v.textContent=value;note.textContent=detail};
   }
-  const workStat=metric(personal?'Active work':'Open tasks',route(personal?'Accomplishments & Reviews':'Task Tracker'),'#6de2ff');
+  const workStat=metric('Open tasks',route('Task Tracker'),'#6de2ff');
   const trainingStat=metric('Training complete',route('KnowBe4'),'#62e5bd');
   const deviceStat=metric('IT equipment',it('dashboard'),'#c4b3ff');
   const siteStat=metric('Branch records',it('locations'),'#94c8ff');
@@ -1535,7 +1535,7 @@ function renderDashboard(view) {
     add(head,'h2',title);btn(head,link,action,'ops-link');
     const content=add(host,'div');add(content,'small','Loading…');return content;
   }
-  const queue=panel(work,personal?'My priority work':'Task tracker',personal?'All work':'All tasks',route(personal?'Accomplishments & Reviews':'Task Tracker'));
+  const queue=panel(work,'Task tracker','All tasks',route('Task Tracker'));
   const training=panel(add(side,'article','','ops-box'),'Security training','KnowBe4',route('KnowBe4'));
   const fleet=panel(add(side,'article','','ops-box'),'Asset Classification','IT Assets',it('equipment'));
   const shortcuts=add(page,'div','','ops-links');
@@ -1569,14 +1569,14 @@ function renderDashboard(view) {
       const part=add(strip,'i');part.style.flex=String(n);part.style.backgroundColor=color;part.title=name+' · '+n;
     }
   }
-  const tasks=personal?after(700,()=>read('Task Tracker')):read('Task Tracker');
+  const tasks=read('Task Tracker');
   const closed=r=>/^(completed|closed|received|delivered|retired|cancelled|canceled)$/i.test(String(r.values?.Status||'').trim());
-  track(personal?read(null,'todd-accomplishments.json'):tasks,({records,etag})=>{
+  track(tasks,({records,etag})=>{
     queue.replaceChildren();
     if(!etag){workStat('—','No list connected');add(queue,'p','No saved work list.');return}
-    const groups=personal?[['In progress','Active'],['Awaiting external dependency','Waiting'],['Scoping','Planning']]:[['Open','Open'],['In progress','Active'],['Waiting','Waiting']];
-    const lists=groups.map(([key])=>records.filter(r=>(personal?r.state:r.values.Status)===key).sort((a,b)=>personal?String(b.date||'').localeCompare(String(a.date||'')):String(a.values['Due date']||'9999').localeCompare(String(b.values['Due date']||'9999'))));
-    workStat(personal?lists[0].length:lists.flat().length,personal?lists[1].length+' waiting · '+lists[2].length+' planning':'Across all open stages');
+    const groups=[['Open','Open'],['In progress','Active'],['Waiting','Waiting']];
+    const lists=groups.map(([key])=>records.filter(r=>r.values.Status===key).sort((a,b)=>String(a.values['Due date']||'9999').localeCompare(String(b.values['Due date']||'9999'))));
+    workStat(lists.flat().length,'Across all open stages');
     const tabs=add(queue,'div','','ops-stages'),rows=add(queue,'div','','ops-list');
     function show(index,all=false){
       Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
@@ -1586,12 +1586,12 @@ function renderDashboard(view) {
       for(const [i,item] of list.slice(0,all?list.length:5).entries()){
         const d=add(rows,'details'),summary=add(d,'summary');
         add(summary,'small',String(i+1).padStart(2,'0'));
-        add(summary,'span',personal?item.title:item.values.Task);
-        const date=personal?item.date:item.values['Due date'];
+        add(summary,'span',item.values.Task);
+        const date=item.values['Due date'];
         if(date)add(summary,'time',String(date).slice(0,10));
-        const fields=personal?[['Work details',item.result],['Next steps',item.lesson]]:[['Priority',item.values.Priority],['Assigned to',item.values['Assigned to']],['Notes',item.values.Notes]];
+        const fields=[['Priority',item.values.Priority],['Assigned to',item.values['Assigned to']],['Notes',item.values.Notes]];
         for(const [name,value] of fields)if(value){add(d,'b',name);add(d,'p',String(value))}
-        btn(d,personal?'Open accomplishments':'Open task tracker',route(personal?'Accomplishments & Reviews':'Task Tracker'),'ops-link');
+        btn(d,'Open task tracker',route('Task Tracker'),'ops-link');
       }
       if(list.length>5)btn(rows,all?'Show less':'Show all '+list.length,()=>show(index,!all),'ops-link');
     }
@@ -1664,7 +1664,6 @@ const routes = new Map([
   ['Records & Resources','records/'],
   ['Files - Todd','files-todd/'],
   ['Todd Documents','files-todd/documents/'],
-  ['Accomplishments & Reviews','files-todd/accomplishments/'],
   ['My Certificates','certificates/'],
   ['Device Setup Queue','device-setup/'],
   ...Object.entries(operationModules).map(([name,config])=>[name,config.path]),
@@ -2022,7 +2021,6 @@ function renderCollectionHub(view, title, {description, folders}) {
 const toddFilesHub = {
   description: 'Your work, documents, employee resources and reference library.',
   folders: [
-    ['Accomplishments & Reviews', 'Accomplishments & Reviews', 'Work results, feedback, strengths, and development goals.', 'reference'],
     ['My Certificates', 'My Certificates', 'View and download your training certificates.', 'training'],
     ['Documents', 'Todd Documents', 'Open your other saved work files.', 'reference'],
       ['Employee Resources', 'Employee Resources', 'Employee documents, guides, and training resources.', 'employees'],
@@ -3015,11 +3013,7 @@ function render() {
       const back = node('button', 'Todd Files', 'records-hub-back');
       back.onclick = () => go('Files - Todd');
       view.append(back);
-      if (current === 'Accomplishments & Reviews') {
-        import(new URL('files-todd/accomplishments.mjs?v=sky261215',portalRoot)).then(({mount})=>{
-          if(!resourceRequest.signal.aborted)return mount(view,resourceRequest.signal,{node,getToken:operationsToken,read:readOperations,endpoint:operationsEndpoint});
-        }).catch(error=>{view.append(node('p','Accomplishments could not load. '+error.message));});
-      } else if (current === 'My Certificates') {
+      if (current === 'My Certificates') {
         const title = node('header', '', 'records-hub-heading certificate-page-title');
         title.append(node('h1', 'My Certificates'));
         view.append(title);
@@ -4127,7 +4121,6 @@ const searchModules=[
  ['Files - Todd','Todd Files','personal work files documents'],
  ['Rock-It CRM','Rock-It CRM','rockit rocket crm original live demo enhanced version I II sales customer relationship management'],
  ['Todd Documents','Todd Documents','personal work documents'],
- ['Accomplishments & Reviews','Accomplishments & Reviews','career accomplishments feedback performance review'],
  ['My Certificates','My Certificates','certificate course training completion'],
  ['HR: Overview','Triton HR','human resources people employees payroll benefits'],
  ...hrSections.filter(section=>section!=='Overview').map(section=>['HR: '+section,section,'hr employee people '+section])
@@ -4151,7 +4144,7 @@ function portalResult(parent,title,detail,action,url){
 }
 function portalSearchNavigation(term){
  const terms=portalSearchWords(term),personal=microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com';
- const privateRoutes=new Set(['Files - Todd','Todd Documents','Accomplishments & Reviews','My Certificates','Rock-It CRM']);
+ const privateRoutes=new Set(['Files - Todd','Todd Documents','My Certificates','Rock-It CRM']);
  const candidates=searchModules.filter(([route])=>routes.has(route)&&(!privateRoutes.has(route)||personal));
  const matched=candidates.filter(([,title,keywords])=>portalSearchMatched(title+' '+keywords,terms));
  const ranked=matched.map(m=>({m,score:portalSearchMatched(m[1],terms)?10:0})).sort((a,b)=>b.score-a.score).slice(0,8);
