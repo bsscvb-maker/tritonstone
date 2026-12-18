@@ -3697,14 +3697,20 @@ async function renderNewsletterArchive(view, signal) {
   view.append(panel);
 
   const dateFormat = new Intl.DateTimeFormat('en-US', {dateStyle:'medium', timeZone:'UTC'});
-  const webIssue = {
+  const webIssues = [{
+    title:'Triton 360 – December 16, 2026 Issue',
+    date:Date.UTC(2026,11,16),
+    dateLabel:'Dec 16, 2026',
+    searchText:'triton 360 issue dec december 16 2026',
+    webEdition:'https://online.flippingbook.com/view/801337187/'
+  }, {
     title:'Triton 360 – Issue 03',
     date:Date.UTC(2026,11,2),
     dateLabel:'Dec 2, 2026',
     searchText:'triton 360 issue 03 dec december 2 2026',
     webEdition:'https://mailchi.mp/cfd48c0c8587/triton-360-is-here-see-whats-new-across-triton-19005172'
-  };
-  let issues = [webIssue];
+  }];
+  let issues = [...webIssues];
   function draw() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
     const matches = issues.filter(issue => terms.every(term => issue.searchText.includes(term)));
@@ -3753,13 +3759,17 @@ async function renderNewsletterArchive(view, signal) {
         const title = file.name.replace(/\.(pdf|msg)$/i, '');
         return {...file, title, date, dateLabel, searchText:(title + ' ' + dateLabel).toLowerCase()};
       });
-      if (!issues.some(issue => issue.date === webIssue.date)) issues.push(webIssue);
+      for (const webIssue of webIssues) {
+        const existing = issues.find(issue => issue.date === webIssue.date);
+        if (!existing) issues.push(webIssue);
+        else if (webIssue.date === Date.UTC(2026,11,16)) existing.webEdition = webIssue.webEdition;
+      }
       issues.sort((a,b) => ((b.date || 0) - (a.date || 0)) || a.title.localeCompare(b.title));
       draw();
     } catch (error) {
       if (!signal.aborted) {
         draw();
-        status.textContent = 'OneDrive issues could not load. The web edition is available below.';
+        status.textContent = 'OneDrive issues could not load. The web editions are available below.';
       }
     } finally {
       refresh.disabled = search.disabled = false;
