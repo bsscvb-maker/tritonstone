@@ -21,7 +21,7 @@ export function validateCalendar(data,year=data?.year){
  for(const [id,t] of Object.entries(data.tracking)){if(!data.events.some(e=>e.id===id&&e.kind==='Inventory')||!phases.includes(t?.phase)||typeof t.lead!=='string'||typeof t.notes!=='string')throw Error('Invalid count tracking record.')}
  return data;
 }
-export async function mountCalendar(target,{signal,getReadToken,getWriteToken,year=2027}){
+export async function mountCalendar(target,{signal,getReadToken,getWriteToken,year=2027,yearPicker=null,adminMode=false}){
  let data=null,etag=null,endpoint=null,loaded=false,busy=false,month=0,mode='Month',type='All types',region='All regions',query='',selected=null;
  const time=iso(new Date());
  const root=E('section',undefined,'inventory-report inv-flow inv-cal');
@@ -40,13 +40,15 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
  .inv-cal .ic-detail{border-top:4px solid #438bff}.inv-cal .ic-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
  .inv-cal .ic-form label{display:grid;gap:4px}.inv-cal input,.inv-cal select,.inv-cal textarea{max-width:100%;min-width:0;background:#162e4c;color:#f4f8ff;border:1px solid #466589;border-radius:7px;padding:9px;font:inherit}
  .inv-cal .ic-notes{grid-column:1/-1}.inv-cal .ic-status{margin:4px 0;color:#d3e3ff}
- .inv-cal .ic-legend{display:flex;gap:8px;flex-wrap:wrap}.inv-cal .ic-legend span{border:1px solid #466589;border-radius:6px;padding:3px 8px;font-size:.82rem}
+ .inv-cal .ic-legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;color:#d3e3ff}.inv-cal .ic-legend span{display:inline-flex;align-items:center;gap:6px;font-size:.82rem}.inv-cal .ic-legend span::before{content:'';width:14px;height:14px;border-radius:3px;background:var(--legend-bg);border:1px solid var(--legend-border)}
+ .inv-cal .ic-legend .inventory{--legend-bg:#27549c;--legend-border:#6287bd}.inv-cal .ic-legend .holiday{--legend-bg:#765318;--legend-border:#d8ad52}.inv-cal .ic-legend .company-event{--legend-bg:#624085;--legend-border:#bca0dc}.inv-cal .ic-legend .completed{--legend-bg:#116958;--legend-border:#62e2bc}.inv-cal .ic-legend .review{--legend-bg:#724251;--legend-border:#ff9baa}
+ .inv-cal .ic-title{margin:0;font-size:1.6rem}.inv-cal .ic-heading{background:#1c375c;border:1px solid #466589;border-radius:12px;padding:12px 18px}.inv-cal .ic-admin{padding:12px 16px}.inv-cal .ic-admin .ic-actions{margin-top:12px}.inv-cal .ic-admin .ic-status{margin-top:10px}.inv-cal .ic-admin .ic-actions input[hidden]{display:none}.inv-cal .ic-more-filters{align-self:center}.inv-cal .ic-more-filters[open]{flex-basis:100%}.inv-cal .ic-more-filters .ic-actions{margin-top:8px}.inv-cal .ic-live-message:empty{display:none}
  .inv-cal .ic-row{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #466589;padding:10px 0}.inv-cal .ic-row:last-child{border:0}.inv-cal .ic-row small{display:block;color:#d3e3ff}
  .inv-cal .ic-row button{text-align:left;white-space:normal}.inv-cal .ic-row>span{font-size:.8rem;text-align:right}
  @media(max-width:760px){.inv-cal .ic-year{grid-template-columns:repeat(2,minmax(0,1fr))}.inv-cal .ic-day{min-height:55px;padding:3px}.inv-cal .ic-event{font-size:.66rem;padding:2px!important}}
  @media(max-width:470px){.inv-cal .ic-year,.inv-cal .ic-form{grid-template-columns:1fr}.inv-cal .ic-grid{gap:2px}.inv-cal .ic-weekday{font-size:.65rem}.inv-cal .ic-event{font-size:.62rem}}
  `;
- const header=E('article',undefined,'inv-panel');
+ const header=E('div',undefined,'ic-heading ic-header');
  const actions=E('div',undefined,'ic-actions');
  const notice=E('p','Connecting to shared SharePoint…','ic-status');notice.setAttribute('role','status');
  const file=E('input');file.type='file';file.accept='.json,application/json';file.hidden=true;
@@ -60,8 +62,10 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
  });
  pdf.disabled=true;importBtn.disabled=true;
  actions.append(pdf,refresh,importBtn,file);
- header.append(add(E('div',undefined,'ic-header'),E('h2',year+' full inventory calendar'),actions),notice);
- const body=E('div',undefined,'inv-flow-body');root.append(css,header,body);target.append(root);
+ header.append(E('h2',adminMode?'Calendar files':'Inventory schedule','ic-title'));if(yearPicker)header.append(yearPicker);
+ const admin=E('details',undefined,'inv-panel ic-admin');admin.append(E('summary','Calendar administration & original files'),actions,notice);admin.open=adminMode;
+ const live=E('p',undefined,'ic-live-message inv-panel');live.setAttribute('role','status');
+ const body=E('div',undefined,'inv-flow-body');root.append(css,header,live,body,admin);target.append(root);
  const request=(url,token,options={})=>fetch(url,{cache:'no-store',signal,referrerPolicy:'no-referrer',...options,headers:{Authorization:'Bearer '+token,...options.headers}});
  async function locate(token){if(endpoint)return endpoint;
    const a=await request(base+'/sites/tritonstonela.sharepoint.com:/sites/IT',token);
@@ -70,7 +74,7 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
    if(!b.ok)throw Error('Cannot locate the shared document library ('+b.status+').');
    const drive=await b.json();return endpoint=base+'/drives/'+encodeURIComponent(drive.id)+'/root:/'+sourcePath(year).split('/').map(encodeURIComponent).join('/');
  }
- function setNotice(text){if(!signal.aborted)notice.textContent=text}
+ function setNotice(text){if(!signal.aborted){notice.textContent=text;live.textContent=/^Shared SharePoint calendar|^Saved in shared SharePoint/.test(text)?'':text;}}
  function sync(){pdf.disabled=!data;pdf.textContent=data?.source.xlsxBase64?'Download original Excel':'Open original PDF';importBtn.disabled=!loaded||!!data||busy;refresh.disabled=busy}
  async function load(interactive=false){
    if(busy)return;busy=true;sync();setNotice('Loading shared SharePoint calendar…');
@@ -101,19 +105,19 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
  const phase=e=>data.tracking[e.id]?.phase||'Scheduled';
  const status=e=>e.kind!=='Inventory'?e.kind:phase(e)==='Completed'?'Completed':e.end<time?(year<Number(time.slice(0,4))?'Historical plan / verify':'Past due / verify'):phase(e);
  function draw(){
-   body.replaceChildren();if(!data)return;if(data.source.warnings?.length||data.source.note){const details=E('details',undefined,'inv-panel');details.append(E('summary','Source review and date conventions'));if(data.source.note)details.append(E('p',data.source.note));for(const w of data.source.warnings||[])details.append(E('p',w));body.append(details);}
+   body.replaceChildren();admin.querySelector('.ic-source-notes')?.remove();if(!data)return;if(data.source.warnings?.length||data.source.note){const details=E('details',undefined,'ic-source-notes');details.append(E('summary','Source notes and date discrepancies'));if(data.source.note)details.append(E('p',data.source.note));for(const w of data.source.warnings||[])details.append(E('p',w));admin.append(details);if(data.source.warnings?.length){const warning=E('p',data.source.warnings.length+' source notes or date discrepancies. See original files below.','inv-muted');body.append(warning);}}
    const events=[...data.events].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)),counts=events.filter(e=>e.kind==='Inventory'),done=counts.filter(e=>phase(e)==='Completed'),next=counts.find(e=>e.end>=time&&phase(e)!=='Completed');
    const stat=(label,value,detail)=>add(E('article',undefined,'inv-stat'),E('small',label),E('strong',value),E('span',detail,'inv-muted'));
-   body.append(add(E('div',undefined,'inv-kpis'),stat('Scheduled full inventories',String(counts.length),year+' calendar'),stat('Recorded complete',done.length+' / '+counts.length,'Tracking status, not SKU accuracy'),stat('Next inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Past close · unverified',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Verify count status')));
+   body.append(add(E('div',undefined,'inv-kpis'),stat('Inventories scheduled',String(counts.length),'Full counts planned for '+year),stat('Marked complete',done.length+' / '+counts.length,'Recorded tracking status'),stat('Next scheduled inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Awaiting confirmation',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Scheduled end date has passed')));
    const p=E('article',undefined,'inv-panel');const filter=E('div',undefined,'inv-controls');
    const modes=select('Calendar view',['Month','Year','List'],mode),types=select('Event type',['All types','Inventory','Holiday','Company event'],type),regions=select('Region',['All regions',...new Set(counts.map(e=>e.region))],region);
    const search=E('input');search.type='search';search.placeholder='Find a location or event';search.setAttribute('aria-label','Find a location or event');search.value=query;
    const prev=button('Previous month',()=>{month=Math.max(0,month-1);draw()});const nextMonth=button('Next month',()=>{month=Math.min(11,month+1);draw()});prev.disabled=month===0;nextMonth.disabled=month===11;
    const monthLabel=E('strong',new Date(year,month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
    const monthSwitch=add(E('div',undefined,'ic-actions'),prev,monthLabel,nextMonth);
-   filter.append(modes,types,regions,search);p.append(add(E('div',undefined,'ic-header'),E('h2','Schedule'),mode==='Month'?monthSwitch:E('span',String(year))),filter,
-   add(E('div',undefined,'ic-legend'),E('span','Blue · Inventory'),E('span','Gold · Holiday'),E('span','Purple · Company event'),E('span','Green · Complete')));
-   const listing=E('div');p.append(listing);body.append(p);
+   const more=E('details',undefined,'ic-more-filters');more.append(E('summary','More filters'),add(E('div',undefined,'ic-actions'),types,regions));more.open=type!=='All types'||region!=='All regions';
+   filter.append(modes,search,more);p.append(add(E('div',undefined,'ic-header'),mode==='Month'?monthSwitch:E('h2',mode==='Year'?'Year at a glance':'Inventory event list')),filter);
+   const listing=E('div');p.append(listing,add(E('div',undefined,'ic-legend'),E('strong','Legend'),E('span','Inventory','inventory'),E('span','Holiday','holiday'),E('span','Company event','company-event'),E('span','Marked complete','completed'),E('span','Awaiting confirmation','review')));body.append(p);
    function filtered(){return events.filter(e=>(type==='All types'||e.kind===type)&&(region==='All regions'||e.region===region)&&(e.name+' '+e.region).toLowerCase().includes(query.toLowerCase()));}
    const detail=E('article',undefined,'inv-panel ic-detail');detail.hidden=true;body.append(detail);
    function open(e){selected=e.id;detail.hidden=false;detail.replaceChildren(add(E('div',undefined,'ic-header'),E('h2',e.name),button('Close',()=>{selected=null;detail.hidden=true})),E('p',range(e)+' · '+e.region+' · '+status(e),'inv-muted'));
