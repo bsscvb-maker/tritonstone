@@ -359,6 +359,22 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  }
  function chooseVendor(name){mode='vendors';q.value='';type.value='';vendor.value=name;selectedId=null;manualSelection=false;runReady=true;draw();pump()}
  function showQuestion(question,v=''){mode='search';type.value='';vendor.value=v;q.value=question;runQuery(true)}
+ function answerTermSummary(f){
+  const rows=reviewTerms(f);
+  const terms=rows.filter(r=>r.label==='Term');
+  const signatureDates=rows.filter(r=>r.label==='Signature page date');
+  const months=terms.length===1?Number(terms[0].value.match(/^(\d+) months$/)?.[1]):0;
+  const signed=signatureDates.length===1?parseCandidateDate(signatureDates[0].value):null;
+  let anniversary=null;
+  if(months>0&&signed){
+   const d=new Date(signed.t),day=d.getUTCDate();
+   d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
+   d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+   anniversary=parseCandidateDate(d.toISOString().slice(0,10));
+  }
+  const activation=passages(f.pages).find(h=>!h.heading&&/\b(?:service activation|billing start date|begin billing|service commencement)\b/i.test(h.text)&&/\b(?:install|activation|commenc|start)\w*\b/i.test(h.text));
+  return {terms,signatureDates,anniversary,activation};
+ }
  function renderDirectAnswer(plan,scope){
   if(!plan.intent)return;
   const label={expiration:'Contract expiration',renewal:'Contract renewal',notice:'Cancellation / notice deadline',effective:'Contract effective date',duration:'Contract duration'}[plan.intent];
@@ -366,18 +382,35 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   const incomplete=scope.some(f=>['Review','Unsupported'].includes(f.state))||missed>0;
   const box=add(overview,'section','','ci-contract-summary');
   add(box,'h2',label+(plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):''));
-  const findings=answerEvidence(scope,plan.intent);
+  const seen=new Set();
+  const findings=answerEvidence(scope,plan.intent).filter(({f})=>{
+   // Only collapse fully indexed duplicates with the same filename and extracted content.
+   if(f.state!=='Indexed')return true;
+   const key=JSON.stringify([f.vendor,f.name,passages(f.pages).map(p=>p.text)]);
+   if(seen.has(key))return false;seen.add(key);return true;
+  });
   const projections=plan.intent==='expiration'?scope.filter(f=>['Contracts & agreements','Amendments & renewals','SLAs & service schedules'].includes(f.kind)).flatMap(f=>reviewTerms(f).filter(r=>r.label==='Projected term anniversary').map(r=>({f,r}))):[];
   if(pending)add(box,'p','Checking agreements and amendments. Results below are preliminary.','ci-subtle');
   if(!findings.some(x=>x.values.length)&&plan.intent!=='duration'){
    add(box,'h3',pending?'No explicit date located yet':plan.intent==='expiration'?'Current contract end date not verified':'No explicit date located in readable agreements');
    add(box,'p',plan.intent==='expiration'?'The provisions below may describe the initial term or automatic renewal. A service activation date, amendment, or renewal history may be needed to establish the current end date.':'Review the relevant provisions and original agreement before relying on a deadline.');
   }
+  if(plan.intent==='expiration'||plan.intent==='duration'){
+   const lengths=[...new Set(findings.flatMap(({f})=>answerTermSummary(f).terms.map(t=>t.value)))];
+   if(lengths.length)add(box,'h3','Stated term'+(lengths.length>1?'s':'')+': '+lengths.join(' / '));
+  }
   if(!findings.length&&!projections.length&&plan.intent==='duration')add(box,'p',pending?'Looking for the term length…':'No contract duration was located in the readable agreements.');
   if(findings.filter(x=>x.values.length).length>1)add(box,'p','Multiple agreements contain dates. These may cover separate services or superseding terms; no single controlling date has been assumed.','ci-subtle');
   for(const {f,values,clauses,renewal} of findings){
    const card=add(box,'article','','ci-evidence');add(card,'h3',docTitle(f));add(card,'small',vendorLabel(f.vendor)+' · '+f.kind);
    for(const {value,passage} of values){const d=parseCandidateDate(value);add(card,'h3',(plan.intent==='expiration'?'Stated end date: ':'Stated date: ')+(d?.date||value));add(card,'p',passage.text);button(card,'Read source · '+passage.ref,()=>preview(f,passage),'ct-open')}
+   if(plan.intent==='expiration'||plan.intent==='duration'){
+    const summary=answerTermSummary(f);
+    for(const t of summary.terms){add(card,'strong','Stated term: '+t.value);button(card,'Term source · '+t.hit.ref,()=>preview(f,t.hit),'ct-open')}
+    for(const s of summary.signatureDates){add(card,'p','Date on signature page: '+s.value);button(card,'Signature source · '+s.hit.ref,()=>preview(f,s.hit),'ct-open')}
+    if(summary.anniversary&&!values.length){add(card,'h3','Signing anniversary: '+summary.anniversary.date);add(card,'small','Calendar reference only, calculated from signature date and term length. Not the contractual expiration date unless the term began at signing.','ci-meta')}
+    if(summary.activation){add(card,'p',summary.activation.text);button(card,'Activation / billing source · '+summary.activation.ref,()=>preview(f,summary.activation),'ct-open')}
+   }
    const dates=new Set(values.map(x=>x.passage.text));
    for(const hit of [...new Map([...renewal,...clauses].map(h=>[h.ref,h])).values()].filter(h=>!dates.has(h.text)).slice(0,3)){add(card,'p',hit.text);button(card,'Read provision · '+hit.ref,()=>preview(f,hit),'ct-open')}
    link(card,'SharePoint original',f.webUrl,'ct-open');
