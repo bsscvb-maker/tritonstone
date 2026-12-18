@@ -317,8 +317,7 @@ export function drawInventory(target, snapshot) {
   target.replaceChildren(report);show('Overview');
 }
 
-export async function mountInventory(view, signal, getToken, root) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
+async function mountPerformance(view, signal, getToken, root) {
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
@@ -342,7 +341,7 @@ export async function mountInventory(view, signal, getToken, root) {
   };
   settings.append(el('summary','Manage comparison data'),label,save,download,fileLabel);
   controls.append(message,settings);
-  view.append(style,result,controls);
+  view.append(result,controls);
   const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/'+['Triton Management Portal','_System Administration','inventory-comparison.json'].map(encodeURIComponent).join('/');
   let etag=null;
   let loaded=false;
@@ -381,4 +380,26 @@ export async function mountInventory(view, signal, getToken, root) {
     ready(await data.json());loaded=true;message.textContent='Private OneDrive snapshot';
   } catch(error){if(!signal.aborted)message.textContent=error.message;}
   finally{save.disabled=!loaded;}
+}
+
+export async function mountInventory(view, signal, getToken, root, shared) {
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
+  const shell=el('section',undefined,'inventory-report inv-flow');
+  const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
+  const calendar=el('div'),performance=el('div');
+  const choices=[['2027 Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance]];
+  let initialized=false;
+  const buttons=choices.map(([label,target])=>{
+    const b=el('button',label);b.type='button';b.onclick=()=>show(target);nav.append(b);return b;
+  });
+  function show(target) {
+    choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
+    if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
+  }
+  shell.append(nav,calendar,performance);view.append(style,shell);
+  show(calendar);
+  try{
+    const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=20271218a',root));
+    if(!signal.aborted)await mountCalendar(calendar,{signal,...shared});
+  }catch(error){if(!signal.aborted)calendar.append(el('p','Calendar unavailable: '+error.message));}
 }
