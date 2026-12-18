@@ -4712,4 +4712,43 @@ updateTritonActivity();
   window.addEventListener('scroll', hide, true);
   window.addEventListener('resize', hide);
 })();
+
+
+/* Task check-in: read-only, per-portal daily dismissal, no stored task contents. */
+(function setupTaskCheckIn(config){
+ if(window.top!==window)return;
+ const key='task-check-in-v1:'+config.name;
+ const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
+ const norm=v=>String(v||'').trim().toLowerCase();
+ const mine=v=>!norm(v)||/^(?:todd(?: humphrey)?|brendan(?: todd)? humphrey|b\.? todd humphrey|thumphrey@tritonstone\.com|president|me|myself)$/i.test(String(v).trim());
+ const generic=v=>/^(?:review requested email follow-up|source email unavailable|review email|email follow.up)\b/i.test(String(v||'').trim());
+ const parseMeta=(task,marker)=>{const notes=String(task.notes||'');const i=notes.lastIndexOf('\n'+marker);if(i<0)return {};try{return JSON.parse(notes.slice(i+1+marker.length))||{}}catch{return {}}};
+ const shared=(tasks,marker)=>tasks.map(t=>{const m=parseMeta(t,marker);return {title:t.text,due:m.due,owner:m.owner,status:t.tier==='parked'?'done':t.status||'ready',priority:m.priority||t.tier,next:m.nextStep,review:m.needsReview===true,added:t.createdAt,id:t.id}});
+ const intake=rows=>rows.map(r=>({id:r[0],title:r[2],due:r[4],status:r[6],added:r[7],priority:r[8],review:r[6]==='Needs review'&&r[12]!=='Accepted',next:r[15]||'',owner:'',intake:true}));
+ const pick=(items,day)=>items.filter(t=>t.title&&mine(t.owner)&&!generic(t.title)&&!['done','completed','complete','dismissed','waiting','waiting on others','closed','cancelled','canceled','rejected'].includes(norm(t.status))&&((/^\d{4}-\d{2}-\d{2}$/.test(t.due||'')&&t.due<=day)||(t.review&&Number.isFinite(Date.parse(t.added))&&Date.now()-Date.parse(t.added)<=86400000*2))).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))||((/high|tier1/i.test(b.priority)?1:0)-(/high|tier1/i.test(a.priority)?1:0)));
+ let shown='',running=false,last=0,dialog=null;
+ const dismissed=()=>{try{return localStorage.getItem(key)===today()}catch{return shown===today()}};
+ function remember(){shown=today();try{localStorage.setItem(key,shown)}catch{}}
+ const el=(tag,txt)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;return n};
+ function display(items,day){
+  if(!items.length||dismissed()||shown===day||document.hidden||document.querySelector('dialog[open]')||!config.authorized()||config.inTracker())return;
+  const d=el('dialog');d.id='portal-task-check-in';d.setAttribute('aria-labelledby','portal-task-check-in-title');d.style.cssText='box-sizing:border-box;width:min(92vw,550px);max-height:80vh;overflow:auto;padding:22px;border:1px solid '+config.accent+';border-radius:16px;background:#142139;color:#f1f6ff;box-shadow:0 22px 65px #0008;font:15px/1.45 system-ui,sans-serif;text-align:left;';
+  const style=el('style');style.textContent='#portal-task-check-in::backdrop{background:#060a1280}#portal-task-check-in button{min-height:44px;padding:9px 13px;border-radius:8px;border:1px solid #7899ca;background:#24436b;color:white;font:600 14px system-ui;cursor:pointer}#portal-task-check-in h2{color:#f1f6ff;margin:0;font-size:24px}#portal-task-check-in button:focus-visible{outline:3px solid #fff;outline-offset:2px}';d.append(style);
+  const head=el('div');head.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';const h=el('h2','Task check-in');h.id='portal-task-check-in-title';const x=el('button','×');x.type='button';x.setAttribute('aria-label','Dismiss for today');head.append(h,x);d.append(head);
+  d.append(el('p',items.length+' task'+(items.length===1?' needs':'s need')+' your attention.'));
+  for(const t of items.slice(0,5)){const row=el('div');row.style.cssText='padding:12px 0;border-top:1px solid #456184;overflow-wrap:anywhere';const title=el('strong',t.title);title.style.display='block';const detail=el('small',t.due&&t.due<=day?(t.due<day?'Overdue · ':'Due today · ')+t.due:'New request · Review');detail.style.color='#c2d4ed';row.append(title,detail);if(t.next&&t.next!==t.title){const next=el('div',String(t.next).slice(0,240));next.style.cssText='font-size:13px;margin-top:5px;color:#d6e3f4';row.append(next)}d.append(row)}
+  if(items.length>5)d.append(el('p','And '+(items.length-5)+' more in your tracker.'));
+  const actions=el('div');actions.style.cssText='display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px';const later=el('button','Dismiss for today'),open=el('button','Open Task Tracker');later.type=open.type='button';open.style.background=config.accent;actions.append(later,open);d.append(actions);
+  const close=()=>{remember();d.close()};x.onclick=later.onclick=close;open.onclick=()=>{close();config.open()};d.addEventListener('cancel',e=>{e.preventDefault();close()});d.addEventListener('close',()=>{d.remove();if(dialog===d)dialog=null});document.body.append(d);dialog=d;d.showModal();shown=day;
+ }
+ async function check(){
+  if(!config.authorized()){if(dialog?.open)dialog.close();return}
+  if(document.hidden||config.inTracker()||dismissed()||shown===today()||running||document.querySelector('dialog[open]')||Date.now()-last<60000)return;
+  running=true;last=Date.now();
+  try{const records=await config.read({shared,intake});if(config.authorized())display(pick(records,today()),today())}catch(e){console.warn('Task check-in unavailable:',e?.message||e)}finally{running=false}
+ }
+ const start=()=>{setTimeout(check,3500);setInterval(check,60000);window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);new MutationObserver(()=>{if(!config.authorized()&&dialog?.open)dialog.close()}).observe(document.body,{attributes:true,attributeFilter:['class','data-portal-authenticated']})};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})({name:'triton',accent:'#2856bd',authorized:()=>typeof microsoftAccount!=='undefined'&&!!microsoftAccount&&document.body.dataset.portalAuthenticated==='true',inTracker:()=>current==='Task Tracker',open:()=>go('Task Tracker'),read:async()=>{const {records}=await readOperations('Task Tracker',await operationsToken(),AbortSignal.timeout(20000));return records.map(r=>({title:r.values?.Task,owner:r.values?.['Assigned to'],due:r.values?.['Due date'],priority:r.values?.Priority,status:r.values?.Status,next:r.values?.Notes,added:r.createdAt,id:r.id}))}});
+
 </script></html>
