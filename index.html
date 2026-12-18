@@ -1793,9 +1793,10 @@ document.addEventListener('click',event=>{
  const target=event.target instanceof Element?event.target.closest('button,a,[role="tab"]'):null;
  if(!target||!target.closest('.portal-workspace')||target.closest('.workspace-photo-label'))return;
  const text=(target.getAttribute('aria-label')||target.textContent||'').trim();
- const isNavigation=target.matches('[role="tab"],.ci-tabs button,.ci-brand-tile,.ci-archive .ci-tile,.hr-tabs button')||!!target.closest('[role="tablist"],.module-tabs,.subtabs')||/^(?:all vendors|read full document|open original in reader|read source|return to search|back to (?:documents|search|vendor directory))$/i.test(text);
+ const isNavigation=target.matches('[role="tab"],.ci-tabs button,.ci-brand-tile,.ci-archive .ci-tile,.hr-tabs button,.inv-flow-nav button,.asset-tabs button,.it-tabs button,.reference-tabs a,.records-hub-card')||!!target.closest('[role="tablist"],.module-tabs,.subtabs')||/^(?:all vendors|read full document|open original in reader|read source|return to search|back to (?:documents|search|vendor directory))$/i.test(text);
  if(isNavigation)rotateWorkspacePhoto('subpage:'+ (++workspaceSubpageSequence));
 });
+document.addEventListener('change',event=>{const target=event.target;if(target instanceof Element && target.closest('.portal-workspace') && target.matches('select[aria-label="Calendar year"],select[aria-label="Calendar view"]'))rotateWorkspacePhoto('subpage:'+ (++workspaceSubpageSequence));});
 const routeNames = new Map(Array.from(Array.from(routes).filter(([name]) => !hrRoutes.has(name)),([name,path]) => [portalRoot.pathname + path,name]));
 // A full portal load (including a browser refresh or a route-redirect page) starts at Home.
 const startupUrl = new URL(portalRoot);
@@ -3049,7 +3050,7 @@ function render() {
   }
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('inventory/dashboard.mjs?v=audit-review261218', portalRoot))
+    import(new URL('inventory/dashboard.mjs?v=inventory-clean261218', portalRoot))
       .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot, {getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken}); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
   }
