@@ -413,17 +413,24 @@ export async function mountInventory(view, signal, getToken, root, shared) {
     if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
     if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
     if(target===historical&&!historicalInitialized){historicalInitialized=true;import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(({mountHistoricalAudit})=>{if(!signal.aborted)return mountHistoricalAudit(historical,{signal,...shared})}).catch(error=>{if(!signal.aborted)historical.append(el('p','Historical audit unavailable: '+error.message));});}
-    if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar();}
+    if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar(calendar,signal,root,shared);}
   }
-  function setupCalendar(){
+  shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
+  show(calendar);
+}
+
+function setupCalendar(calendar,signal,root,shared,adminMode=false){
     const label=el('label','Year ','ic-year-picker'),years=el('select');years.setAttribute('aria-label','Calendar year');
     const max=Math.max(2027,new Date().getFullYear()+1);
     for(let year=max;year>=2022;year--){const option=el('option',String(year));years.append(option)}
     years.value=String(max);label.append(years);const content=el('div');calendar.append(label,content);
     let controller;
-    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);calendar.insertBefore(label,content);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=inventory-clean261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub,yearPicker:label});}catch(error){if(!sub.aborted&&!signal.aborted){calendar.insertBefore(label,content);content.append(el('p','Calendar unavailable: '+error.message));}}};
+    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);calendar.insertBefore(label,content);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=admin261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub,yearPicker:label,adminMode});}catch(error){if(!sub.aborted&&!signal.aborted){calendar.insertBefore(label,content);content.append(el('p','Calendar unavailable: '+error.message));}}};
     signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
   }
-  shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
-  show(calendar);
+
+export function mountInventoryCalendarAdmin(view,signal,root,shared){
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-clean261218',root);
+  const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
+  const calendar=el('div');shell.append(calendar);view.append(style,shell);setupCalendar(calendar,signal,root,shared,true);
 }
