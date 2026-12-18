@@ -21,8 +21,9 @@ export function validateCalendar(data,year=data?.year){
  for(const [id,t] of Object.entries(data.tracking)){if(!data.events.some(e=>e.id===id&&e.kind==='Inventory')||!phases.includes(t?.phase)||typeof t.lead!=='string'||typeof t.notes!=='string')throw Error('Invalid count tracking record.')}
  return data;
 }
-export async function mountCalendar(target,{signal,getReadToken,getWriteToken,year=2027,yearPicker=null,adminMode=false}){
- let data=null,etag=null,endpoint=null,loaded=false,busy=false,month=0,mode='Month',type='All types',region='All regions',query='',selected=null;
+export async function mountCalendar(target,{signal,getReadToken,getWriteToken,year=2027,yearPicker=null,adminMode=false,onViewChange=null}){
+ const params=new URLSearchParams(location.search),savedMonth=Number(params.get('invMonth')),savedMode=params.get('invMode');
+ let data=null,etag=null,endpoint=null,loaded=false,busy=false,month=Number.isInteger(savedMonth)&&savedMonth>=0&&savedMonth<=11?savedMonth:0,mode=['Month','Year','List'].includes(savedMode)?savedMode:'Month',type='All types',region='All regions',query='',selected=null;
  const time=iso(new Date());
  const root=E('section',undefined,'inventory-report inv-flow inv-cal');
  const css=E('style');css.textContent=`
@@ -144,7 +145,7 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
    const p=E('article',undefined,'inv-panel');const filter=E('div',undefined,'inv-controls');
    const modes=select('Calendar view',['Month','Year','List'],mode),types=select('Event type',['All types','Inventory','Holiday','Company event'],type),regions=select('Region',['All regions',...new Set(counts.map(e=>e.region))],region);
    const search=E('input');search.type='search';search.placeholder='Find a location or event';search.setAttribute('aria-label','Find a location or event');search.value=query;
-   const prev=button('Previous month',()=>{month=Math.max(0,month-1);draw()});const nextMonth=button('Next month',()=>{month=Math.min(11,month+1);draw()});prev.disabled=month===0;nextMonth.disabled=month===11;
+   const prev=button('Previous month',()=>{month=Math.max(0,month-1);onViewChange?.({invMonth:month});draw()});const nextMonth=button('Next month',()=>{month=Math.min(11,month+1);onViewChange?.({invMonth:month});draw()});prev.disabled=month===0;nextMonth.disabled=month===11;
    const monthLabel=E('strong',new Date(year,month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
    const monthSwitch=add(E('div',undefined,'ic-actions'),prev,monthLabel,nextMonth);
    const more=E('details',undefined,'ic-more-filters');more.append(E('summary','More filters'),add(E('div',undefined,'ic-actions'),types,regions));more.open=type!=='All types'||region!=='All regions';
@@ -172,7 +173,7 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
       const grid=E('div',undefined,'ic-year');for(let m=0;m<12;m++){const card=E('section',undefined,'ic-year-card'),monthName=new Date(year,m).toLocaleDateString('en-US',{month:'long'});card.append(E('h3',monthName));const rows=matches.filter(e=>Number(e.start.slice(5,7))===m+1);for(const e of rows){const b=eventButton(e);b.textContent=range(e)+' · '+e.name;card.append(b)}if(!rows.length)card.append(E('small','No matching events','inv-muted'));grid.append(card)}listing.append(grid);
     }else{for(const e of matches){const b=button(e.name,()=>{open(e);detail.scrollIntoView({block:'nearest'})});listing.append(add(E('div',undefined,'ic-row'),add(E('div'),b,E('small',range(e)+' · '+e.region)),E('span',status(e))))}if(!matches.length)listing.append(E('p','No matching events.'))}
    }
-   modes.onchange=()=>{mode=modes.value;draw()};types.onchange=()=>{type=types.value;renderListing()};regions.onchange=()=>{region=regions.value;renderListing()};search.oninput=()=>{query=search.value;renderListing()};renderListing();
+   modes.onchange=()=>{mode=modes.value;onViewChange?.({invMode:mode});draw()};types.onchange=()=>{type=types.value;renderListing()};regions.onchange=()=>{region=regions.value;renderListing()};search.oninput=()=>{query=search.value;renderListing()};renderListing();
    if(selected){const chosen=events.find(e=>e.id===selected);if(chosen)open(chosen)}
  }
  draw();await load();
