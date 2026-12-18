@@ -82,26 +82,26 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
  function setNotice(text){if(!signal.aborted){notice.textContent=text;live.textContent=adminMode||/^Shared SharePoint calendar|^Saved in shared SharePoint/.test(text)?'':text;}}
  function sync(){pdf.disabled=!data;pdf.textContent=data?.source.xlsxBase64?'Download original Excel':'Open original PDF';importBtn.disabled=!loaded||!!data||busy;refresh.disabled=busy}
  async function load(interactive=false){
-   if(busy)return;busy=true;sync();setNotice('Loading shared SharePoint calendar…');
+   if(busy)return;busy=true;sync();setNotice(adminMode?'Loading shared calendar…':'Loading inventory schedule…');
    try{
      const token=await getReadToken(interactive);const url=await locate(token);const r=await request(url,token);
-     if(r.status===404){data=null;etag=null;loaded=true;setNotice(adminMode?'No shared calendar for this year. Import a validated calendar and original source package.':'No shared calendar for this year. Contact the portal administrator.');}
+     if(r.status===404){data=null;etag=null;loaded=true;setNotice(adminMode?'No shared calendar for this year. Import a validated calendar and original source package.':'No schedule is available for this year.');}
      else {if(!r.ok)throw Error('Cannot open shared calendar ('+r.status+').');const meta=await r.json();
        const download=new URL(meta['@microsoft.graph.downloadUrl']);if(download.protocol!=='https:')throw Error('Invalid SharePoint download address.');
        const response=await fetch(download,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Cannot download the shared calendar.');
        data=validateCalendar(await response.json(),year);etag=meta.eTag;if(!etag)throw Error('SharePoint did not supply a version.');loaded=true;setNotice('Shared SharePoint calendar · original '+(data.source.xlsxBase64?'Excel workbook':'PDF')+' included.');}
      draw();
-   }catch(e){loaded=false;setNotice('Calendar unavailable: '+e.message);draw();}
+   }catch(e){loaded=false;setNotice(adminMode?'Calendar unavailable: '+e.message:'Calendar is temporarily unavailable. Please try again.');draw();}
    finally{busy=false;sync();}
  }
  async function save(next){
-   if(busy||!loaded)return;busy=true;sync();setNotice('Saving to shared SharePoint…');
+   if(busy||!loaded)return;busy=true;sync();setNotice(adminMode?'Saving shared calendar…':'Saving changes…');
    try{validateCalendar(next,year);const token=await getWriteToken();const url=await locate(token);
      const r=await request(url+':/content'+(!etag?'?@microsoft.graph.conflictBehavior=fail':''),token,{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(next)});
      if(!r.ok)throw Error(r.status===412||r.status===409?'A colleague has changed the shared calendar. Refresh before trying again.':'Shared SharePoint save failed ('+r.status+').');
      const saved=await r.json();etag=saved.eTag;if(!etag){loaded=false;throw Error('Saved, but the version was not returned. Refresh before making further edits.');}
-     data=next;setNotice('Saved in shared SharePoint · available to authorized users.');draw();
-   }catch(e){setNotice(e.message);}
+     data=next;setNotice(adminMode?'Saved in shared calendar.':'Changes saved.');draw();
+   }catch(e){setNotice(adminMode?e.message:'Unable to save changes. Please try again.');}
    finally{busy=false;sync();}
  }
  file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>5e6)throw Error('Import exceeds the supported file size.');
