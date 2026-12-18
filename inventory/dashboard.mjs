@@ -45,7 +45,7 @@ export function reportingYears(snapshot){
  if(snapshot?.version!==1||!snapshot.years||typeof snapshot.years!=='object'||Array.isArray(snapshot.years))throw Error('Invalid inventory snapshot.');
  const years=Object.keys(snapshot.years).map(Number).sort((a,b)=>b-a);
  if(!years.length||years.some(y=>!Number.isInteger(y)||y<2000||y>2100||!Object.hasOwn(snapshot.years,String(y))))throw Error('Invalid inventory reporting years.');
- return years.filter(y=>validateYear(snapshot,y).clean.size>0);
+ return years.filter(y=>snapshot.years[y].some(r=>r.total.some(v=>v!==null&&v!==0)));
 }
 export function analyzeAnnual(snapshot,year){
  const {clean,audit}=validateYear(snapshot,year);
@@ -209,7 +209,7 @@ function drawComparison(target,snapshot,from,to) {
   function jump(label,page) {
     const button=el('button',label,'inv-branch');button.onclick=()=>show(page,true);return button;
   }
-  const overview=panels.Overview;
+  const overview=panels.Overview, workbookTotal=snapshot.workbookTotals?.[year];
   const headline=panel('What changed this year');
   headline.append(el('p','The same '+rows.length+' branches are used for both years. The accuracy figures give each branch equal weight. Dollar adjustments retain their signs.'));
   const metrics=el('div',undefined,'inv-flow-metrics');
@@ -348,13 +348,14 @@ function drawAnnual(target,snapshot,year){
  for(const key of ['Overview','Branches','Categories','Audit history','Data checks']){const b=el('button',key);b.onclick=()=>show(key);buttons[key]=b;nav.append(b);panels[key]=el('div',undefined,'inv-flow-body');}
  function show(key){for(const k of Object.keys(panels)){panels[k].hidden=k!==key;if(k===key)buttons[k].setAttribute('aria-current','page');else buttons[k].removeAttribute('aria-current');}}
  report.append(nav,...Object.values(panels));
- const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):'Verify source';
+ const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):String(v);
+ const reportedCell=(r,i,category=null)=>{const value=category===null?r.rawTotal?.[i]:r.rawDetail?.[category]?.[i],ref=category===null?r.source?.totalCells?.[i]:r.source?.detailCells?.[category]?.[i];const n=el('span',value??fmt(category===null?r.total[i]:r.detail[category][i],i));if(ref)n.title=r.source.name+' · '+ref;return n;};
  const metric=(label,value,sub,tip)=>{const card=append(el('article',undefined,'inv-stat inv-perf-kpi'),el('small',label),el('strong',value));if(sub)card.append(el('span',sub,'inv-muted'));if(tip)card.title=tip;return card;};
  const overview=panels.Overview;
- overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',total.accuracy===null?'—':rate(total.accuracy),'Branch average','Equal-weight average of validated branches; not a company-wide SKU-weighted rate.'),metric('Net Adjustment',dollars(total.dollars),'After branch offsets','Signed branch net adjustments summed after positive and negative amounts offset.'),metric('Absolute Branch Net',money(total.magnitude),'Before branch offsets','Sum of the absolute net adjustment at each validated branch; not gross SKU adjustments.'),metric('Validated Results',String(rows.length)+' / '+sourceCount,'Source rows validated','Validated branches divided by source rows; excluded rows require source review.')));
- overview.append(el('p','Reported inventory count results only · Not final financial sign-off.','inv-perf-note'));
+ overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',workbookTotal?workbookTotal.raw[2]:total.accuracy===null?'—':rate(total.accuracy),workbookTotal?'Excel reported total':'Calculated branch average',workbookTotal?workbookTotal.refs[2]:'Equal-weight average of calculable branch results.'),metric('Net Adjustment',workbookTotal?workbookTotal.raw[0]:dollars(total.dollars),workbookTotal?'Excel reported total':'Calculated branch sum',workbookTotal?workbookTotal.refs[0]:'Signed branch adjustments summed for calculable rows.'),metric('Total Branch Variance',money(sum(snapshot.years[year].map(r=>Math.abs(r.total[0]??0)))),'Calculated from source rows','Sum of absolute reported branch net adjustments; blanks do not contribute.'),metric('Reported Branches',String(sourceCount),'Source workbook rows','All source branch rows, including blank or undated results.')));
+ overview.append(el('p','Excel is the source of truth. Calculated figures are labeled; all reported rows and cell references are under Branches.','inv-perf-note'));
  const byAccuracy=[...rows].sort((a,b)=>a.total[2]-b.total[2]),byLoss=[...rows].sort((a,b)=>a.total[0]-b.total[0]);
- const actions=panel('Needs attention'),grid=el('div',undefined,'inv-insights inv-perf-attention');
+ const actions=panel('Reported extremes'),grid=el('div',undefined,'inv-insights inv-perf-attention');
  function branchButton(code){const b=el('button',code,'inv-branch');b.onclick=()=>openBranch(code);return b;}
  if(rows.length){for(const [title,row,detail] of [['Lowest Accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest Negative Net',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
  actions.append(grid);overview.append(actions);
@@ -362,100 +363,95 @@ function drawAnnual(target,snapshot,year){
  const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
  const sort=el('select');sort.setAttribute('aria-label','Sort branches');['Lowest accuracy','Largest negative net adjustment','Branch code'].forEach(v=>sort.append(el('option',v)));
  const list=el('div');
- function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')+' · column '+r.column).join(' | '),'inv-muted'),table(['Metric',...source.map(r=>r.column)],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...source.map(r=>fmt(r.total[i],i))])),table(['Category',...source.flatMap(r=>[r.column+' net',r.column+' inventory %',r.column+' accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>r.detail[i].map(fmt))])));detail.scrollIntoView({block:'start'});}
- function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=rows.filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','SKU accuracy','Net adjustment','Net adjustment / inventory'],results.map(r=>[branchButton(r.code),r.date||'—',fmt(r.total[2],2),fmt(r.total[0],0),fmt(r.total[1],1)])):el('p','No matching validated branches.'));}
+ function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')+' · column '+r.column).join(' | '),'inv-muted'),table(['Metric',...source.map(r=>r.column)],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...source.map(r=>reportedCell(r,i))])),table(['Category',...source.flatMap(r=>[r.column+' net',r.column+' inventory %',r.column+' accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>[0,1,2].map(j=>reportedCell(r,j,i)))])));detail.scrollIntoView({block:'start'});}
+ function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=snapshot.years[year].filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','SKU accuracy','Net adjustment','Net adjustment / inventory','Source cells'],results.map(r=>[branchButton(r.code),r.dateDisplay||r.date||'—',reportedCell(r,2),reportedCell(r,0),reportedCell(r,1),r.source?.totalCells.join(' · ')||r.column])):el('p','No matching source rows.'));}
  search.oninput=drawBranches;sort.onchange=drawBranches;drawBranches();branchPanel.append(append(el('div',undefined,'inv-controls'),search,sort),list);panels.Branches.append(detail,branchPanel);
  const cat=panel('Category accuracy','Equal-weight average of branches with a usable reported category result.');
  for(const [i,label] of categories.entries()){const valid=rows.map(r=>r.detail[i]).filter(t=>validRate(t[2])&&(t[2]!==0||t[0]!==0||t[1]!==0));if(!valid.length)continue;const v=average(valid.map(t=>t[2]));const fill=el('span',undefined,'inv-new');fill.style.width=rate(v);cat.append(append(el('div',undefined,'inv-chart-row'),append(el('div'),el('strong',label),el('small',valid.length+' branches')),append(el('div',undefined,'inv-track'),fill),el('strong',rate(v))));}
  panels.Categories.append(cat);
- const history=panel('Reported count results'),historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch';historySearch.setAttribute('aria-label','Historical branch search');const historyRows=el('div');function drawHistory(){const term=historySearch.value.trim().toUpperCase();const source=snapshot.years[year].filter(r=>r.code.includes(term)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));historyRows.replaceChildren(table(['Date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],source.map(r=>[r.date||'Not reported',branchButton(r.code),r.column,fmt(r.total[2],2),fmt(r.total[0],0),audit.find(a=>a.code===r.code&&a.column===r.column)?.issue||'Validated'])));}
+ const history=panel('Reported count results'),historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch';historySearch.setAttribute('aria-label','Historical branch search');const historyRows=el('div');function drawHistory(){const term=historySearch.value.trim().toUpperCase();const source=snapshot.years[year].filter(r=>r.code.includes(term)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));historyRows.replaceChildren(table(['Date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],source.map(r=>[r.date||'Not reported',branchButton(r.code),r.column,reportedCell(r,2),reportedCell(r,0),audit.find(a=>a.code===r.code&&a.column===r.column)?.issue||'Reported'])));}
  historySearch.oninput=drawHistory;drawHistory();history.append(historySearch,historyRows);panels['Audit history'].append(history);
  const checks=panel('Source checks');checks.append(audit.length?table(['Branch','Column','Reason'],audit.map(r=>[branchButton(r.code),r.column,r.issue])):el('p','No validation exceptions in the selected year.'));panels['Data checks'].append(checks);
  target.replaceChildren(report);show('Overview');
 }
 export function drawInventory(target,snapshot,{onViewChange}={}){
- const available=reportingYears(snapshot);if(!available.length)throw Error('No validated inventory results are available.');
+ const available=reportingYears(snapshot);if(!available.length)throw Error('No reported inventory results are available.');
  const params=new URLSearchParams(typeof location==='undefined'?'':location.search);
  const selector=el('select');selector.setAttribute('aria-label','Reporting year');
  for(const year of available){const option=el('option',String(year));option.value=String(year);selector.append(option);}
  const requested=Number(params.get('perfYear'));selector.value=String(available.includes(requested)?requested:available[0]);
  const compare=el('select');compare.setAttribute('aria-label','Compare with year');
- const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');
+ const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');const sourceLink=el('a','Open source Excel');sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.hidden=true;
  const print=el('button','Print');print.type='button';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
  const controls=append(el('div',undefined,'inv-perf-controls'),append(el('label','Year '),selector),append(el('label','Compare '),compare),print);
- const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title,scope),controls);
+ const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title,scope,sourceLink),controls);
  const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
  function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
- function render(){const year=Number(selector.value),prior=Number(compare.value);title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched branches · Year-over-year comparison';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p',e.message,'inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent='Reported inventory counts · Validated branch data';drawAnnual(body,snapshot,year);}}
+ function render(){const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p',e.message,'inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';drawAnnual(body,snapshot,year);}}
  function change(){onViewChange?.({perfYear:selector.value,perfCompare:compare.value});render();}
  compareOptions(params.get('perfCompare')||'');selector.onchange=()=>{compareOptions(compare.value);change();};compare.onchange=change;render();
 }
 
-async function mountPerformance(view, signal, getToken, root, shared) {
-  const controls=el('div',undefined,'inv-setup');
-  const result=el('div');
-  const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
-  const settings=el('details');
-  const label=el('label','Comparison snapshot JSON');
-  const input=el('textarea');input.rows=4;input.placeholder='Paste snapshot JSON';
-  label.append(input);
-  const save=el('button','Save to private OneDrive','primary');
-  const fileLabel=el('label','Open a snapshot file');
-  const file=el('input');file.type='file';file.accept='.json,application/json';
-  fileLabel.append(file);
-  const download=el('button','Download validated snapshot');
-  download.onclick=()=>{
-    try {
-      const snapshot=JSON.parse(input.value);
-      if(!reportingYears(snapshot).length)throw Error('No validated inventory results are available.');
-      const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
-      const link=el('a');link.href=url;link.download='inventory-comparison.json';link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
-    } catch(error) {message.textContent=error.message;}
-  };
-  settings.append(el('summary','Manage comparison data'),label,save,download,fileLabel);
-  controls.append(message,settings);
-  view.append(result,controls);
-  const endpoint='https://graph.microsoft.com/v1.0/me/drive/root:/'+['Triton Management Portal','_System Administration','inventory-comparison.json'].map(encodeURIComponent).join('/');
-  let etag=null;
-  let loaded=false;
-  const get=(url,options)=>fetch(url,{cache:'no-store',referrerPolicy:'no-referrer',signal,...options});
-  const ready=snapshot=>drawInventory(result,snapshot,shared);
-  file.onchange=async()=>{
-    try { if(file.files[0]) {ready(JSON.parse(await file.files[0].text()));message.textContent='Local preview. Save a snapshot to OneDrive to reopen it from another device.';} }
-    catch(error){message.textContent=error.message;}
-  };
-  save.onclick=async()=>{
-    save.disabled=true;
-    try {
-      const snapshot=JSON.parse(input.value);
-      if(!reportingYears(snapshot).length)throw Error('No validated inventory results are available.');
-      const token=await getToken(true);
-      const response=await get(endpoint+':/content',{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',
-        ...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(snapshot)});
-      if (!response.ok) throw Error(response.status===412?'A saved comparison already exists or changed. Reload before replacing it.':'OneDrive could not save the snapshot ('+response.status+').');
-      etag=(await response.json()).eTag;
-      ready(snapshot);input.value='';settings.open=false;message.textContent='Comparison saved in your private work OneDrive.';
-    } catch(error){if(!signal.aborted)message.textContent=error.message;}
-    finally{save.disabled=!loaded;}
-  };
-  save.disabled=true;
-  try {
-    const token=await getToken();
-    const response=await get(endpoint,{headers:{Authorization:'Bearer '+token}});
-    if(response.status===404){loaded=true;settings.open=true;message.textContent='No saved inventory comparison yet. Load the prepared snapshot below.';return;}
-    if(!response.ok) throw Error('OneDrive could not open the inventory comparison ('+response.status+').');
-    const metadata=await response.json();
-    etag=metadata.eTag;
-    const download=new URL(metadata['@microsoft.graph.downloadUrl']);
-    if(download.protocol!=='https:') throw Error('Unexpected OneDrive download address.');
-    const data=await get(download,{credentials:'omit'});
-    if(!data.ok) throw Error('OneDrive could not download the inventory comparison.');
-    ready(await data.json());loaded=true;message.textContent='Private OneDrive snapshot';
-  } catch(error){if(!signal.aborted)message.textContent=error.message;}
-  finally{save.disabled=!loaded;}
-}
 
+const reportNames=[
+ {year:null,name:'Net Value, Percentage, and Accuracy Percentage by Type by location TTM 10.7.24.xlsx'},
+ {year:2025,name:'Net Value, Percentage, and Accuracy Percentage by Type by location 2025.xlsx'},
+ {year:2026,name:'Net Value Percentage, and Accuracy Percentage by Type by location 2026.xlsx'}
+];
+export function readMasterWorkbook(workbook,parser,report,source){
+ const sheet=workbook.Sheets.Sheet1;if(!sheet||String(sheet.A13?.v).trim().toLowerCase()!=='total')throw Error('Unexpected workbook layout: '+report.name);
+ const cell=(row,col)=>sheet[parser.utils.encode_cell({r:row-1,c:col-1})];
+ const norm=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const number=c=>typeof c?.v==='number'&&Number.isFinite(c.v)?c.v:null;
+ const display=c=>c?.w??(c?.v==null?'—':String(c.v));
+ const dateFrom=c=>{if(!c)return null;if(typeof c.v==='number'){const x=parser.SSF.parse_date_code(c.v);return x&&x.y>=2000&&x.y<=2100?[x.y,String(x.m).padStart(2,'0'),String(x.d).padStart(2,'0')].join('-'):null;}const v=String(c.v);return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:null;};
+ const results=[],undated=[],whole=parser.utils.decode_range(sheet['!ref']);let workbookTotal=null;
+ for(let col=2;col<=whole.e.c+1;col+=3){
+  const code=String(cell(1,col)?.v??'').trim();if(!code)continue;if(code.toUpperCase()==='TOTAL'){workbookTotal={raw:[0,1,2].map(n=>display(cell(13,col+n))),refs:[0,1,2].map(n=>'Sheet1!'+parser.utils.encode_cell({r:12,c:col+n-1}))};continue;}
+  if(norm(cell(3,col)?.v)!=='netadj'||norm(cell(3,col+1)?.v)!=='netadjofinv'||norm(cell(3,col+2)?.v)!=='accuracyoflinessku')throw Error('Unexpected result headers at '+parser.utils.encode_col(col-1)+' in '+report.name);
+  const refs=row=>[0,1,2].map(n=>'Sheet1!'+parser.utils.encode_cell({r:row-1,c:col+n-1}));
+  const group=row=>[0,1,2].map(n=>cell(row,col+n));
+  const date=dateFrom(cell(2,col));
+  const record={code,column:parser.utils.encode_col(col-1),date,total:group(13).map(number),detail:Array.from({length:8},(_,i)=>group(i+4).map(number)),source:{...source,sheet:'Sheet1',dateCell:'Sheet1!'+parser.utils.encode_cell({r:1,c:col-1}),branchCell:'Sheet1!'+parser.utils.encode_cell({r:0,c:col-1}),totalCells:refs(13),detailCells:Array.from({length:8},(_,i)=>refs(i+4))},rawTotal:group(13).map(display),rawDetail:Array.from({length:8},(_,i)=>group(i+4).map(display)),dateDisplay:display(cell(2,col))};
+  if(report.year){results.push({year:report.year,record});}
+  else if(date){results.push({year:Number(date.slice(0,4)),record});}
+  else undated.push(record);
+ }
+ return {results,undated,workbookTotal};
+}
+async function readMasterReports(shared,signal){
+ const base='https://graph.microsoft.com/v1.0',token=await shared.getReadToken(false);
+ const request=async(url)=>{if(!url.startsWith(base+'/'))throw Error('Unexpected Microsoft Graph endpoint.');const response=await fetch(url,{signal,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token}});if(!response.ok)throw Error('SharePoint returned '+response.status);return response.json();};
+ const pages=async url=>{const out=[];let limit=0;while(url){if(++limit>20)throw Error('SharePoint lookup exceeds expected scope.');const result=await request(url);out.push(...(result.value||[]));url=result['@odata.nextLink'];}return out;};
+ const safe=url=>{try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='tritonstonela.sharepoint.com'?u.href:null;}catch{return null;}};
+ const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const sites=(await pages(base+'/sites?search='+encodeURIComponent('Ops Analyst'))).filter(site=>safe(site.webUrl)&&[site.displayName,site.name].some(v=>norm(v)==='opsanalyst'));if(sites.length!==1)throw Error('Could not uniquely identify the Ops Analyst SharePoint site.');
+ const drives=await pages(base+'/sites/'+encodeURIComponent(sites[0].id)+'/drives');const matches=[];
+ for(const drive of drives){try{const folder=await request(base+'/drives/'+encodeURIComponent(drive.id)+'/root:/Inventory/Full%20Count');if(folder.folder&&safe(folder.webUrl))matches.push(drive);}catch(e){if(!e.message.endsWith('404'))throw e;}}
+ if(matches.length!==1)throw Error('Could not uniquely locate the Full Count source folder.');
+ const root=base+'/drives/'+encodeURIComponent(matches[0].id)+'/root:/Inventory/Full%20Count/';
+ const parser=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+ const reports=(await Promise.allSettled(reportNames.map(async report=>{
+ const meta=await request(root+encodeURIComponent(report.name));const webUrl=safe(meta.webUrl);if(!webUrl)throw Error('Cannot identify the original workbook link.');
+ const url=new URL(meta['@microsoft.graph.downloadUrl']);if(url.protocol!=='https:')throw Error('Invalid workbook download address.');
+ const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Could not read '+report.name);
+ const workbook=parser.read(await response.arrayBuffer(),{type:'array',cellDates:false,cellText:true});
+ return readMasterWorkbook(workbook,parser,report,{name:report.name,webUrl,modified:meta.lastModifiedDateTime||null});
+ })));
+ const snapshot={version:1,years:{},sources:{},workbookTotals:{},undated:[],sourceErrors:[]};
+ for(const [idx,outcome] of reports.entries()){
+  if(outcome.status==='rejected'){snapshot.sourceErrors.push(reportNames[idx].name+': '+outcome.reason.message);continue;}
+  for(const {year,record} of outcome.value.results){(snapshot.years[year]??=[]).push(record);snapshot.sources[year]=record.source;}
+  if(reportNames[idx].year&&outcome.value.workbookTotal)snapshot.workbookTotals[reportNames[idx].year]=outcome.value.workbookTotal; snapshot.undated.push(...outcome.value.undated);
+ }
+ if(!Object.keys(snapshot.years).length)throw Error('None of the original source workbooks could be read. '+snapshot.sourceErrors.join('; '));return snapshot;
+}
+async function mountPerformance(view,signal,getToken,root,shared){
+ const result=el('div'),notice=el('p','Loading original Excel results…','inv-muted');notice.setAttribute('role','status');view.append(notice,result);
+ const retry=el('button','Retry source read','inv-branch');retry.hidden=true;view.append(retry);
+ async function load(){notice.textContent='Loading original Excel results…';retry.hidden=true;try{const snapshot=await readMasterReports(shared,signal);if(signal.aborted)return;drawInventory(result,snapshot,shared);notice.textContent=snapshot.sourceErrors.length?'Some original source files could not be loaded: '+snapshot.sourceErrors.join('; '):'';notice.hidden=!snapshot.sourceErrors.length;}catch(e){if(signal.aborted)return;notice.hidden=false;notice.textContent=e.message;retry.hidden=false;}}
+ retry.onclick=load;await load();
+}
 export async function mountInventory(view, signal, getToken, root, shared) {
   const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=execcompact261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
