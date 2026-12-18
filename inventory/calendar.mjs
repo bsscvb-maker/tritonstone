@@ -1,5 +1,5 @@
 const base='https://graph.microsoft.com/v1.0';
-const sourcePath='Triton Management Portal/Inventory Calendar 2027.json';
+const sourcePath=year=>'Triton Management Portal/Inventory Calendar '+year+'.json';
 const phases=['Scheduled','Preparing','Counting','Reconciling','Review pending','Completed'];
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
 const add=(n,...children)=>{n.append(...children);return n};
@@ -9,15 +9,15 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const dt=s=>new Date(s+'T12:00:00');
 const fdate=s=>dt(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const range=e=>fdate(e.start)+(e.start===e.end?'':' – '+fdate(e.end));
-export function validateCalendar(data){
- if(data?.version!==1||data.year!==2027||!Array.isArray(data.events)||!data.events.length||data.events.length>500||!data.tracking||typeof data.tracking!=='object'||Array.isArray(data.tracking))throw Error('Invalid 2027 calendar import.');
- if(data.source?.name!=='2027-Triton-Calendar.pdf'||typeof data.source.pdfBase64!=='string'||data.source.pdfBase64.length>4e6||!data.source.pdfBase64.startsWith('JVBERi0'))throw Error('The original calendar PDF is missing or invalid.');
+export function validateCalendar(data,year=data?.year){
+ if(data?.version!==1||!Number.isInteger(year)||year<2000||year>2100||data.year!==year||!Array.isArray(data.events)||!data.events.length||data.events.length>500||!data.tracking||typeof data.tracking!=='object'||Array.isArray(data.tracking))throw Error('Invalid calendar import or selected year.');
+ if(typeof data.source?.name!=='string'||!data.source.name.toLowerCase().endsWith('.pdf')||typeof data.source.pdfBase64!=='string'||data.source.pdfBase64.length>4e6||!data.source.pdfBase64.startsWith('JVBERi0'))throw Error('The original calendar PDF is missing or invalid.');
  const ids=new Set();
- for(const e of data.events){if(typeof e.id!=='string'||ids.has(e.id)||typeof e.name!=='string'||!e.name.trim()||typeof e.region!=='string'||!['Inventory','Holiday','Company event'].includes(e.kind)||![e.start,e.end].every(x=>typeof x==='string'&&/^2027-\d{2}-\d{2}$/.test(x)&&!isNaN(dt(x))&&iso(dt(x))===x)||e.end<e.start)throw Error('Invalid or duplicate calendar event.');ids.add(e.id)}
+ for(const e of data.events){if(typeof e.id!=='string'||ids.has(e.id)||typeof e.name!=='string'||!e.name.trim()||typeof e.region!=='string'||!['Inventory','Holiday','Company event'].includes(e.kind)||![e.start,e.end].every(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x.slice(0,4)===String(year)&&!isNaN(dt(x))&&iso(dt(x))===x)||e.end<e.start)throw Error('Invalid or duplicate calendar event.');ids.add(e.id)}
  for(const [id,t] of Object.entries(data.tracking)){if(!data.events.some(e=>e.id===id&&e.kind==='Inventory')||!phases.includes(t?.phase)||typeof t.lead!=='string'||typeof t.notes!=='string')throw Error('Invalid count tracking record.')}
  return data;
 }
-export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
+export async function mountCalendar(target,{signal,getReadToken,getWriteToken,year=2027}){
  let data=null,etag=null,endpoint=null,loaded=false,busy=false,month=0,mode='Month',type='All types',region='All regions',query='',selected=null;
  const time=iso(new Date());
  const root=E('section',undefined,'inventory-report inv-flow inv-cal');
@@ -56,7 +56,7 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
  });
  pdf.disabled=true;importBtn.disabled=true;
  actions.append(pdf,refresh,importBtn,file);
- header.append(add(E('div',undefined,'ic-header'),E('h2','2027 full inventory calendar'),actions),notice);
+ header.append(add(E('div',undefined,'ic-header'),E('h2',year+' full inventory calendar'),actions),notice);
  const body=E('div',undefined,'inv-flow-body');root.append(css,header,body);target.append(root);
  const request=(url,token,options={})=>fetch(url,{cache:'no-store',signal,referrerPolicy:'no-referrer',...options,headers:{Authorization:'Bearer '+token,...options.headers}});
  async function locate(token){if(endpoint)return endpoint;
@@ -64,7 +64,7 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
    if(!a.ok)throw Error('Cannot locate the shared IT SharePoint site ('+a.status+').');
    const {id}=await a.json();const b=await request(base+'/sites/'+encodeURIComponent(id)+'/drive',token);
    if(!b.ok)throw Error('Cannot locate the shared document library ('+b.status+').');
-   const drive=await b.json();return endpoint=base+'/drives/'+encodeURIComponent(drive.id)+'/root:/'+sourcePath.split('/').map(encodeURIComponent).join('/');
+   const drive=await b.json();return endpoint=base+'/drives/'+encodeURIComponent(drive.id)+'/root:/'+sourcePath(year).split('/').map(encodeURIComponent).join('/');
  }
  function setNotice(text){if(!signal.aborted)notice.textContent=text}
  function sync(){pdf.disabled=!data;importBtn.disabled=!loaded||!!data||busy;refresh.disabled=busy}
@@ -72,18 +72,18 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
    if(busy)return;busy=true;sync();setNotice('Loading shared SharePoint calendar…');
    try{
      const token=await getReadToken(interactive);const url=await locate(token);const r=await request(url,token);
-     if(r.status===404){data=null;etag=null;loaded=true;setNotice('No shared calendar yet. Import the prepared JSON package once to publish the schedule and PDF privately.');}
+     if(r.status===404){data=null;etag=null;loaded=true;setNotice('No shared calendar for this year. Import a validated calendar and original PDF package. Historical schedules do not prove that counts were completed.');}
      else {if(!r.ok)throw Error('Cannot open shared calendar ('+r.status+').');const meta=await r.json();
        const download=new URL(meta['@microsoft.graph.downloadUrl']);if(download.protocol!=='https:')throw Error('Invalid SharePoint download address.');
        const response=await fetch(download,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Cannot download the shared calendar.');
-       data=validateCalendar(await response.json());etag=meta.eTag;if(!etag)throw Error('SharePoint did not supply a version.');loaded=true;setNotice('Shared SharePoint calendar · original PDF included · source issued December 16, 2026.');}
+       data=validateCalendar(await response.json(),year);etag=meta.eTag;if(!etag)throw Error('SharePoint did not supply a version.');loaded=true;setNotice('Shared SharePoint calendar · original PDF included.');}
      draw();
    }catch(e){loaded=false;setNotice('Calendar unavailable: '+e.message);draw();}
    finally{busy=false;sync();}
  }
  async function save(next){
    if(busy||!loaded)return;busy=true;sync();setNotice('Saving to shared SharePoint…');
-   try{validateCalendar(next);const token=await getWriteToken();const url=await locate(token);
+   try{validateCalendar(next,year);const token=await getWriteToken();const url=await locate(token);
      const r=await request(url+':/content'+(!etag?'?@microsoft.graph.conflictBehavior=fail':''),token,{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(next)});
      if(!r.ok)throw Error(r.status===412||r.status===409?'A colleague has changed the shared calendar. Refresh before trying again.':'Shared SharePoint save failed ('+r.status+').');
      const saved=await r.json();etag=saved.eTag;if(!etag){loaded=false;throw Error('Saved, but the version was not returned. Refresh before making further edits.');}
@@ -92,22 +92,22 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
    finally{busy=false;sync();}
  }
  file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>5e6)throw Error('Import exceeds the supported file size.');
-   const next=validateCalendar(JSON.parse(await f.text()));if(data)throw Error('An existing calendar cannot be overwritten by import.');if(!confirm('Publish this calendar and its original PDF to the shared Triton SharePoint document library?'))return;await save(next);
+   const next=validateCalendar(JSON.parse(await f.text()),year);if(data)throw Error('An existing calendar cannot be overwritten by import.');if(!confirm('Publish this calendar and its original PDF to the shared Triton SharePoint document library?'))return;await save(next);
  }catch(e){setNotice(e.message)}finally{file.value=''}};
  const phase=e=>data.tracking[e.id]?.phase||'Scheduled';
- const status=e=>e.kind!=='Inventory'?e.kind:phase(e)==='Completed'?'Completed':e.end<time?'Past due / verify':phase(e);
+ const status=e=>e.kind!=='Inventory'?e.kind:phase(e)==='Completed'?'Completed':e.end<time?(year<Number(time.slice(0,4))?'Historical plan / verify':'Past due / verify'):phase(e);
  function draw(){
    body.replaceChildren();if(!data)return;
    const events=[...data.events].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)),counts=events.filter(e=>e.kind==='Inventory'),done=counts.filter(e=>phase(e)==='Completed'),next=counts.find(e=>e.end>=time&&phase(e)!=='Completed');
    const stat=(label,value,detail)=>add(E('article',undefined,'inv-stat'),E('small',label),E('strong',value),E('span',detail,'inv-muted'));
-   body.append(add(E('div',undefined,'inv-kpis'),stat('Scheduled full inventories',String(counts.length),'2027 calendar'),stat('Recorded complete',done.length+' / '+counts.length,'Tracking status, not SKU accuracy'),stat('Next inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Past close · not complete',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Verify count status')));
+   body.append(add(E('div',undefined,'inv-kpis'),stat('Scheduled full inventories',String(counts.length),year+' calendar'),stat('Recorded complete',done.length+' / '+counts.length,'Tracking status, not SKU accuracy'),stat('Next inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Past close · unverified',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Verify count status')));
    const p=E('article',undefined,'inv-panel');const filter=E('div',undefined,'inv-controls');
    const modes=select('Calendar view',['Month','Year','List'],mode),types=select('Event type',['All types','Inventory','Holiday','Company event'],type),regions=select('Region',['All regions',...new Set(counts.map(e=>e.region))],region);
    const search=E('input');search.type='search';search.placeholder='Find a location or event';search.setAttribute('aria-label','Find a location or event');search.value=query;
    const prev=button('Previous month',()=>{month=Math.max(0,month-1);draw()});const nextMonth=button('Next month',()=>{month=Math.min(11,month+1);draw()});prev.disabled=month===0;nextMonth.disabled=month===11;
-   const monthLabel=E('strong',new Date(2027,month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
+   const monthLabel=E('strong',new Date(year,month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
    const monthSwitch=add(E('div',undefined,'ic-actions'),prev,monthLabel,nextMonth);
-   filter.append(modes,types,regions,search);p.append(add(E('div',undefined,'ic-header'),E('h2','Schedule'),mode==='Month'?monthSwitch:E('span','2027')),filter,
+   filter.append(modes,types,regions,search);p.append(add(E('div',undefined,'ic-header'),E('h2','Schedule'),mode==='Month'?monthSwitch:E('span',String(year))),filter,
    add(E('div',undefined,'ic-legend'),E('span','Blue · Inventory'),E('span','Gold · Holiday'),E('span','Purple · Company event'),E('span','Green · Complete')));
    const listing=E('div');p.append(listing);body.append(p);
    function filtered(){return events.filter(e=>(type==='All types'||e.kind===type)&&(region==='All regions'||e.region===region)&&(e.name+' '+e.region).toLowerCase().includes(query.toLowerCase()));}
@@ -126,10 +126,10 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
    function renderListing(){listing.replaceChildren();const matches=filtered();
     if(mode==='Month'){
       const grid=E('div',undefined,'ic-grid');for(const day of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])grid.append(E('div',day,'ic-weekday'));
-      const first=new Date(2027,month,1),last=new Date(2027,month+1,0).getDate(),offset=first.getDay(),cells=Math.ceil((offset+last)/7)*7;
-      for(let i=0;i<cells;i++){const day=i-offset+1,valid=day>=1&&day<=last,cell=E('div',undefined,'ic-day'+(valid?'':' ic-day-empty'));if(valid){const date=iso(new Date(2027,month,day));cell.append(E('strong',String(day)));for(const e of matches.filter(x=>x.start<=date&&x.end>=date))cell.append(eventButton(e));}grid.append(cell)}listing.append(grid);
+      const first=new Date(year,month,1),last=new Date(year,month+1,0).getDate(),offset=first.getDay(),cells=Math.ceil((offset+last)/7)*7;
+      for(let i=0;i<cells;i++){const day=i-offset+1,valid=day>=1&&day<=last,cell=E('div',undefined,'ic-day'+(valid?'':' ic-day-empty'));if(valid){const date=iso(new Date(year,month,day));cell.append(E('strong',String(day)));for(const e of matches.filter(x=>x.start<=date&&x.end>=date))cell.append(eventButton(e));}grid.append(cell)}listing.append(grid);
     }else if(mode==='Year'){
-      const grid=E('div',undefined,'ic-year');for(let m=0;m<12;m++){const card=E('section',undefined,'ic-year-card'),monthName=new Date(2027,m).toLocaleDateString('en-US',{month:'long'});card.append(E('h3',monthName));const rows=matches.filter(e=>Number(e.start.slice(5,7))===m+1);for(const e of rows){const b=eventButton(e);b.textContent=range(e)+' · '+e.name;card.append(b)}if(!rows.length)card.append(E('small','No matching events','inv-muted'));grid.append(card)}listing.append(grid);
+      const grid=E('div',undefined,'ic-year');for(let m=0;m<12;m++){const card=E('section',undefined,'ic-year-card'),monthName=new Date(year,m).toLocaleDateString('en-US',{month:'long'});card.append(E('h3',monthName));const rows=matches.filter(e=>Number(e.start.slice(5,7))===m+1);for(const e of rows){const b=eventButton(e);b.textContent=range(e)+' · '+e.name;card.append(b)}if(!rows.length)card.append(E('small','No matching events','inv-muted'));grid.append(card)}listing.append(grid);
     }else{for(const e of matches){const b=button(e.name,()=>{open(e);detail.scrollIntoView({block:'nearest'})});listing.append(add(E('div',undefined,'ic-row'),add(E('div'),b,E('small',range(e)+' · '+e.region)),E('span',status(e))))}if(!matches.length)listing.append(E('p','No matching events.'))}
    }
    modes.onchange=()=>{mode=modes.value;draw()};types.onchange=()=>{type=types.value;renderListing()};regions.onchange=()=>{region=regions.value;renderListing()};search.oninput=()=>{query=search.value;renderListing()};renderListing();
