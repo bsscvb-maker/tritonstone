@@ -92,6 +92,16 @@ function panel(title, subtitle) {
   if (subtitle) box.append(el('p',subtitle,'inv-muted'));
   return box;
 }
+function comparisonHelp(container,label,tip,wholeCard=false) {
+  const heading=container.querySelector('h2,h3');
+  if(!heading)return;
+  const info=el('button','i','inv-comparison-info');info.type='button';
+  info.setAttribute('aria-label','About '+label+': '+tip);
+  info.onclick=()=>metricDialog(label,tip);
+  const bubble=el('span',tip,'inv-metric-tip');bubble.setAttribute('role','tooltip');
+  heading.append(append(el('span',undefined,'inv-comparison-help'),info,bubble));
+  if(wholeCard)container.classList.add('inv-comparison-card-help');
+}
 function compareSort(a,b,direction){if(a==null||b==null)return a==null?(b==null?0:1):-1;return direction*(typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b)));}
 function changeSort(state,column){state.direction=state.column===column?-state.direction:1;state.column=column;}
 function table(headers, rows, sorting=null) {
@@ -113,6 +123,7 @@ function compactMoney(v) {
 
 function movementWaterfall(prior,current,negative,positive,from=2025,to=2026) {
   const chart=panel('Net adjustment change');
+  comparisonHelp(chart,"Net adjustment change","The waterfall starts at the earlier year’s signed net adjustment. The middle bars show how negative branch totals and positive offsets changed; the final bar is the later year’s signed net.");
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 460 238');
   svg.setAttribute('role','img');
@@ -121,7 +132,7 @@ function movementWaterfall(prior,current,negative,positive,from=2025,to=2026) {
     const item=document.createElementNS(svg.namespaceURI,tag);
     for(const [name,value] of Object.entries(attrs)) item.setAttribute(name,value);
     if(label!==undefined)item.textContent=label;
-    svg.append(item);
+    svg.append(item);return item;
   }
   const stages=[
     [0,prior,from+' net','inv-water-start'],
@@ -140,7 +151,8 @@ function movementWaterfall(prior,current,negative,positive,from=2025,to=2026) {
   stages.forEach(([a,b,label,kind],i)=>{
     const x=83+i*95, midpoint=x+32, upper=Math.min(scale(a),scale(b)), lower=Math.max(scale(a),scale(b));
     if(i<3)mark('line',{x1:x+64,x2:x+95,y1:scale(b),y2:scale(b),class:'inv-water-connector'});
-    mark('rect',{x,y:upper,width:64,height:Math.max(1,lower-upper),rx:5,class:kind});
+    const bar=mark('rect',{x,y:upper,width:64,height:Math.max(1,lower-upper),rx:5,class:kind});
+    const tip=document.createElementNS(svg.namespaceURI,'title');tip.textContent=label+': '+dollars(b-a);bar.append(tip);
     mark('text',{x:midpoint,y:Math.min(185,lower+16),'text-anchor':'middle',class:'inv-chart-value'},compactMoney(b-a));
     mark('text',{x:midpoint,y:217,'text-anchor':'middle',class:'inv-chart-text'},label);
   });
@@ -151,6 +163,7 @@ function movementWaterfall(prior,current,negative,positive,from=2025,to=2026) {
 
 function branchMap(rows,openBranch) {
   const chart=panel('Branch accuracy and net change');
+  comparisonHelp(chart,"Branch accuracy and net change","Each dot is a matched branch. Right means higher accuracy; left means lower accuracy. Up means a more positive net adjustment; down means a more negative adjustment. Hover over a dot for its values or select it to inspect the branch.");
   const xMax=Math.ceil(Math.max(...rows.map(r=>Math.abs(r.delta*100)),1)/5)*5;
   const yMax=Math.ceil(Math.max(...rows.map(r=>Math.abs(r.move)),1000)/10000)*10000;
   const selected=el('div',undefined,'inv-map-readout');selected.setAttribute('aria-live','polite');
@@ -215,20 +228,22 @@ function drawComparison(target,snapshot,from,to) {
   }
   const overview=panels.Overview;
   const headline=panel('Year-over-year results · '+rows.length+' matched branches');
+  comparisonHelp(headline,'Matched branches','Only branches with valid comparable results in both selected years are used. Branches reporting in only one year are excluded.');
   const metrics=el('div',undefined,'inv-flow-metrics');
-  function metric(label,previous,now,change,score) {
+  function metric(label,previous,now,change,score,tip) {
     const foot=el('strong',change,score<0?'inv-down':score>0?'inv-up':'');
-    return append(el('article',undefined,'inv-flow-metric'),el('h3',label),
+    const card=append(el('article',undefined,'inv-flow-metric'),el('h3',label),
       append(el('div',undefined,'inv-flow-years'),append(el('div',undefined,'inv-current-year'),el('small',String(to)),el('strong',now)),
         append(el('div',undefined,'inv-prior-year'),el('small',String(from)),el('strong',previous))),foot);
+    comparisonHelp(card,label,tip,true);return card;
   }
   const netChange=current.dollars-prior.dollars, varianceChange=current.magnitude-prior.magnitude;
   const accuracyChange=Math.abs(delta*100).toFixed(2)+' percentage points '+(delta<0?'lower':delta>0?'higher':'change');
   const netLabel=netChange<0?money(netChange)+' more negative':netChange>0?money(netChange)+' more positive':'No change';
   const varianceLabel=varianceChange===0?'No change':money(varianceChange)+(varianceChange<0?' lower':' higher')+(prior.magnitude>0?' ('+rate(Math.abs(varianceChange)/prior.magnitude,1)+(varianceChange<0?' reduction)':' increase)'):'');
-  metrics.append(metric('Average Inventory Accuracy',rate(prior.accuracy),rate(current.accuracy),accuracyChange,delta),
-    metric('Net Inventory Adjustment',dollars(prior.dollars),dollars(current.dollars),netLabel,netChange),
-    metric('Total Branch Variance',money(prior.magnitude),money(current.magnitude),varianceLabel,-varianceChange));
+  metrics.append(metric('Average Inventory Accuracy',rate(prior.accuracy),rate(current.accuracy),accuracyChange,delta,'Equal-weight average of matched branches’ reported inventory accuracy percentages. The change is in percentage points (pp); higher accuracy means counts are closer to recorded inventory.'),
+    metric('Net Inventory Adjustment',dollars(prior.dollars),dollars(current.dollars),netLabel,netChange,'Sum of signed dollar adjustments across matched branches. Positive and negative amounts offset one another. Change is the later year minus the earlier year.'),
+    metric('Total Branch Variance',money(prior.magnitude),money(current.magnitude),varianceLabel,-varianceChange,'Sum of absolute branch-level net adjustments, so positive and negative branch totals cannot cancel each other. Lower variance means less total branch-level adjustment magnitude.'));
   headline.append(metrics);overview.append(headline);
   const shifts=['prior','current'].map(key=>[sum(rows.map(r=>Math.min(0,r[key].total[0]))),sum(rows.map(r=>Math.max(0,r[key].total[0])))]);
   const positive=shifts[1][1]-shifts[0][1], negative=shifts[1][0]-shifts[0][0];
@@ -236,6 +251,7 @@ function drawComparison(target,snapshot,from,to) {
     movementWaterfall(prior.dollars,current.dollars,negative,positive,from,to),branchMap(rows,openBranch)));
 
   const actions=panel('Notable branch changes');
+  comparisonHelp(actions,"Notable branch changes","Highlights the largest signed dollar and accuracy changes among matched branches. Select Inspect to see a branch’s category results.");
   const actionGrid=el('div',undefined,'inv-insights');
   const largest=moneyChanges[0], lowest=changes[0];
   function action(row,title,evidence,followup) {
@@ -248,12 +264,14 @@ function drawComparison(target,snapshot,from,to) {
     action(lowest,lowest.delta<0?'Largest accuracy decline':'Lowest accuracy change',rate(lowest.prior.total[2])+' → '+rate(lowest.current.total[2])+' · '+points(lowest.delta)),
     action(highest,highest.delta>0?'Largest accuracy increase':'Highest accuracy change',rate(highest.prior.total[2])+' → '+rate(highest.current.total[2])+' · '+points(highest.delta)));
   const bridge=panel('Net adjustment breakdown');
+  comparisonHelp(bridge,"Net adjustment breakdown","Separates positive and negative branch net totals before showing their signed sum. Change is the later year minus the earlier year.");
   bridge.append(table(['Component',String(to),String(from),'Change'],[
     ['Positive branch totals',dollars(shifts[1][1]),dollars(shifts[0][1]),dollars(positive)],
     ['Negative branch totals',dollars(shifts[1][0]),dollars(shifts[0][0]),dollars(negative)],
     ['Signed net',dollars(current.dollars),dollars(prior.dollars),dollars(current.dollars-prior.dollars)]]));
   actions.append(actionGrid);overview.append(actions,bridge);
   const coverage=panel('Comparison coverage');
+  comparisonHelp(coverage,"Comparison coverage","Reported counts include branches with workbook results. Matched counts include only valid comparable branches in both years. Not comparable is the difference.");
   const reported=[to,from].map(y=>branchCoverage({...snapshot,plans:{}},y).reported);
   coverage.append(table(['Branches',String(to),String(from)],[['Reported',String(reported[0]),String(reported[1])],['Matched',String(rows.length),String(rows.length)],['Not comparable',String(reported[0]-rows.length),String(reported[1]-rows.length)]]));
   overview.append(coverage);
@@ -440,7 +458,7 @@ export function drawInventory(target,snapshot,{onViewChange}={}){
  const requested=Number(params.get('perfYear'));selector.value=String(available.includes(requested)?requested:available[0]);
  const compare=el('select');compare.setAttribute('aria-label','Compare with year');
  const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');
- const print=el('button','Print');print.type='button';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
+ const print=el('button','Print');print.type='button';print.title='Print the selected year or comparison overview';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
  const controls=append(el('div',undefined,'inv-perf-controls'),append(el('label','Year '),selector),append(el('label','Compare '),compare),print);
  const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),title,controls);
  const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
@@ -524,11 +542,11 @@ async function mountPerformance(view,signal,getToken,root,shared){
  retry.onclick=load;await load();
 }
 export async function mountInventory(view, signal, getToken, root, shared) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=executive261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=calendarhelp261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
-  const choices=[['Performance',performance],['Calendar',calendar]];
+  const choices=[['Calendar',calendar],['Performance',performance]];
   let initialized=false,archiveInitialized=false,calendarInitialized=false,historicalInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>{shared.onViewChange?.({invTab:label});show(target);};nav.append(b);return b;
@@ -542,7 +560,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   }
   shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
   const requested=new URLSearchParams(location.search).get('invTab');
-  show(choices.find(([label])=>label===requested)?.[1]||performance);
+  show(choices.find(([label])=>label===requested)?.[1]||calendar);
 }
 
 function setupCalendar(calendar,signal,root,shared,adminMode=false){
@@ -556,7 +574,7 @@ function setupCalendar(calendar,signal,root,shared,adminMode=false){
   }
 
 export function mountInventoryCalendarAdmin(view,signal,root,shared){
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=executive261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=calendarhelp261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const calendar=el('div'),archive=el('div'),audit=el('div');const nav=el('nav',undefined,'inv-flow-nav');const choices=[['Calendar administration',calendar],['Original files',archive],['Audit history',audit]];const started=new Set();for(const [label,pane] of choices){const b=el('button',label);b.onclick=()=>{for(const [,p] of choices)p.hidden=p!==pane;if(started.has(pane))return;started.add(pane);if(pane===calendar)setupCalendar(calendar,signal,root,shared,true);else if(pane===archive)import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(m=>m.mountArchive(archive,{signal,...shared}));else import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(m=>m.mountHistoricalAudit(audit,{signal,...shared}));};nav.append(b);}shell.append(nav,calendar,archive,audit);view.append(style,shell);nav.firstChild.click();
 }
