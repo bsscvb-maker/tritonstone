@@ -996,8 +996,15 @@ export async function homeTraining(signal,getToken,cacheScope){
   const key=cacheScope+'|'+saveKey(entry.file);
   let detail=overviewCache.get(key);
   if(!detail){
-    const [blob,parser]=await Promise.all([archive.download(entry.file,token),import(parserUrl)]);
-    const sheets=await readWorkbook(new File([blob],entry.file.name),parser);
+    const file=new File([await archive.download(entry.file,token)],entry.file.name);
+    let sheets;
+    try{
+      const {parseOffThread}=await import('../workbook-worker.mjs?v=1');
+      sheets=await parseOffThread('training',file,signal);
+    }catch{
+      signal.throwIfAborted();
+      sheets=await readWorkbook(file,await import(parserUrl));
+    }
     signal.throwIfAborted();
     detail=monthlyReport(sheets);
     overviewCache.set(key,detail);
