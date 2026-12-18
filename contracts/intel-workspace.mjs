@@ -1,6 +1,6 @@
 import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches} from './intel-research.mjs?v=20261217-intel1';
 import {mountContractReader,extractWordSections} from './intel-reader.mjs?v=20261217-intel1';
-import {deadlineCandidates,summaryEvidence} from './intelligence.mjs?v=20261217-intel1';
+import {deadlineCandidates,summaryEvidence,computedNoticeDates} from './intelligence.mjs?v=20261217-intel2';
 // Consolidate display groups without altering original SharePoint files or paths.
 function canonicalVendor(value){
  const name=vendorLabel(value),key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -145,7 +145,7 @@ const intelligenceStyles = `
 .ct-workspace .ci-vendor-directory .ci-logo-ready .ci-logo-frame{opacity:1}
 .ct-workspace .ci-vendor-directory .ci-logo-frame img{width:88%;height:86%;max-width:none;object-fit:contain;filter:brightness(.88);transition:transform 200ms ease}
 .ct-workspace .ci-vendor-directory .ci-brand-tile:hover img{transform:scale(1.035)}
-.ct-workspace .ci-vendor-directory .ci-brand-fallback{display:block;text-align:center;max-width:90%;font-size:clamp(15px,2vw,24px);color:#e3effc;letter-spacing:-.02em;font-weight:700;padding:12px}
+.ct-workspace .ci-vendor-directory .ci-brand-fallback{display:block;text-align:center;max-width:90%;font-size:clamp(15px,2vw,24px);color:#152d45;letter-spacing:-.02em;font-weight:700;padding:12px}
 .ct-workspace .ci-vendor-directory .ci-logo-ready .ci-brand-fallback{visibility:hidden}
 .ct-workspace .ci-vendor-directory .ci-archive{border-top:1px solid #344c62}
 .ct-workspace .ci-vendor-directory .ci-archive .ci-tile{background:#172a3b;border-color:#3c566e;color:#dceafa;min-height:58px}
@@ -155,8 +155,13 @@ const intelligenceStyles = `
 @media(max-width:760px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media(max-width:380px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:1fr}}
 
-.ct-workspace .ci-vendor-directory .ci-brand-tile{aspect-ratio:16/9;background:radial-gradient(ellipse at center,#607a90 0%,#3b5268 46%,#1c2f42 100%)}
+.ct-workspace .ci-vendor-directory .ci-brand-tile{aspect-ratio:16/9;background:linear-gradient(135deg,#c3cdd7 0%,#a2b4c5 52%,#8299ad 100%);border-color:#8da6ba;box-shadow:inset 0 1px 0 #edf4ff99,0 6px 16px #02091444}
 .ct-workspace .ci-vendor-directory .ci-logo-frame img{width:84%;height:76%;max-width:none;object-fit:contain;filter:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cfilter%20id%3D%22knockout%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeColorMatrix%20in%3D%22SourceGraphic%22%20type%3D%22matrix%22%20values%3D%221%200%200%200%200%20%200%201%200%200%200%20%200%200%201%200%200%20%20-.333%20-.333%20-.333%200%201%22%2F%3E%3CfeComponentTransfer%3E%3CfeFuncA%20type%3D%22linear%22%20slope%3D%225%22%20intercept%3D%220%22%2F%3E%3C%2FfeComponentTransfer%3E%3CfeComposite%20in2%3D%22SourceGraphic%22%20operator%3D%22in%22%2F%3E%3C%2Ffilter%3E%3C%2Fsvg%3E#knockout");}
+.ct-workspace .ci-contract-summary{border-top:1px solid #c6d6e5;padding:18px 0;min-width:0}
+.ct-workspace .ci-contract-summary details{overflow-wrap:anywhere;font-size:13px;color:#285674}
+.ct-workspace .ci-contract-summary summary{cursor:pointer;padding:8px 0;font-weight:600}
+.ct-workspace .ci-contract-summary .ct-textlink{display:block;min-height:44px}
+@media(max-width:700px){.ct-workspace .ci-attributes{grid-template-columns:minmax(0,1fr)}.ct-workspace .ci-contract-summary .ct-open{min-height:44px}.ct-workspace .ci-deadline .ct-row{flex-wrap:wrap}.ct-workspace .ci-deadline .ct-open{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.ct-workspace .ci-vendor-directory .ci-brand-tile,.ct-workspace .ci-vendor-directory .ci-logo-frame img{transition:none}.ct-workspace .ci-vendor-directory .ci-brand-tile:hover{transform:none}}
 `;
 export async function mountContractWorkspace(view,{signal,account,isCurrent,getSharePointToken,portalRoot,initialQuery='',onRefresh,cache,pdfPageLines,readPdfPage,appendHighlights,interactive=false}){
@@ -268,7 +273,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  function pump(){
   if(!alive()||!runReady||loading)return;
   const plan=currentPlan(),scope=candidates(plan),chosen=files.get(selectedId);
-  const target=mode==='deadlines'?(scanRequested?docs():[]):mode==='vendors'&&vendor.value?scope:searchTarget(plan,scope);
+  const target=mode==='deadlines'?docs():mode==='vendors'&&vendor.value?scope:searchTarget(plan,scope);
   const todo=[...new Map([...(chosen?[chosen]:[]),...target].map(f=>[f.id,f])).values()].filter(f=>f.state==='Not indexed'&&!attempted.has(f.id)&&!active.has(f.id));
   todo.sort((a,b)=>(Number(b.id===selectedId)-Number(a.id===selectedId))+(Number(!!searchDocument(b,plan))-Number(!!searchDocument(a,plan)))*.2||Number(b.kind==='Contracts & agreements')-Number(a.kind==='Contracts & agreements')||a.name.localeCompare(b.name));
   while(workerCount<3&&todo.length){void indexFile(todo.shift())}
@@ -333,35 +338,47 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
     if(!names.length)add(overview,'p',loading?'Loading vendors from SharePoint…':'No accessible vendor documents were located.','ci-empty');
     return;
    }
-   const header=add(overview,'div','','ci-sectionhead'),intro=add(header,'div');add(intro,'h2',vendorLabel(vendor.value));add(intro,'p','Vendor profile · source-based contract terms');button(header,'All vendors',()=>chooseVendor(''),'ct-open');
-   const group=docs().filter(f=>f.vendor===vendor.value),attr=add(overview,'div','','ci-attributes');
-   for(const item of summaryEvidence(group)){
-    const box=add(attr,'article','','ci-attribute');add(box,'h3',item.label);
-    if(item.items.length){
-      for(const {f,hit,value} of item.items.slice(0,2)){if(value)add(box,'p',value);else add(box,'p',hit.text.length>210?hit.text.slice(0,207)+'…':hit.text);button(box,hit.ref+' · '+docTitle(f),()=>preview(f,hit),'ct-textlink')}
-      if(item.items.length>2)add(box,'small','Additional wording may appear in related documents.','ci-meta');
-    }else add(box,'p',group.some(f=>['Reading','Not indexed'].includes(f.state))?'Reading documents…':'Not located — verify original');
-    if(item.query)button(box,'Find supporting clauses',()=>showQuestion(item.query,vendor.value),'ct-open');
+   const header=add(overview,'div','','ci-sectionhead'),intro=add(header,'div');add(intro,'h2',vendorLabel(vendor.value));add(intro,'p','Contract intelligence · document-by-document findings');button(header,'All vendors',()=>chooseVendor(''),'ct-open');
+   const group=docs().filter(f=>f.vendor===vendor.value);
+   const checked=group.filter(f=>!['Reading','Not indexed'].includes(f.state)).length;
+   add(overview,'p',checked+' of '+group.length+' documents processed · '+group.filter(f=>['Review','Unsupported'].includes(f.state)).length+' require original review.','ci-subtle');
+   add(overview,'p','Each agreement is shown separately so unrelated service orders and conflicting amendments are not combined. Values are extracted from source text, not independently verified.','ci-subtle');
+   for(const f of group){
+    const section=add(overview,'article','','ci-contract-summary');
+    add(section,'h3',docTitle(f));add(section,'p',f.kind+' · '+f.state,'ci-meta');
+    button(section,'Open original in reader',()=>preview(f),'ct-open');
+    const attr=add(section,'div','','ci-attributes');
+    for(const item of summaryEvidence([f])){
+     const box=add(attr,'article','','ci-attribute');add(box,'h3',item.label);
+     if(item.items.length){
+      const values=[...new Set(item.items.map(x=>x.value).filter(Boolean))];
+      if(values.length){add(box,'p',values.join(' / '));if(values.length>1)add(box,'small','Multiple values — verify controlling term.','ci-meta');}
+      const details=add(box,'details');add(details,'summary',item.items.length+' supporting reference'+(item.items.length===1?'':'s'));
+      for(const {f:source,hit,value} of item.items){if(!value)add(details,'p',hit.text);button(details,hit.ref,()=>preview(source,hit),'ct-textlink')}
+     }else add(box,'p',['Reading','Not indexed'].includes(f.state)?'Reading document…':f.state==='Unsupported'||f.state==='Review'?'Original review required':'Not found in readable text');
+    }
+    for(const item of computedNoticeDates([f])){
+     const box=add(attr,'article','','ci-attribute');add(box,'h3','Calculated notice deadline');add(box,'p',item.date+' · '+item.noticeDays+' calendar days before stated expiration');add(box,'small','Verify controlling agreement and renewal cycle before relying on this date.','ci-meta');button(box,'Notice clause',()=>preview(f,item.hit),'ct-textlink');button(box,'Expiration clause',()=>preview(f,item.basis),'ct-textlink');
+    }
    }
-   add(overview,'p','Extracted candidates may conflict or come from unsigned proposals. Confirm the controlling signed agreement and amendments; no aggregate contract value or owner is inferred.','ci-subtle');
    return;
   }
   if(mode==='deadlines'){
-   const head=add(overview,'div','','ci-sectionhead'),intro=add(head,'div');add(intro,'h2','Renewal watch');add(intro,'p','Review explicit renewal, expiry and cancellation-notice dates before making decisions.');
+   const head=add(overview,'div','','ci-sectionhead'),intro=add(head,'div');add(intro,'h2','Renewal watch');add(intro,'p','Renewal, expiration and notice dates from every accessible contract document.');
    const scan=button(head,scanRequested?'Scan requested':'Scan contract dates',()=>{scanRequested=true;runReady=true;draw();pump()},'ct-open ct-primary');scan.disabled=scanRequested||loading;
-   const relevant=deadlineCandidates(docs()),upcoming=relevant.filter(x=>x.days>=0&&x.days<=180),later=relevant.filter(x=>x.days>180),past=relevant.filter(x=>x.days<0);
+   const relevant=[...deadlineCandidates(docs()),...computedNoticeDates(docs())].sort((a,b)=>a.t-b.t),upcoming=relevant.filter(x=>x.days>=0&&x.days<=180),later=relevant.filter(x=>x.days>180),past=relevant.filter(x=>x.days<0);
    const remaining=docs().filter(f=>['Not indexed','Reading'].includes(f.state)).length,limited=docs().filter(f=>['Review','Unsupported'].includes(f.state)).length;
-   add(overview,'p',remaining?(scanRequested?'Scanning accessible documents; results will update as they are read.':'Select Scan contract dates to read remaining documents.'):'Available text has been checked.','ci-subtle');
+   add(overview,'p',remaining?(scanRequested?'Scanning accessible documents; results will update as they are read.':'Reading all accessible contracts automatically…'):'Available text has been checked.','ci-subtle');
    if(limited||missed)add(overview,'p','Some originals or source folders require manual review.','ci-subtle');
-   add(overview,'p','Dates are candidates, not verified deadlines. The latest executed agreement may supersede an earlier date. Relative notice periods and automatic renewals need manual confirmation.','ci-subtle');
-   for(const [heading,items] of [['Next 180 days',upcoming],['Later dates',later],['Past date candidates',past]]){
+   add(overview,'p','Dates are document findings, not verified controlling deadlines. Calculated dates use explicit dates and notice language in the same document. Automatic renewal cycles and amendments may require manual review.','ci-subtle');
+   for(const [heading,items] of [['Next 180 days',upcoming],['Later dates',later],['Past dates',past]]){
      add(overview,'h3',heading);
      if(!items.length){add(overview,'p',remaining?'No dates identified yet.':'No explicit dates located in this period.','ci-empty');continue}
      for(const item of items){
        const row=add(overview,'div','','ci-deadline'),date=add(row,'div');
        add(date,'strong',item.date);add(date,'span',item.days<0?'Past date — review':item.days===0?'Today':item.days+' days away','ci-due');
-       const info=add(row,'div');add(info,'strong',vendorLabel(item.f.vendor)+' · '+item.label);add(info,'small',docTitle(item.f)+' · '+item.hit.ref,'ci-meta');
-       const tools=add(row,'div','','ct-row');button(tools,'Read source',()=>preview(item.f,item.hit),'ct-open');if(item.days>=0)button(tools,'Set reminder',()=>reminders(item.f,item),'ct-open');
+       const info=add(row,'div');add(info,'strong',vendorLabel(item.f.vendor)+' · '+item.label);add(info,'small',docTitle(item.f)+' · '+item.hit.ref+(item.calculated?' · Calculated; verify before acting':''),'ci-meta');
+       const tools=add(row,'div','','ct-row');button(tools,'Read source',()=>preview(item.f,item.hit),'ct-open');if(item.calculated)button(tools,'Expiration source',()=>preview(item.f,item.basis),'ct-open');if(item.days>=0)button(tools,'Set reminder',()=>reminders(item.f,item),'ct-open');
      }
    }return;
   }
