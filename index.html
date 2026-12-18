@@ -1598,7 +1598,7 @@ function renderDashboard(view) {
     groups.forEach(([,name],i)=>btn(tabs,name+' · '+lists[i].length,()=>show(i)));
     show(Math.max(0,lists.findIndex(l=>l.length)));
   },failed(queue,workStat));
-  track(after(150,()=>import(new URL('knowbe4/dashboard.mjs?v=home261215',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId))),result=>{
+  track(after(150,()=>import(new URL('knowbe4/dashboard.mjs?v=worker261218',portalRoot)).then(m=>m.homeTraining(signal,getSharePointToken,account.homeAccountId))),result=>{
     training.replaceChildren();
     if(!result?.counts.total){trainingStat('—','No campaign data');add(training,'small','No campaign data available.');return}
     const {month,counts:c}=result;
@@ -1611,7 +1611,7 @@ function renderDashboard(view) {
     const key=add(training,'div','','ops-key');
     for(const [name,n,color] of parts)if(n||name!=='Unknown'){const label=add(key,'span');add(label,'i').style.backgroundColor=color;add(label,'span',name+' '+n)}
   },failed(training,trainingStat));
-  track(after(350,()=>import(new URL('devices/roster.mjs?v=dell-morning-20261217',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
+  track(after(350,()=>import(new URL('devices/roster.mjs?v=worker261218',portalRoot)).then(m=>m.homeFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},signal))),data=>{
     fleet.replaceChildren();deviceStat(data.total,'MDL · '+data.locations+' inventory labels');
     const top=data.families;
     for(const [name,n] of top){
@@ -2967,7 +2967,7 @@ function render() {
   else if(current==='Triton Pulse') renderTritonPulse(view, resourceRequest.signal);
   else if(current==='KnowBe4') {
     const signal = resourceRequest.signal;
-    import(new URL('knowbe4/dashboard.mjs?v=home261215', portalRoot))
+    import(new URL('knowbe4/dashboard.mjs?v=worker261218', portalRoot))
       .then(({mountKnowBe4}) => { if (!signal.aborted) mountKnowBe4(view, signal, getSharePointToken, microsoftAccount.homeAccountId); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'KnowBe4 could not load. Refresh the portal to try again.')); });
   }
@@ -2979,7 +2979,7 @@ function render() {
   }
   else if(current==='Device Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('devices/roster.mjs?v=dell-morning-20261217', portalRoot))
+    import(new URL('devices/roster.mjs?v=worker261218', portalRoot))
       .then(async ({mountRoster}) => {
         if (signal.aborted) return;
         const term=portalQueryFor('Device Inventory');
@@ -4180,7 +4180,7 @@ async function runPortalSearch(term){
  }
  async function searchAssets(){
   try{
-   const {searchFleet}=await import(new URL('devices/roster.mjs?v=dell-morning-20261217',portalRoot));
+   const {searchFleet}=await import(new URL('devices/roster.mjs?v=worker261218',portalRoot));
    const result=await searchFleet({account:account.username,userId:account.localAccountId,getToken:getSharePointToken},term,signal);
    if(!active())return;
    if(result.total>result.matches.length)limited=true;
@@ -4269,7 +4269,7 @@ function startSession(account, expires) {
   sessionTimer = setTimeout(() => endSession(), expires - Date.now());
   render();
   if(current!=='Device Inventory'&&current!=='Dashboard'){
-    import(new URL('devices/roster.mjs?v=dell-morning-20261217',portalRoot)).then(({warmInventory})=>{
+    import(new URL('devices/roster.mjs?v=worker261218',portalRoot)).then(({warmInventory})=>{
       if(account===microsoftAccount&&sessionExpires>Date.now()&&current!=='Device Inventory')
         warmInventory({account:account.username,userId:account.localAccountId,getToken:getSharePointToken});
     }).catch(()=>{});
