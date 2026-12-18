@@ -1,6 +1,45 @@
 import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches} from './intel-research.mjs?v=20261217-intel1';
 import {mountContractReader,extractWordSections} from './intel-reader.mjs?v=20261217-intel1';
-import {deadlineCandidates,summaryEvidence,computedNoticeDates} from './intelligence.mjs?v=20261217-intel2';
+import {parseCandidateDate,deadlineCandidates,summaryEvidence,computedNoticeDates} from './intelligence.mjs?v=20261217-intel2';
+
+const termCache=new WeakMap();
+function reviewTerms(f){
+ if(!f.pages?.length)return [];
+ if(termCache.has(f.pages))return termCache.get(f.pages);
+ const rows=[], all=passages(f.pages), signatures=[], lengths=new Set();
+ let lastSignature,fromEffective;
+ function record(label,value,hit){if(!rows.some(r=>r.label===label&&r.value===value))rows.push({label,value,hit})}
+ for(const hit of all){
+  const t=hit.text.replace(/\s+/g,' ').trim();
+  if(/effective on the date of the last signature/i.test(t)){lastSignature=hit;record('Effective date rule','Date of last signature',hit)}
+  const m=t.match(/\bterm\s*\(months\)\s*:?\s*(\d{1,3})\b/i)||t.match(/\b(?:term length|initial term|service term|term of this agreement)\s*(?:is|of|shall be|:)?\s*(?:[a-z -]{1,32}\()?(\d{1,3})\)?\s*[- ]?months?\b/i);
+  if(m&&+m[1]>0){
+   lengths.add(+m[1]);record('Term',+m[1]+' months',hit);
+   if(/beginning (?:from|on) (?:the )?effective date/i.test(t))fromEffective=hit
+  }
+  if(/(?:automatic(?:ally)? renew|renew(?:s|ed)? automatically|non[- ]?renewal|notice of (?:intent (?:not )?to renew|cancellation)|notice.{0,95}(?:expir|renew|end of (?:the )?term)|(?:expir|renew).{0,95}notice)/i.test(t))record('Renewal or notice clause',t,hit);
+  if(/will not be charged.{0,90}recurring monthly charge|months? of monthly recurring charges.{0,80}credit/i.test(t))record('Billing credit',t,hit);
+  if(/(?:subject to|governed by).{0,85}master service[s]? agreement/i.test(t))record('Governing terms',t,hit);
+ }
+ for(const page of f.pages){
+  const group=all.filter(x=>x.num===page.num),body=group.map(x=>x.text).join(' ');
+  if(!/authorized signature|agreed to by|signed by|signature of/i.test(body)||/quote expires/i.test(body))continue;
+  for(const hit of group){
+   const m=hit.text.trim().match(/^(?:date\s*:?\s*)?(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d\d-\d\d)$/i);
+   const d=m&&parseCandidateDate(m[1]);if(!d)continue;
+   signatures.push(d.iso);record('Signature page date',d.date,hit)
+  }
+ }
+ if(lastSignature&&fromEffective&&lengths.size===1&&new Set(signatures).size===1){
+  const d=new Date(signatures[0]+'T00:00:00Z'),day=d.getUTCDate();
+  d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+[...lengths][0]);
+  d.setUTCDate(Math.min(day,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()));
+  const iso=d.toISOString().slice(0,10);
+  record('Projected term anniversary',parseCandidateDate(iso).date+' if '+signatures[0]+' was the final signature. Confirm before scheduling notice.',fromEffective)
+ }
+ termCache.set(f.pages,rows);return rows
+}
+
 // Consolidate display groups without altering original SharePoint files or paths.
 function canonicalVendor(value){
  const name=vendorLabel(value),key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -200,6 +239,12 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  for(const [key,label] of [['vendors','Vendor directory'],['search','Search & documents'],['deadlines','Renewal watch']])tabButtons.set(key,button(tabs,label,()=>{mode=key;q.value='';type.value='';vendor.value='';selectedId=null;manualSelection=false;draw();pump()},'ct-control'));
  let token,drive,missed=0,loading=true,selectedId=null,viewerController=null,queryTimer=null,drawTimer=null,workerCount=0,pdfLib,runReady=false;
  const files=new Map(),seen=new Set(),queue=[],active=new Set(),attempted=new Set();
+ function displayTerms(parent,f){
+  for(const row of reviewTerms(f)){
+   const box=add(parent,'article','','ci-attribute');box.style.overflowWrap='anywhere';
+   add(box,'h3',row.label);add(box,'p',row.value);button(box,row.hit.ref,()=>preview(f,row.hit),'ct-textlink')
+  }
+ }
  const docs=()=>[...files.values()];
  const cacheKey=f=>JSON.stringify([account.homeAccountId,drive,f.id,f.eTag]);
  const cached=f=>f.eTag?cache.get(cacheKey(f)):null;
@@ -347,7 +392,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
     const section=add(overview,'article','','ci-contract-summary');
     add(section,'h3',docTitle(f));add(section,'p',f.kind+' · '+f.state,'ci-meta');
     button(section,'Open original in reader',()=>preview(f),'ct-open');
-    const attr=add(section,'div','','ci-attributes');
+    const attr=add(section,'div','','ci-attributes');displayTerms(attr,f);
     for(const item of summaryEvidence([f])){
      const box=add(attr,'article','','ci-attribute');add(box,'h3',item.label);
      if(item.items.length){
@@ -369,11 +414,30 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
    const relevant=[...deadlineCandidates(docs()),...computedNoticeDates(docs())].sort((a,b)=>a.t-b.t),upcoming=relevant.filter(x=>x.days>=0&&x.days<=180),later=relevant.filter(x=>x.days>180),past=relevant.filter(x=>x.days<0);
    const remaining=docs().filter(f=>['Not indexed','Reading'].includes(f.state)).length,limited=docs().filter(f=>['Review','Unsupported'].includes(f.state)).length;
    add(overview,'p',remaining?(scanRequested?'Scanning accessible documents; results will update as they are read.':'Reading all accessible contracts automatically…'):'Available text has been checked.','ci-subtle');
-   if(limited||missed)add(overview,'p','Some originals or source folders require manual review.','ci-subtle');
+   const known=new Set(relevant.map(x=>x.f.id)),records=docs().sort((a,b)=>vendorLabel(a.vendor).localeCompare(vendorLabel(b.vendor))||a.name.localeCompare(b.name));
+   const terms=records.filter(f=>reviewTerms(f).length);
+   add(overview,'p',records.length+' documents · '+known.size+' with dated findings · '+terms.length+' with term or signature evidence · '+limited+' requiring original review · '+remaining+' pending · '+missed+' folder errors','ci-meta');
+   const groups=[['Terms and signatures',terms],['Originals requiring review',records.filter(f=>['Review','Unsupported'].includes(f.state))],['No deadline identified',records.filter(f=>!known.has(f.id)&&f.state==='Indexed')]];
+   for(const [title,list] of groups){
+    if(!list.length)continue;
+    const panel=add(overview,'details');add(panel,'summary',title+' ('+list.length+')');
+    panel.ontoggle=()=>{
+     if(!panel.open||panel.children.length>1)return;
+     for(const f of list){
+      const entry=add(panel,'details','','ci-contract-summary');entry.style.overflowWrap='anywhere';
+      add(entry,'summary',vendorLabel(f.vendor)+' · '+f.name);
+      add(entry,'p',f.kind+' · '+f.state,'ci-meta');
+      displayTerms(entry,f);
+      if(!known.has(f.id))add(entry,'p','Deadline unconfirmed. Check the signed original, start date and applicable amendments.');
+      if(f.state!=='Unsupported')button(entry,'Read source',()=>preview(f),'ct-open');
+      link(entry,'SharePoint original',f.webUrl,'ct-open')
+     }
+    }
+   }
    add(overview,'p','Dates are document findings, not verified controlling deadlines. Calculated dates use explicit dates and notice language in the same document. Automatic renewal cycles and amendments may require manual review.','ci-subtle');
    for(const [heading,items] of [['Next 180 days',upcoming],['Later dates',later],['Past dates',past]]){
      add(overview,'h3',heading);
-     if(!items.length){add(overview,'p',remaining?'No dates identified yet.':'No explicit dates located in this period.','ci-empty');continue}
+     if(!items.length){add(overview,'p',remaining?'No dates identified yet.':'No explicit dates found here. Check undated terms above.','ci-empty');continue}
      for(const item of items){
        const row=add(overview,'div','','ci-deadline'),date=add(row,'div');
        add(date,'strong',item.date);add(date,'span',item.days<0?'Past date — review':item.days===0?'Today':item.days+' days away','ci-due');
