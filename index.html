@@ -3033,7 +3033,7 @@ function render() {
     const signal=resourceRequest.signal;
     if(new URLSearchParams(location.search).get('section')==='inventory'){
       const back=node('button','← Admin Center','records-hub-back');back.onclick=()=>go('Admin Center');view.append(back);
-      import(new URL('inventory/dashboard.mjs?v=sourceexcel261218fix',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
+      import(new URL('inventory/dashboard.mjs?v=sourceexcel261218clean',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
         if(!signal.aborted&&microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com')mountInventoryCalendarAdmin(view,signal,portalRoot,{getReadToken:getSharePointToken,onViewChange:saveInventoryView,getWriteToken:async()=>{if(microsoftAccount?.username?.toLowerCase()!=='thumphrey@tritonstone.com')throw Error('Admin access required.');return getWorkbookWriteToken();}});
       }).catch(()=>{if(!signal.aborted)view.append(node('p','Inventory administration could not load. Refresh the portal to retry.'));});
     }else{
