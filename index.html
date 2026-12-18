@@ -1918,26 +1918,37 @@ function renderRockItHub(view) {
   .crm-film button:hover{background:#3371b4}.crm-film [hidden]{display:none!important}
   .crm-film .film-tools small{flex:1 1 220px;line-height:1.5}
   `);
-  const head=node('div','','film-head');
-  head.append(node('strong','Rock-It CRM · Executive demonstration'),node('small','5:53  ·  1080p'));
+  const artwork=node('link');artwork.rel='stylesheet';artwork.href=new URL('assets/rock-it-cover.css',portalRoot).href;
+  const cover=node('button','','film-cover');cover.type='button';cover.disabled=true;
+  cover.setAttribute('aria-label','Play Rock-It CRM presentation');
+  cover.append(node('span','What if the expertise was already here?'),node('i'));
   const video=node('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.hidden=true;
   video.setAttribute('aria-label','Rock-It CRM executive demonstration');
   const tools=node('div','','film-tools'),status=node('small','Looking for the presentation in OneDrive…');
   status.setAttribute('role','status');
   const action=node('button','Choose presentation'),pick=node('input');
   pick.type='file';pick.accept='video/mp4,.mp4';pick.hidden=true;action.hidden=true;
-  tools.append(status,action,pick);panel.append(css,head,video,tools);page.append(panel);
+  tools.append(status,action,pick);tools.hidden=true;panel.append(artwork,css,cover,video,tools);page.append(panel);
   let objectUrl;
   signal.addEventListener('abort',()=>{video.pause();video.removeAttribute('src');video.load();if(objectUrl)URL.revokeObjectURL(objectUrl)},{once:true});
   function ready(src){
     if(signal.aborted)return;
-    video.src=src;video.hidden=false;action.hidden=false;action.textContent='Full screen';
-    action.onclick=()=>{if(video.requestFullscreen)video.requestFullscreen().catch(()=>status.textContent='Use the full-screen icon on the player.');else video.webkitEnterFullscreen?.()};
-    status.textContent='Press play to start the presentation.';
+    video.src=src;video.hidden=true;cover.hidden=false;cover.disabled=false;tools.hidden=true;
+    cover.onclick=()=>{
+      cover.hidden=true;video.hidden=false;tools.hidden=true;
+      const play=video.play();
+      if(video.requestFullscreen)video.requestFullscreen().catch(()=>{});
+      else if(video.webkitEnterFullscreen)try{video.webkitEnterFullscreen()}catch{}
+      play.catch(()=>{if(!video.error){video.hidden=true;cover.hidden=false}});
+    };
+    video.onended=()=>{
+      if(document.fullscreenElement===video)document.exitFullscreen().catch(()=>{});
+      video.hidden=true;cover.hidden=false;video.currentTime=0;cover.focus({preventScroll:true});
+    };
   }
   function missing(message){
     if(signal.aborted)return;
-    status.textContent=message;video.hidden=true;action.hidden=false;action.textContent='Choose presentation';action.onclick=()=>pick.click();
+    tools.hidden=false;cover.hidden=true;status.textContent=message;video.hidden=true;action.hidden=false;action.textContent='Choose presentation';action.onclick=()=>pick.click();
   }
   video.onerror=()=>{if(video.hasAttribute('src'))missing('Playback unavailable. Choose the final MP4 to play it here.')};
   pick.onchange=async()=>{
@@ -1953,7 +1964,7 @@ function renderRockItHub(view) {
     const res=await fetch(endpoint+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',signal,headers:{Authorization:'Bearer '+token,'Content-Type':'video/mp4','If-None-Match':'*'},body:file});
     if(!res.ok)throw Error();
     status.textContent='Saved to OneDrive. Press play to begin.';
-   }catch{status.textContent='Ready for this session. The OneDrive copy could not be saved.'}
+   }catch{tools.hidden=false;action.hidden=true;status.textContent='Ready for this session. The OneDrive copy could not be saved.'}
   };
   (async()=>{
     try{
