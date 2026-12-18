@@ -1,6 +1,26 @@
 import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument,highlightPattern,passages,facts,parseContractPage,metadataMatches} from './intel-research.mjs?v=20261217-intel1';
 import {mountContractReader,extractWordSections} from './intel-reader.mjs?v=20261217-intel1';
 import {deadlineCandidates,summaryEvidence} from './intelligence.mjs?v=20261217-intel1';
+// Consolidate display groups without altering original SharePoint files or paths.
+function canonicalVendor(value){
+ const name=vendorLabel(value),key=name.toLowerCase().replace(/[^a-z0-9]/g,'');
+ if(['adcom','appdirect','appdirectformerlyadcom'].includes(key))return 'AppDirect (formerly ADCom)';
+ if(['fusion','fusionconnect'].includes(key))return 'Fusion Connect';
+ if(['ringcentral','ringcentraladcom'].includes(key))return 'RingCentral';
+ if(['vector','vectorsecurity'].includes(key))return 'Vector Security';
+ if(['olddevicework','zoldageddocs'].includes(key))return 'Archived Documents';
+ return name;
+}
+const vendorLogoUrls={
+ 'AppDirect (formerly ADCom)':'https://images.seeklogo.com/logo-png/48/1/appdirect-logo-png_seeklogo-489695.png',
+ 'AT&T':'https://i.headtopics.com/images/2026/9/10/thestarphoenix/at-t-announces-new-iphone-18-pro-pro-max-and-folda-at-t-announces-new-iphone-18-pro-pro-max-and-folda-1453914D546A24B86C329F53849482B5-16x9.webp',
+ 'Fusion Connect':'https://www.fusionconnect.com/hubfs/images/press-releases/default.jpg',
+ 'Nextiva':'https://customnetworks.com/assets/partners/nextiva-logo.png',
+ 'NexusTek':'https://mma.prnewswire.com/media/2611765/Frame_1597879553_Logo.jpg?p=facebook',
+ 'Ricoh':'https://okhotsk-valley.com/images/wp/ricoh_logo_2x.png',
+ 'RingCentral':'https://logowik.com/content/uploads/images/ringcentral2048.logowik.com.webp',
+ 'Vector Security':'https://www.securitysystemsnews.com/uploads/blog/c2eb2f9e2bae5a1e1ab817c1679a7be1.png'
+};
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs';
 const PDFWORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
 const styles='\
@@ -73,6 +93,12 @@ const styles='\
 @media(max-width:950px){.ct-workspace .ct-layout{grid-template-columns:minmax(200px,.8fr) minmax(0,1.2fr)}.ct-workspace .ct-detail .ct-actions{gap:5px}.ct-workspace .ct-detail .ct-actions :is(button,a){font-size:12px;padding:8px 9px}}\
 @media(max-width:700px){.ct-workspace .ct-header{margin-bottom:12px}.ct-workspace .ct-layout{grid-template-columns:1fr}.ct-workspace .ct-pane{max-height:38vh}.ct-workspace .ct-search input{font-size:16px;padding:11px}.ct-workspace .ct-search button{min-width:70px;padding:8px}.ct-workspace .ct-filterbar select{width:100%;flex:1}.ct-workspace .ct-details-grid{grid-template-columns:1fr 1fr}.ct-workspace .ct-detail{min-height:320px}.ct-workspace .ct-detail .ct-blank{min-height:230px}.ct-workspace .ct-filterbar .ct-link{margin-left:0}.ct-workspace .ct-topics{gap:5px}.ct-workspace .ct-chip{font-size:12px}.ct-workspace .ct-detail-body{padding:15px}}';
 const intelligenceStyles = `
+.ct-workspace .ci-logo-frame{width:100%;height:78px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:5px;overflow:hidden;margin-bottom:6px}
+.ct-workspace .ci-logo-frame img{display:block;width:100%;height:100%;max-width:180px;object-fit:contain}
+.ct-workspace .ci-grid .ci-tile{min-height:176px;width:100%}
+.ct-workspace .ci-archive{margin-top:24px;padding-top:18px;border-top:1px solid #d2e0ec}
+.ct-workspace .ci-archive .ci-tile{width:100%;max-width:340px}
+
 .ct-workspace .ci-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;border-bottom:1px solid #486683;padding:0 0 10px}
 .ct-workspace .ci-tabs button{background:transparent;border:1px solid transparent;color:#bed5ec;min-height:42px;padding:8px 15px}
 .ct-workspace .ci-tabs button[aria-pressed=true]{background:#2c5784;border-color:#689dca;color:#fff}
@@ -167,7 +193,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   // Brand names in filenames can resolve files stored in generic or reseller folders.
   const brand=n.match(/\b(?:nextiva|agcon|ringcentral|fusion|nexustek|bluenote|compucom|appdirect|adcom|sangoma|rock[- ]it|stone profits|nu technology|at&t)\b/i);
   if(brand){const canonical={'nextiva':'Nextiva','agcon':'AgCon','ringcentral':'RingCentral','fusion':'Fusion','nexustek':'NexusTek','bluenote':'BlueNote','compucom':'CompuCom','appdirect':'AppDirect','adcom':'AdCom','sangoma':'Sangoma','rock-it':'Rock-It','rock it':'Rock-It','stone profits':'Stone Profits','nu technology':'NU Technology','at&t':'AT&T'};vendorName=canonical[brand[0].toLowerCase()]||vendorName}
-  const ext=n.split('.').pop().toLowerCase(),obj={...f,vendor:vendorLabel(vendorName),path:path.slice(0,-1).join(' / '),format:ext,kind,pages:[],state:/^(pdf|docx)$/.test(ext)?'Not indexed':'Unsupported'};
+  const ext=n.split('.').pop().toLowerCase(),obj={...f,vendor:canonicalVendor(vendorName),originalVendor:vendorLabel(vendorName),path:path.slice(0,-1).join(' / '),format:ext,kind,pages:[],state:/^(pdf|docx)$/.test(ext)?'Not indexed':'Unsupported'};
   const prev=cached(obj);if(prev){obj.pages=prev.pages;obj.state=prev.state;obj.kind=classify(obj.name,obj.pages)}
   files.set(f.id,obj);
  }
@@ -261,11 +287,16 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
     add(overview,'h2','Vendor directory');add(overview,'p','Choose a vendor to see related agreements, amendments, schedules and extracted contract terms.');
     const grid=add(overview,'div','','ci-grid');
     const names=[...new Set(docs().map(f=>f.vendor))].sort((a,b)=>a.localeCompare(b));
-    for(const name of names){
+    const archived=names.includes('Archived Documents');
+    const activeNames=names.filter(n=>n!=='Archived Documents');
+    for(const name of activeNames){
       const group=docs().filter(f=>f.vendor===name),tile=button(grid,'',()=>chooseVendor(name),'ci-tile');
+      const logo=vendorLogoUrls[name];
+      if(logo){const frame=add(tile,'div','','ci-logo-frame'),img=add(frame,'img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>frame.remove(),{once:true});img.src=logo;}
       add(tile,'strong',vendorLabel(name));const kinds=[...new Set(group.map(f=>f.kind))].filter(k=>!['Unclassified','Supporting documents'].includes(k));
       add(tile,'small',kinds.length?kinds.slice(0,3).join(' · '):'Related documents');
     }
+    if(archived){const archive=add(overview,'div','','ci-archive');add(archive,'h3','Archived documents');const tile=button(archive,'',()=>chooseVendor('Archived Documents'),'ci-tile');add(tile,'strong','Archived Documents');add(tile,'small','Historical device work and aged records');}
     if(!names.length)add(overview,'p',loading?'Loading vendors from SharePoint…':'No accessible vendor documents were located.','ci-empty');
     return;
    }
