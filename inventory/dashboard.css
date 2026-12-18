@@ -180,3 +180,26 @@ section.inv-module-shell,section.inv-module-shell .inv-cal{background:transparen
 .inv-comparison-card-help .inv-metric-tip{top:calc(100% + 8px);left:0;right:auto;width:100%;box-sizing:border-box}
 @media(max-width:820px){.inv-comparison-help .inv-metric-tip{position:fixed;left:50%;right:auto;top:auto;bottom:20px;transform:translateX(-50%);width:min(320px,calc(100vw - 32px))}}
 @media print{.inv-comparison-help,.inv-perf-controls{display:none!important}.inv-flow-metric{break-inside:avoid}.inv-visual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Annual branch scorecard: clear clickable headings and separation by whitespace only. */
+.inventory-report .inv-branch-scorecard-controls{align-items:center;gap:16px}
+.inventory-report .inv-branch-sort-control{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;font-weight:650}
+.inventory-report .inv-branch-sort-control select{max-width:100%;min-width:0}
+.inventory-report .inv-branch-scorecard-table{table-layout:fixed;min-width:1040px}
+.inventory-report .inv-branch-scorecard-table th:nth-child(1){width:10%}
+.inventory-report .inv-branch-scorecard-table th:nth-child(2){width:14%}
+.inventory-report .inv-branch-scorecard-table th:nth-child(3){width:17%}
+.inventory-report .inv-branch-scorecard-table th:nth-child(4){width:23%}
+.inventory-report .inv-branch-scorecard-table th:nth-child(5){width:18%}
+.inventory-report .inv-branch-scorecard-table th:nth-child(6){width:18%}
+.inventory-report .inv-branch-scorecard-table th,.inventory-report .inv-branch-scorecard-table td{padding:8px 12px}
+.inventory-report .inv-branch-scorecard-table th .inv-sort-header{border:1px solid #466589;background:#1c365c;border-radius:8px;padding:6px 11px;min-height:36px;max-width:100%;text-align:center;justify-content:center;white-space:normal;line-height:1.25}
+.inventory-report .inv-branch-scorecard-table th .inv-sort-header:hover{background:#274672;color:#f4f8ff;border-color:#69b5ff}
+.inventory-report .inv-branch-scorecard-table th[aria-sort] .inv-sort-header{background:#274672;border-color:#6287bd}
+.inventory-report .inv-branch-scorecard-table .inv-sort-chevron{display:inline-block;flex:none;width:7px;height:7px;border:solid #b8dcff;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 1px 3px}
+.inventory-report .inv-branch-scorecard-table .inv-sort-chevron.is-ascending{transform:rotate(225deg);margin:3px 1px 0}
+.inventory-report .inv-branch-scorecard-table th:nth-child(5),.inventory-report .inv-branch-scorecard-table td:nth-child(5){padding-right:24px}
+.inventory-report .inv-branch-scorecard-table th:last-child,.inventory-report .inv-branch-scorecard-table td:last-child{text-align:center;padding-inline:22px;border-left:0;border-right:0}
+@media(max-width:600px){.inventory-report .inv-branch-sort-control{flex-wrap:wrap;max-width:100%}.inventory-report .inv-branch-sort-control select{width:100%}}
+@media print{.inventory-report .inv-branch-scorecard-table{min-width:0;table-layout:auto}.inventory-report .inv-branch-scorecard-table th .inv-sort-header{border:0;background:none;padding:0;min-height:0}.inventory-report .inv-branch-scorecard-table .inv-sort-chevron{display:none}}
