@@ -250,7 +250,7 @@ function drawComparison(target,snapshot,from,to) {
   coverage.append(el('p',rows.length+' matched branch codes from '+snapshot.years[from].length+' source columns in '+from+' and '+snapshot.years[to].length+' in '+to+'.'),jump('Review data checks','Data checks'));
   overview.append(coverage);
 
-  const branches=panel('Branch scorecard','Compare matched branches or switch to all branch codes. Select a branch to see its category values, count dates and source columns.');
+  const branches=panel('Branch scorecard','Compare matched branches or switch to all branch codes. Select a branch to see its category values, count dates and source columns.');for(const year of [from,to]){const source=snapshot.sources?.[year];if(source?.webUrl){const a=el('a','Open '+year+' Excel workbook');a.href=source.webUrl;a.title=source.name;a.target='_blank';a.rel='noopener noreferrer';branches.append(append(el('p'),a));}}
   const query=el('input');query.type='search';query.placeholder='Find a branch';query.setAttribute('aria-label','Find a branch');
   const sort=el('select');sort.setAttribute('aria-label','Sort branches');
   ['Largest accuracy decline','Lowest '+to+' accuracy','Largest negative dollar swing','Branch code'].forEach(label=>sort.append(el('option',label)));
@@ -359,7 +359,7 @@ function drawAnnual(target,snapshot,year){
  function branchButton(code){const b=el('button',code,'inv-branch');b.onclick=()=>openBranch(code);return b;}
  if(rows.length){for(const [title,row,detail] of [['Lowest Accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest Negative Net',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
  actions.append(grid);overview.append(actions);
- const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;
+ const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;const source=snapshot.sources?.[year];if(source?.webUrl){const a=el('a','Open original Excel workbook');a.href=source.webUrl;a.title=source.name;a.target='_blank';a.rel='noopener noreferrer';branchPanel.append(a);}if(year<=2024)branchPanel.append(el('p','Dated entries from the trailing-period workbook; partial historical coverage.','inv-muted'));
  const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
  const sort=el('select');sort.setAttribute('aria-label','Sort branches');['Lowest accuracy','Largest negative net adjustment','Branch code'].forEach(v=>sort.append(el('option',v)));
  const list=el('div');
@@ -384,7 +384,7 @@ export function drawInventory(target,snapshot,{onViewChange}={}){
  const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');const sourceLink=el('a','Open source Excel');sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.hidden=true;
  const print=el('button','Print');print.type='button';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
  const controls=append(el('div',undefined,'inv-perf-controls'),append(el('label','Year '),selector),append(el('label','Compare '),compare),print);
- const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title,scope,sourceLink),controls);
+ const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title),controls);
  const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
  function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
  function render(){const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p',e.message,'inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';drawAnnual(body,snapshot,year);}}
