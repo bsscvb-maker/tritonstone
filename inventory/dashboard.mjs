@@ -402,9 +402,9 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
   const shell=el('section',undefined,'inventory-report inv-flow');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
-  const calendar=el('div'),performance=el('div'),archive=el('div');
-  const choices=[['Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance],['Inventory Source Archive',archive]];
-  let initialized=false,archiveInitialized=false,calendarInitialized=false;
+  const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
+  const choices=[['Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance],['Historical Audit Results',historical],['Inventory Source Archive',archive]];
+  let initialized=false,archiveInitialized=false,calendarInitialized=false,historicalInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>show(target);nav.append(b);return b;
   });
@@ -412,6 +412,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
     choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
     if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
     if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
+    if(target===historical&&!historicalInitialized){historicalInitialized=true;import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(({mountHistoricalAudit})=>{if(!signal.aborted)return mountHistoricalAudit(historical,{signal,...shared})}).catch(error=>{if(!signal.aborted)historical.append(el('p','Historical audit unavailable: '+error.message));});}
     if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar();}
   }
   function setupCalendar(){
@@ -423,6 +424,6 @@ export async function mountInventory(view, signal, getToken, root, shared) {
     const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=history-workbook261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub});}catch(error){if(!sub.aborted&&!signal.aborted)content.append(el('p','Calendar unavailable: '+error.message));}};
     signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
   }
-  shell.append(nav,calendar,performance,archive);view.append(style,shell);
+  shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
   show(calendar);
 }
