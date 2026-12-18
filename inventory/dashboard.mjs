@@ -399,11 +399,11 @@ async function mountPerformance(view, signal, getToken, root) {
 }
 
 export async function mountInventory(view, signal, getToken, root, shared) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
-  const shell=el('section',undefined,'inventory-report inv-flow');
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=inventory-clean261218',root);
+  const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
-  const choices=[['Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance],['Historical Audit Results',historical],['Inventory Source Archive',archive]];
+  const choices=[['Calendar',calendar],['Performance',performance],['Audit Results',historical],['Source Files',archive]];
   let initialized=false,archiveInitialized=false,calendarInitialized=false,historicalInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>show(target);nav.append(b);return b;
@@ -416,12 +416,12 @@ export async function mountInventory(view, signal, getToken, root, shared) {
     if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar();}
   }
   function setupCalendar(){
-    const filters=el('div',undefined,'inv-controls'),label=el('label','Calendar year '),years=el('select');years.setAttribute('aria-label','Calendar year');
+    const label=el('label','Year ','ic-year-picker'),years=el('select');years.setAttribute('aria-label','Calendar year');
     const max=Math.max(2027,new Date().getFullYear()+1);
     for(let year=max;year>=2022;year--){const option=el('option',String(year));years.append(option)}
-    years.value=String(max);label.append(years);filters.append(label);const archiveButton=el('button','Browse original schedules');archiveButton.type='button';archiveButton.onclick=()=>show(archive);filters.append(archiveButton);const content=el('div');calendar.append(filters,content);
+    years.value=String(max);label.append(years);const content=el('div');calendar.append(label,content);
     let controller;
-    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=history-workbook261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub});}catch(error){if(!sub.aborted&&!signal.aborted)content.append(el('p','Calendar unavailable: '+error.message));}};
+    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);calendar.insertBefore(label,content);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=inventory-clean261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub,yearPicker:label});}catch(error){if(!sub.aborted&&!signal.aborted){calendar.insertBefore(label,content);content.append(el('p','Calendar unavailable: '+error.message));}}};
     signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
   }
   shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
