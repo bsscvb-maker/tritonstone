@@ -425,7 +425,7 @@ function setupCalendar(calendar,signal,root,shared,adminMode=false){
     for(let year=max;year>=2022;year--){const option=el('option',String(year));years.append(option)}
     years.value=String(max);label.append(years);const content=el('div');calendar.append(label,content);
     let controller;
-    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);calendar.insertBefore(label,content);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=admin261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub,yearPicker:label,adminMode});}catch(error){if(!sub.aborted&&!signal.aborted){calendar.insertBefore(label,content);content.append(el('p','Calendar unavailable: '+error.message));}}};
+    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);calendar.insertBefore(label,content);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=kpi261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub,yearPicker:label,adminMode});}catch(error){if(!sub.aborted&&!signal.aborted){calendar.insertBefore(label,content);content.append(el('p','Calendar unavailable: '+error.message));}}};
     signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
   }
 
