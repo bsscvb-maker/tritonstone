@@ -1660,6 +1660,7 @@ const routes = new Map([
   ['Dashboard',''],
   ['Contract Management','?contracts=1'],
   ['Rock-It CRM','?crm=1'],
+  ['Admin Center','?admin=1'],
   ['Asset Management','devices/?inventory=dashboard'],
   ['Triton Pulse','pulse/'],
   ['Daily Work','daily-work/'],
@@ -1830,6 +1831,7 @@ function selectRoute() {
   if(route==='Asset Management') route='Device Inventory';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('contracts')==='1') route='Contract Management';
   if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('crm')==='1') route='Rock-It CRM';
+  if(location.pathname===portalRoot.pathname&&new URLSearchParams(location.search).get('admin')==='1') route='Admin Center';
   rotateWorkspacePhoto(route);
   newsletterActive = route === 'Triton 360' || route === 'HR: Triton 360';
   current = newsletterActive && !hrRoutes.has(route) || route === 'Handbook' || route === 'Onboarding'
@@ -2901,6 +2903,7 @@ function render() {
       'Contract Management':['#086a94','M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6'],
       'Asset Management':['#1266e5','M2 4h15v4M2 4v13h10M9 17v3m-4 0h7m3-10h7v11h-7z M18 18h1'],
       Inventory:['#b76a0e','M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4'],
+      'Admin Center':['#6676be','M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M8 12l3 3 5-6'],
       'Files - Todd':['#087fae','M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8z'],
       'Rock-It CRM':['#00816b','M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h4'],
       'HR: Overview':['#9847cc','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M16 5q6 3 0 7m1 2q5 1 5 6']
@@ -2951,7 +2954,7 @@ function render() {
     };
     nav.replaceChildren(drawerClose,brand,navButton('Dashboard'),groupLabel('Company'),
       ...['Task Tracker','Shipment Tracker','Employee Onboarding & Offboarding','KnowBe4','Asset Management','Contract Management','Inventory'].map(navButton),
-      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM')]:[]));
+      groupLabel('My Workspace'),...(canViewToddFiles?[navButton('Files - Todd')]:[]),navButton('HR: Overview'),...(canViewToddFiles?[navButton('Rock-It CRM'),groupLabel('Admin'),navButton('Admin Center')]:[]));
   }
   closePortalSearch();
   renderMobileTabs(hrSection, activeModule);
@@ -3007,7 +3010,20 @@ function render() {
   if (construction.has(current)) {
     appendConstructionNotice(view);
   }
-  if (current === 'Rock-It CRM') {
+  if(current==='Admin Center') {
+    if(!canViewToddFiles){go('Dashboard');return;}
+    const signal=resourceRequest.signal;
+    if(new URLSearchParams(location.search).get('section')==='inventory'){
+      const back=node('button','← Admin Center','records-hub-back');back.onclick=()=>go('Admin Center');view.append(back);
+      import(new URL('inventory/dashboard.mjs?v=admin261218',portalRoot)).then(({mountInventoryCalendarAdmin})=>{
+        if(!signal.aborted&&microsoftAccount?.username?.toLowerCase()==='thumphrey@tritonstone.com')mountInventoryCalendarAdmin(view,signal,portalRoot,{getReadToken:getSharePointToken,getWriteToken:async()=>{if(microsoftAccount?.username?.toLowerCase()!=='thumphrey@tritonstone.com')throw Error('Admin access required.');return getWorkbookWriteToken();}});
+      }).catch(()=>{if(!signal.aborted)view.append(node('p','Inventory administration could not load. Refresh the portal to retry.'));});
+    }else{
+      const page=node('section','','records-hub'),hero=node('header','','records-hub-heading'),grid=node('div','','records-hub-grid');hero.append(node('h1','Admin Center'));
+      const card=node('button','','records-hub-card');card.type='button';card.append(node('span','','records-hub-photo records-photo-reference'));const copy=node('span','','records-hub-copy');copy.append(node('strong','Inventory'),node('span','Calendar imports, original source files and source discrepancies.'));card.append(copy);card.onclick=()=>go('Admin Center',new URLSearchParams({section:'inventory'}));grid.append(card);page.append(hero,grid);view.append(page);
+    }
+  }
+  else if (current === 'Rock-It CRM') {
     if (!canViewToddFiles) { go('Dashboard'); return; }
     renderRockItHub(view);
   }
@@ -3050,7 +3066,7 @@ function render() {
   }
   else if(current==='Inventory') {
     const signal = resourceRequest.signal;
-    import(new URL('inventory/dashboard.mjs?v=inventory-clean261218', portalRoot))
+    import(new URL('inventory/dashboard.mjs?v=admin261218', portalRoot))
       .then(({mountInventory}) => { if (!signal.aborted) return mountInventory(view, signal, operationsToken, portalRoot, {getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken}); })
       .catch(() => { if (!signal.aborted) view.append(node('p', 'Inventory comparison could not load.')); });
   }
