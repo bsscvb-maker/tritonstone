@@ -30,7 +30,7 @@ export const topics=[
  {label:'Renewal',words:['renew','renewal','renews','auto renewal','automatic renewal','automatically renew','renewal term','extension','rollover']},
  {label:'Termination / notice',words:['cancel','cancellation','terminate','termination','notice','notice period','early termination','nonrenewal','non renewal']},
  {label:'Pricing & fees',words:['cost','costs','price','pricing','charges','charge','fee','fees','payment','payments','monthly','annual','annually','rate','rates','recurring','spend','spending']},
- {label:'Contract term / expiration',words:['expire','expires','expiration','expiry','term','duration','commencement','effective date','end date','initial term']},
+ {label:'Contract term / expiration',words:['expire','expires','expiration','expiry','term','duration','commencement','effective date','end date','initial term','contract end date','term end date','term ends','term expires','agreement expires','agreement ends','contract expires','contract ends','service term','term length','term months']},
  {label:'Signatures / effective date',words:['signed','signature','executed','signing','date signed','effective date','effective as of','execution date']},
  {label:'Liability & indemnity',words:['liability','indemnity','indemnify','limitation of liability','damages','insurance']},
  {label:'Data security',words:['security','privacy','confidentiality','data protection','breach','encryption','personal data']}
@@ -41,6 +41,17 @@ const fuzzy=(a,b)=>a===b||(a.length>=5&&b.length>=5&&Math.abs(a.length-b.length)
 const has=(hay,term)=>(' '+normalize(hay)+' ').includes(' '+normalize(term)+' ');
 function vendorHit(v,t){return words(vendorLabel(v)).some(w=>fuzzy(t,w))||has(v,t)}
 const topicMatch=t=>topics.find(topic=>topic.words.some(w=>w===t));
+// Recognize contract questions before keyword matching.
+export function answerIntent(input){
+ const q=normalize(input);
+ if(/\b(?:notice|non renewal|nonrenewal|cancel|cancellation|terminate|termination)\b/.test(q)&&/\b(?:when|deadline|date|notice|how many days|how much notice)\b/.test(q))return 'notice';
+ if(/\b(?:renew|renews|renewal|rollover)\b/.test(q))return 'renewal';
+ if(/\b(?:expire|expires|expiration|expiry|end date|contract end|agreement end|term end|end of (?:the )?(?:contract|agreement|term)|ends|end)\b/.test(q)&&!/\bend user\b/.test(q))return 'expiration';
+ if(/\b(?:effective date|start date|commencement date|contract start|agreement start|when .* start|when .* effective)\b/.test(q))return 'effective';
+ if(/\b(?:how long|initial term|contract duration|contract length|term length)\b/.test(q))return 'duration';
+ return '';
+}
+const intentTopics={expiration:'Contract term / expiration',renewal:'Renewal',notice:'Termination / notice',effective:'Signatures / effective date',duration:'Contract term / expiration'};
 export function queryPlan(input,files,vendor=''){
  const cleaned=String(input||'').replace(/['’]s\b/gi,''),normalized=normalize(cleaned),raw=words(cleaned).filter(t=>!stop.has(t)),vendorTerms=raw.filter(t=>!topicMatch(t)&&files.some(f=>vendorHit(f.vendor,t)));
  const selectedVendor=vendor||'';
@@ -60,8 +71,13 @@ export function queryPlan(input,files,vendor=''){
   if(topic){if(!sets.some(s=>s.label===topic.label))sets.push({label:topic.label,terms:topic.words,concept:true})}
   else sets.push({label:t,terms:[t],concept:false});
  }
- const scope=new Set(selectedVendor?[selectedVendor]:relevantVendors);
- return {input,sets,scope,vendorTerms,hasQuery:!!normalized,labels:sets.filter(s=>s.concept).map(s=>s.label)};
+ const scope=new Set(selectedVendor?[selectedVendor]:relevantVendors),intent=answerIntent(input);
+ // Use the requested concept, never a substring such as END in END-USER.
+ if(intent){
+  const topic=topics.find(t=>t.label===intentTopics[intent]);
+  sets.splice(0,sets.length,{label:topic.label,terms:topic.words,concept:true});
+ }
+ return {input,sets,scope,vendorTerms,intent,hasQuery:!!normalized,labels:sets.filter(s=>s.concept).map(s=>s.label)};
 }
 function pageLabel(page){return page.source==='word'?'Word section '+page.num:'PDF page '+page.num}
 const cleanHeading=t=>String(t||'').trim();
@@ -137,7 +153,7 @@ const dateToken=/(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|(?:J
 const dateRules=[
  ['Effective date',/\b(?:effective\s+date|effective\s+as\s+of|effective\s+on|effective\s+from|commencement\s+date|dated\s+as\s+of|entered\s+into\s+as\s+of|made\s+as\s+of|is\s+effective)\s*[:–—-]?\s*(?:is\s+|shall be\s+|the\s+)?/.source],
  ['Signed / executed',/\b(?:date\s+signed|signed\s+(?:on|date)|execution\s+date|executed\s+on|signature\s+date)\s*[:–—-]?\s*/.source],
- ['Expiration / end date',/\b(?:expiration\s+date|expiry\s+date|end\s+date|expires\s+on|expire\s+on|terminates\s+on)\s*[:–—-]?\s*(?:is\s+|shall be\s+|the\s+)?/.source],
+ ['Expiration / end date',/\b(?:expiration\s+date|expiry\s+date|end\s+date|expires\s+on|expire\s+on|terminates\s+on|(?:contract|agreement|initial\s+term|service\s+term|term)\s+(?:(?:shall|will)\s+)?(?:end(?:s)?|expire(?:s)?|terminate(?:s)?)\s+(?:on\s+)?)\s*[:–—-]?\s*(?:is\s+|shall be\s+|the\s+)?/.source],
  ['Cancellation notice deadline',/\b(?:cancellation notice deadline|termination notice deadline|nonrenewal notice deadline|non-renewal notice deadline|notice deadline|notice due date|notice must be received by|notice must be given by|notice no later than)\s*[:–—-]?\s*(?:is\s+|the\s+)?/.source],
  ['Renewal date',/\b(?:renewal\s+date|renews\s+on|renew\s+on|renewal\s+on)\s*[:–—-]?\s*(?:is\s+|shall be\s+|the\s+)?/.source]
 ];
@@ -159,3 +175,27 @@ export function facts(f){
  return out;
 }
 
+
+const answerDateLabel={expiration:'Expiration / end date',renewal:'Renewal date',notice:'Cancellation notice deadline',effective:'Effective date'};
+const answerClause={
+ expiration:/\b(?:initial term|service term|term length|term\s*\(months\)|(?:agreement|contract|term)\s+(?:shall\s+|will\s+)?(?:end|expire|continue|commence)|(?:term|duration)\s*(?:is|of|shall be|:)\s*(?:\w+\s*\()?\d+|auto(?:matic(?:ally)?)?\s*renew|renew(?:s|al)?\s+automatic)/i,
+ renewal:/\b(?:auto(?:matic(?:ally)?)?\s*renew|renew(?:s|al)?\s+automatic|renewal\s+(?:term|period)|renew(?:s|al)?.{0,55}\b(?:months?|years?|days?))/i,
+ notice:/\b(?:notice|nonrenewal|non-renewal)\b.{0,110}\b(?:days?|months?|before|prior to|deadline)\b|\b(?:days?|months?)\b.{0,70}\b(?:notice|nonrenewal|non-renewal)\b/i,
+ effective:/\b(?:effective date|commencement date|effective on the date of|service commencement|effective upon)\b/i,
+ duration:/\b(?:initial term|service term|term length|term\s*\(months\)|term of this agreement|contract duration)\b/i
+};
+// Return source-linked findings per agreement; never merge dates from separate
+// service orders or convert a quote expiry/file date into a contract deadline.
+export function answerEvidence(files,intent){
+ const out=[];
+ const eligible=new Set(['Contracts & agreements','Amendments & renewals','SLAs & service schedules','Statements of work']);
+ for(const f of files){
+  if(!eligible.has(f.kind)||!f.pages?.length)continue;
+  const notQuote=p=>!/\b(?:quote|quotation|proposal|offer|pricing|certificate|insurance|password|credit card)\s+(?:valid|expires|expir(?:ation|y)|end date)\b/i.test(p.text);
+  const values=(facts(f).find(x=>x.label===answerDateLabel[intent])?.items||[]).filter(x=>notQuote(x.passage));
+  const clauses=passages(f.pages).filter(p=>!p.heading&&notQuote(p)&&answerClause[intent]?.test(p.text));
+  const renewal=intent==='expiration'?passages(f.pages).filter(p=>!p.heading&&answerClause.renewal.test(p.text)):[];
+  if(values.length||clauses.length||renewal.length)out.push({f,values,clauses:clauses.slice(0,3),renewal:renewal.slice(0,2)});
+ }
+ return out.sort((a,b)=>Number(!!b.values.length)-Number(!!a.values.length)||Number(b.f.kind==='Amendments & renewals')-Number(a.f.kind==='Amendments & renewals')||a.f.name.localeCompare(b.f.name));
+}
