@@ -50,6 +50,12 @@ function canonicalVendor(value){
  if(['olddevicework','zoldageddocs'].includes(key))return 'Archived Documents';
  return name;
 }
+// Optical sizing compensates for padding inside each source image. Scale the
+// centered frame independently of the image hover animation and tile size.
+const vendorLogoScale={
+ 'AppDirect (formerly ADCom)':1.86,'AT&T':1.21,'Fusion Connect':1.43,
+ 'Nextiva':1.86,'NexusTek':1.05,'Ricoh':1.35,'RingCentral':1.80,'Vector Security':1.66
+};
 const vendorLogoUrls={
  'AppDirect (formerly ADCom)':'https://images.seeklogo.com/logo-png/48/1/appdirect-logo-png_seeklogo-489695.png',
  'AT&T':'https://i.headtopics.com/images/2026/9/10/thestarphoenix/at-t-announces-new-iphone-18-pro-pro-max-and-folda-at-t-announces-new-iphone-18-pro-pro-max-and-folda-1453914D546A24B86C329F53849482B5-16x9.webp',
@@ -376,6 +382,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
         img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
         img.addEventListener('load',()=>{tile.classList.add('ci-logo-ready')},{once:true});
         img.addEventListener('error',()=>{frame.remove();tile.classList.remove('ci-logo-ready')},{once:true});
+        frame.style.transform='scale('+(vendorLogoScale[name]||1)+')';
         img.src=logo;
       }
     }
