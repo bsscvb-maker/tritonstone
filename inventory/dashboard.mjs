@@ -9,17 +9,14 @@ const sum = values => values.reduce((a,b) => a+b, 0);
 const validRate = value => typeof value === 'number' && value >= 0 && value <= 1;
 const tuple = values => Array.isArray(values) && values.length === 3 && values.every(v => v === null || Number.isFinite(v));
 
-export function analyze(snapshot) {
-  const compare = [];
-  const audit = [];
-  const clean = {};
-  for (const year of [2025, 2026]) {
+function validateYear(snapshot,year){
+ const audit=[];
     const rows = snapshot?.years?.[year];
-    if (snapshot.version !== 1 || !Array.isArray(rows) || rows.length > 200) throw Error('Invalid inventory snapshot.');
+    if (!Array.isArray(rows) || rows.length > 200) throw Error('Invalid inventory snapshot.');
     if (rows.some(row => !/^[A-Z0-9 */-]{1,24}$/.test(row.code) || !/^[A-Z]{1,3}$/.test(row.column) ||
         !(row.date === null || /^\d{4}-\d{2}-\d{2}$/.test(row.date)) || !tuple(row.total) ||
         !Array.isArray(row.detail) || row.detail.length !== 8 || !row.detail.every(tuple))) throw Error('Invalid inventory rows.');
-    clean[year] = new Map();
+    const clean = new Map();
     const signatures = new Map();
     for (const row of rows) {
       if (row.total[2] > 0 && validRate(row.total[2])) {
@@ -40,14 +37,31 @@ export function analyze(snapshot) {
       else if (total[0] === null) issue = 'Missing net adjustment.';
       else if (Math.abs(sum(detail.map(r=>r[0] ?? 0))-total[0]) > .05) issue = 'Category adjustments do not reconcile to the reported total.';
       if (issue) audit.push({year, code, column, issue});
-      else clean[year].set(code, row);
+      else clean.set(code, row);
     }
-  }
-  for (const code of [...new Set([...clean[2025].keys(), ...clean[2026].keys()])].sort()) {
-    const prior = clean[2025].get(code);
-    const current = clean[2026].get(code);
+ return {clean,audit};
+}
+export function reportingYears(snapshot){
+ if(snapshot?.version!==1||!snapshot.years||typeof snapshot.years!=='object'||Array.isArray(snapshot.years))throw Error('Invalid inventory snapshot.');
+ const years=Object.keys(snapshot.years).map(Number).sort((a,b)=>b-a);
+ if(!years.length||years.some(y=>!Number.isInteger(y)||y<2000||y>2100||!Object.hasOwn(snapshot.years,String(y))))throw Error('Invalid inventory reporting years.');
+ return years.filter(y=>validateYear(snapshot,y).clean.size>0);
+}
+export function analyzeAnnual(snapshot,year){
+ const {clean,audit}=validateYear(snapshot,year);
+ const rows=[...clean.values()];
+ const total={accuracy:rows.length?average(rows.map(r=>r.total[2])):null,dollars:sum(rows.map(r=>r.total[0])),magnitude:sum(rows.map(r=>Math.abs(r.total[0])))};
+ return {rows,audit,total,sourceCount:snapshot.years[year].length};
+}
+export function analyze(snapshot,from=2025,to=2026) {
+ if(snapshot?.version!==1)throw Error('Invalid inventory snapshot.');
+ const compare=[],audit=[],clean={};
+ for(const year of [from,to]){const result=validateYear(snapshot,year);clean[year]=result.clean;audit.push(...result.audit);}
+  for (const code of [...new Set([...clean[from].keys(), ...clean[to].keys()])].sort()) {
+    const prior = clean[from].get(code);
+    const current = clean[to].get(code);
     if (prior && current) compare.push({code, prior, current, delta:current.total[2]-prior.total[2]});
-    else audit.push({year:prior?2025:2026, code, column:(prior||current).column, issue:'No eligible same-code counterpart in the other year.'});
+    else audit.push({year:prior?from:to, code, column:(prior||current).column, issue:'No eligible same-code counterpart in the other year.'});
   }
   if (!compare.length) throw Error('There are no comparable branch pairs in this snapshot.');
   const category = categories.map((label, index) => {
@@ -63,7 +77,7 @@ export function analyze(snapshot) {
     dollars:sum(compare.map(r=>r[key].total[0])),
     magnitude:sum(compare.map(r=>Math.abs(r[key].total[0])))
   }));
-  return {compare, audit, category, yearly, coverage:[clean[2025].size,clean[2026].size]};
+  return {compare, audit, category, yearly, coverage:[clean[from].size,clean[to].size]};
 }
 
 function el(tag, value, className) {
@@ -94,12 +108,12 @@ function compactMoney(v) {
   return (v<0?'−':v>0?'+':'')+'$'+(Math.abs(v)/1000).toFixed(Math.abs(v)%1000===0?0:1)+'k';
 }
 
-function movementWaterfall(prior,current,negative,positive) {
+function movementWaterfall(prior,current,negative,positive,from=2025,to=2026) {
   const chart=panel('What drove the dollar swing','Signed net adjustments across the same branches');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 460 238');
   svg.setAttribute('role','img');
-  svg.setAttribute('aria-label',`2025 net ${dollars(prior)}. Negative branch totals changed by ${dollars(negative)}. Positive offsets changed by ${dollars(positive)}. 2026 net ${dollars(current)}.`);
+  svg.setAttribute('aria-label',`${from} net ${dollars(prior)}. Negative branch totals changed by ${dollars(negative)}. Positive offsets changed by ${dollars(positive)}. ${to} net ${dollars(current)}.`);
   function mark(tag,attrs,label) {
     const item=document.createElementNS(svg.namespaceURI,tag);
     for(const [name,value] of Object.entries(attrs)) item.setAttribute(name,value);
@@ -107,10 +121,10 @@ function movementWaterfall(prior,current,negative,positive) {
     svg.append(item);
   }
   const stages=[
-    [0,prior,'2025 net','inv-water-start'],
+    [0,prior,from+' net','inv-water-start'],
     [prior,prior+negative,'Negative totals',negative<0?'inv-water-loss':'inv-water-gain'],
     [prior+negative,current,'Positive offsets',positive<0?'inv-water-loss':'inv-water-gain'],
-    [0,current,'2026 net','inv-water-end']
+    [0,current,to+' net','inv-water-end']
   ];
   const values=stages.flatMap(([a,b])=>[a,b]);
   const lo=Math.min(...values),hi=Math.max(...values);
@@ -127,7 +141,7 @@ function movementWaterfall(prior,current,negative,positive) {
     mark('text',{x:midpoint,y:Math.min(185,lower+16),'text-anchor':'middle',class:'inv-chart-value'},compactMoney(b-a));
     mark('text',{x:midpoint,y:217,'text-anchor':'middle',class:'inv-chart-text'},label);
   });
-  chart.append(svg,el('p', 'The middle bars show the two movements that reconcile the 2025 net to the 2026 net.','inv-muted'));
+  chart.append(svg,el('p', 'The middle bars show the movements that reconcile '+from+' net to '+to+' net.','inv-muted'));
   return chart;
 }
 
@@ -167,16 +181,16 @@ function branchMap(rows,openBranch) {
   return chart;
 }
 
-export function drawInventory(target, snapshot) {
-  const {compare,audit,category,yearly:[prior,current]}=analyze(snapshot);
+function drawComparison(target,snapshot,from,to) {
+  const {compare,audit,category,yearly:[prior,current]}=analyze(snapshot,from,to);
   const rows=compare.map(r=>({...r,move:r.current.total[0]-r.prior.total[0]}));
   const delta=current.accuracy-prior.accuracy;
   const changes=[...rows].sort((a,b)=>a.delta-b.delta);
   const moneyChanges=[...rows].sort((a,b)=>a.move-b.move);
-  const allCodes=[...new Set([2025,2026].flatMap(y=>snapshot.years[y].map(r=>r.code)))].sort();
+  const allCodes=[...new Set([from,to].flatMap(y=>snapshot.years[y].map(r=>r.code)))].sort();
   const report=el('div',undefined,'inventory-report inv-flow');
   const hero=append(el('div',undefined,'inv-hero inv-editorial'),el('div','TRITON STONE GROUP  /  OPERATIONS','inv-brand'),
-    el('h1','Inventory performance'),el('p','2025 vs. 2026 · Executive review for Jeff Horn'),
+    el('h1','Inventory performance'),el('p',from+' vs. '+to),
     el('strong',rows.length+' matched branches'));
   const print=el('button','Print overview');print.onclick=()=>{show('Overview');window.print();};
   hero.append(append(el('div',undefined,'inv-toolbar'),print));
@@ -209,8 +223,8 @@ export function drawInventory(target, snapshot) {
   function metric(label,previous,now,change,explain,score) {
     const foot=el('strong',change,score<0?'inv-down':score>0?'inv-up':'');
     return append(el('article',undefined,'inv-flow-metric'),el('h3',label),
-      append(el('div',undefined,'inv-flow-years'),append(el('div'),el('small','2025'),el('strong',previous)),
-        append(el('div'),el('small','2026'),el('strong',now))),foot,el('p',explain,'inv-muted'));
+      append(el('div',undefined,'inv-flow-years'),append(el('div'),el('small',String(from)),el('strong',previous)),
+        append(el('div'),el('small',String(to)),el('strong',now))),foot,el('p',explain,'inv-muted'));
   }
   metrics.append(metric('Average line / SKU accuracy',rate(prior.accuracy),rate(current.accuracy),points(delta),'Share of counted lines or SKUs requiring no adjustment, averaged across branches.',delta),
     metric('Signed net adjustment',dollars(prior.dollars),dollars(current.dollars),dollars(current.dollars-prior.dollars)+' change','Positive and negative branch adjustments offset each other.',current.dollars-prior.dollars),
@@ -219,7 +233,7 @@ export function drawInventory(target, snapshot) {
   const shifts=['prior','current'].map(key=>[sum(rows.map(r=>Math.min(0,r[key].total[0]))),sum(rows.map(r=>Math.max(0,r[key].total[0])))]);
   const positive=shifts[1][1]-shifts[0][1], negative=shifts[1][0]-shifts[0][0];
   overview.append(append(el('div',undefined,'inv-visual-grid'),
-    movementWaterfall(prior.dollars,current.dollars,negative,positive),branchMap(rows,openBranch)));
+    movementWaterfall(prior.dollars,current.dollars,negative,positive,from,to),branchMap(rows,openBranch)));
 
   const actions=panel('Where to look first');
   const actionGrid=el('div',undefined,'inv-insights');
@@ -234,19 +248,19 @@ export function drawInventory(target, snapshot) {
   actionGrid.append(action(largest,'Largest negative dollar swing',dollars(largest.move)+' net change. '+driver.label+' contributed '+dollars(driver.move)+'. Overall accuracy moved '+points(largest.delta)+'.','Review the largest '+driver.label+' adjustments by SKU.'),
     action(lowest,'Largest accuracy decline',rate(lowest.prior.total[2])+' to '+rate(lowest.current.total[2])+'. '+accuracyDrivers.map(d=>d.label+' '+rate(d.from)+' to '+rate(d.to)).join(' · ')+'.','Start with these categories when reviewing count exceptions.'));
   const bridge=panel('Why the net moved','Two components explain the difference between years.');
-  bridge.append(table(['Component','2025','2026','Change'],[
+  bridge.append(table(['Component',String(from),String(to),'Change'],[
     ['Positive branch totals',dollars(shifts[0][1]),dollars(shifts[1][1]),dollars(positive)],
     ['Negative branch totals',dollars(shifts[0][0]),dollars(shifts[1][0]),dollars(negative)],
     ['Signed net',dollars(prior.dollars),dollars(current.dollars),dollars(current.dollars-prior.dollars)]]));
   actions.append(actionGrid);overview.append(actions,bridge);
   const coverage=panel('Comparison coverage');
-  coverage.append(el('p',rows.length+' matched branch codes from '+snapshot.years[2025].length+' source columns in 2025 and '+snapshot.years[2026].length+' in 2026.'),jump('Review data checks','Data checks'));
+  coverage.append(el('p',rows.length+' matched branch codes from '+snapshot.years[from].length+' source columns in '+from+' and '+snapshot.years[to].length+' in '+to+'.'),jump('Review data checks','Data checks'));
   overview.append(coverage);
 
   const branches=panel('Branch scorecard','Compare matched branches or switch to all branch codes. Select a branch to see its category values, count dates and source columns.');
   const query=el('input');query.type='search';query.placeholder='Find a branch';query.setAttribute('aria-label','Find a branch');
   const sort=el('select');sort.setAttribute('aria-label','Sort branches');
-  ['Largest accuracy decline','Lowest 2026 accuracy','Largest negative dollar swing','Branch code'].forEach(label=>sort.append(el('option',label)));
+  ['Largest accuracy decline','Lowest '+to+' accuracy','Largest negative dollar swing','Branch code'].forEach(label=>sort.append(el('option',label)));
   const population=el('select');population.setAttribute('aria-label','Branch coverage');
   ['Matched branches','All branch codes'].forEach(label=>population.append(el('option',label)));
   const listing=el('div');
@@ -260,7 +274,7 @@ export function drawInventory(target, snapshot) {
   function openBranch(code) {
     show('Branches');
     const paired=rows.find(r=>r.code===code);
-    const sections=[2025,2026].flatMap(year=>sourceRows(code,year).map(r=>({year,...r})));
+    const sections=[from,to].flatMap(year=>sourceRows(code,year).map(r=>({year,...r})));
     detail.hidden=false;
     detail.replaceChildren(el('h2',code+' · category detail'),
       el('p',sections.map(r=>r.year+' · '+(r.date??'date unavailable')+' · column '+r.column).join('  |  '),'inv-muted'),
@@ -280,7 +294,7 @@ export function drawInventory(target, snapshot) {
     if(population.selectedIndex===1) {
       list.push(...allCodes.filter(code=>code.includes(term)&&!rows.some(r=>r.code===code)).map(code=>[code,'—','—','Outside matched set','—','—','—']));
     }
-    listing.replaceChildren(list.length?table(['Branch','2025 accuracy','2026 accuracy','Accuracy change','2025 net','2026 net','Net change'],list.map(([code,...values])=>{
+    listing.replaceChildren(list.length?table(['Branch',from+' accuracy',to+' accuracy','Accuracy change',from+' net',to+' net','Net change'],list.map(([code,...values])=>{
       const button=el('button',code,'inv-branch');button.onclick=()=>openBranch(code);return [button,...values];
     })):el('p','No matching branches.'));
   }
@@ -289,12 +303,12 @@ export function drawInventory(target, snapshot) {
   panels.Branches.append(detail,branches);
 
   const cat=panel('Category accuracy','Each category uses its own matched set. A branch contributes only if that category has a usable result in both years.');
-  const legend=append(el('div',undefined,'inv-legend'),el('span','2025'),el('span','2026'));cat.append(legend);
+  const legend=append(el('div',undefined,'inv-legend'),el('span',String(from)),el('span',String(to)));cat.append(legend);
   const set=category.filter(r=>r.count).sort((a,b)=>a.delta-b.delta);
   for(const row of set) {
     const bars=el('div',undefined,'inv-bars');
-    for(const [year,value] of [[2025,row.previous],[2026,row.current]]) {
-      const fill=el('span',undefined,year===2026?'inv-new':'inv-old');fill.style.width=rate(value);
+    for(const [year,value] of [[from,row.previous],[to,row.current]]) {
+      const fill=el('span',undefined,year===to?'inv-new':'inv-old');fill.style.width=rate(value);
       bars.append(append(el('div',undefined,'inv-barline'),append(el('div',undefined,'inv-track'),fill),el('span',rate(value,1))));
     }
     cat.append(append(el('div',undefined,'inv-chart-row'),append(el('div'),el('strong',row.label),el('small',row.count+' matched branches')),bars,signed(row.delta,points(row.delta))));
@@ -303,11 +317,11 @@ export function drawInventory(target, snapshot) {
 
   const history=panel('Historical count results','Reported master-workbook rows, including entries excluded from the matched executive comparison. A reported count date is not evidence of financial sign-off.');
   const historyYear=el('select');historyYear.setAttribute('aria-label','Historical results year');
-  ['All years','2025','2026'].forEach(v=>historyYear.append(el('option',v)));
+  ['All years',String(from),String(to)].forEach(v=>historyYear.append(el('option',v)));
   const historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch code';historySearch.setAttribute('aria-label','Historical branch search');
   const historyRows=el('div');
   function drawHistory(){
-    const years=historyYear.value==='All years'?[2025,2026]:[Number(historyYear.value)];
+    const years=historyYear.value==='All years'?[from,to]:[Number(historyYear.value)];
     const matches=years.flatMap(year=>snapshot.years[year].map(r=>({...r,year}))).filter(r=>r.code.includes(historySearch.value.trim().toUpperCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.code.localeCompare(b.code));
     historyRows.replaceChildren(matches.length?table(['Year','Reported date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],matches.map(r=>{
       const b=el('button',r.code,'inv-branch');b.onclick=()=>openBranch(r.code);
@@ -316,14 +330,14 @@ export function drawInventory(target, snapshot) {
     })):el('p','No matching source rows.'));
   }
   historyYear.onchange=drawHistory;historySearch.oninput=drawHistory;
-  history.append(append(el('div',undefined,'inv-controls'),historyYear,historySearch),historyRows,el('p','Use the Inventory source archive for earlier or supporting original reports. Records outside 2025–2026 are not included in these calculations.','inv-muted'));drawHistory();panels['Audit history'].append(history);
+  history.append(append(el('div',undefined,'inv-controls'),historyYear,historySearch),historyRows,el('p','Use the Inventory source archive for earlier or supporting original reports. Only the selected reporting years are included in these calculations.','inv-muted'));drawHistory();panels['Audit history'].append(history);
   const checks=panel('Source checks','Resolve these entries against the branch reports before expanding the headline comparison.');
-  const corrected=panel('Houston and Indianapolis','2026 figures in the refreshed master.');
-  const updated=['HOU','HOU RDC','INDY'].flatMap(code=>sourceRows(code,2026));
-  corrected.append(table(['Branch','2026 net','2026 inventory %','2026 accuracy','Comparison status'],updated.map(r=>[r.code,...r.total.map(fmt),
+  const corrected=panel('Houston and Indianapolis',to+' figures in the selected master.');
+  const updated=['HOU','HOU RDC','INDY'].flatMap(code=>sourceRows(code,to));
+  corrected.append(table(['Branch',to+' net',to+' inventory %',to+' accuracy','Comparison status'],updated.map(r=>[r.code,...r.total.map(fmt),
     rows.some(row=>row.code===r.code)?'Included':'Review source'])));
   const hou=updated.find(r=>r.code==='HOU'),indy=updated.find(r=>r.code==='INDY');
-  if(hou&&indy&&hou.total.some((value,i)=>Math.abs(value-indy.total[i])>0.00001))
+  if(to===2026&&hou&&indy&&hou.total.some((value,i)=>Math.abs(value-indy.total[i])>0.00001))
     corrected.append(el('p','The refreshed master contains distinct HOU and INDY results. The earlier duplicate finding is resolved in this snapshot.'));
   checks.append(table(['Year','Branch','Column','Reason'],audit.map(r=>{
     const open=el('button',r.code,'inv-branch');open.onclick=()=>openBranch(r.code);
@@ -333,7 +347,57 @@ export function drawInventory(target, snapshot) {
   target.replaceChildren(report);show('Overview');
 }
 
-async function mountPerformance(view, signal, getToken, root) {
+
+function drawAnnual(target,snapshot,year){
+ const {rows,audit,total,sourceCount}=analyzeAnnual(snapshot,year);
+ const report=el('div',undefined,'inventory-report inv-flow');
+ const hero=append(el('div',undefined,'inv-hero inv-editorial'),el('h1','Inventory performance'),el('p',year+' reported inventory results'),el('strong',rows.length+' validated branches'));
+ const print=el('button','Print overview');print.onclick=()=>{show('Overview');window.print();};hero.append(append(el('div',undefined,'inv-toolbar'),print));report.append(hero);
+ const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');const panels={},buttons={};
+ for(const key of ['Overview','Branches','Categories','Audit history','Data checks']){const b=el('button',key);b.onclick=()=>show(key);buttons[key]=b;nav.append(b);panels[key]=el('div',undefined,'inv-flow-body');}
+ function show(key){for(const k of Object.keys(panels)){panels[k].hidden=k!==key;if(k===key)buttons[k].setAttribute('aria-current','page');else buttons[k].removeAttribute('aria-current');}}
+ report.append(nav,...Object.values(panels));
+ const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):'Verify source';
+ const metric=(label,value)=>append(el('article',undefined,'inv-stat'),el('small',label),el('strong',value));
+ const overview=panels.Overview;
+ overview.append(append(el('div',undefined,'inv-kpis'),metric('Average SKU accuracy',total.accuracy===null?'—':rate(total.accuracy)),metric('Signed net adjustment',dollars(total.dollars)),metric('Absolute branch net adjustments',money(total.magnitude)),metric('Validated branches',String(rows.length))));
+ const note=panel('Reporting coverage');note.append(el('p',rows.length+' validated branch results from '+sourceCount+' source rows. Accuracy is the equal-weight average of validated branches, not a company-wide SKU-weighted rate. Signed adjustments offset each other. Results are reported counts, not proof of final financial sign-off.'));overview.append(note);
+ const byAccuracy=[...rows].sort((a,b)=>a.total[2]-b.total[2]),byLoss=[...rows].sort((a,b)=>a.total[0]-b.total[0]);
+ const actions=panel('Where to look first'),grid=el('div',undefined,'inv-insights');
+ function branchButton(code){const b=el('button',code,'inv-branch');b.onclick=()=>openBranch(code);return b;}
+ if(rows.length){for(const [title,row,detail] of [['Lowest reported accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest negative net adjustment',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
+ actions.append(grid);overview.append(actions);
+ const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;
+ const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
+ const sort=el('select');sort.setAttribute('aria-label','Sort branches');['Lowest accuracy','Largest negative net adjustment','Branch code'].forEach(v=>sort.append(el('option',v)));
+ const list=el('div');
+ function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')+' · column '+r.column).join(' | '),'inv-muted'),table(['Metric',...source.map(r=>r.column)],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...source.map(r=>fmt(r.total[i],i))])),table(['Category',...source.flatMap(r=>[r.column+' net',r.column+' inventory %',r.column+' accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>r.detail[i].map(fmt))])));detail.scrollIntoView({block:'start'});}
+ function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=rows.filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','SKU accuracy','Net adjustment','Net adjustment / inventory'],results.map(r=>[branchButton(r.code),r.date||'—',fmt(r.total[2],2),fmt(r.total[0],0),fmt(r.total[1],1)])):el('p','No matching validated branches.'));}
+ search.oninput=drawBranches;sort.onchange=drawBranches;drawBranches();branchPanel.append(append(el('div',undefined,'inv-controls'),search,sort),list);panels.Branches.append(detail,branchPanel);
+ const cat=panel('Category accuracy','Equal-weight average of branches with a usable reported category result.');
+ for(const [i,label] of categories.entries()){const valid=rows.map(r=>r.detail[i]).filter(t=>validRate(t[2])&&(t[2]!==0||t[0]!==0||t[1]!==0));if(!valid.length)continue;const v=average(valid.map(t=>t[2]));const fill=el('span',undefined,'inv-new');fill.style.width=rate(v);cat.append(append(el('div',undefined,'inv-chart-row'),append(el('div'),el('strong',label),el('small',valid.length+' branches')),append(el('div',undefined,'inv-track'),fill),el('strong',rate(v))));}
+ panels.Categories.append(cat);
+ const history=panel('Reported count results'),historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch';historySearch.setAttribute('aria-label','Historical branch search');const historyRows=el('div');function drawHistory(){const term=historySearch.value.trim().toUpperCase();const source=snapshot.years[year].filter(r=>r.code.includes(term)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));historyRows.replaceChildren(table(['Date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],source.map(r=>[r.date||'Not reported',branchButton(r.code),r.column,fmt(r.total[2],2),fmt(r.total[0],0),audit.find(a=>a.code===r.code&&a.column===r.column)?.issue||'Validated'])));}
+ historySearch.oninput=drawHistory;drawHistory();history.append(historySearch,historyRows);panels['Audit history'].append(history);
+ const checks=panel('Source checks');checks.append(audit.length?table(['Branch','Column','Reason'],audit.map(r=>[branchButton(r.code),r.column,r.issue])):el('p','No validation exceptions in the selected year.'));panels['Data checks'].append(checks);
+ target.replaceChildren(report);show('Overview');
+}
+export function drawInventory(target,snapshot,{onViewChange}={}){
+ const available=reportingYears(snapshot);if(!available.length)throw Error('No validated inventory results are available.');
+ const params=new URLSearchParams(typeof location==='undefined'?'':location.search);
+ const selector=el('select');selector.setAttribute('aria-label','Reporting year');
+ for(const year of available){const option=el('option',String(year));option.value=String(year);selector.append(option);}
+ const requested=Number(params.get('perfYear'));selector.value=String(available.includes(requested)?requested:available[0]);
+ const compare=el('select');compare.setAttribute('aria-label','Compare with year');
+ const controls=append(el('div',undefined,'inv-panel inv-controls'),append(el('label','Year '),selector),append(el('label','Compare with '),compare));
+ const body=el('div');target.replaceChildren(controls,body);
+ function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
+ function render(){const year=Number(selector.value),prior=Number(compare.value);if(compare.value){try{drawComparison(body,snapshot,prior,year);}catch(e){body.replaceChildren(el('p',e.message,'inv-panel'));}}else drawAnnual(body,snapshot,year);}
+ function change(){onViewChange?.({perfYear:selector.value,perfCompare:compare.value});render();}
+ compareOptions(params.get('perfCompare')||'');selector.onchange=()=>{compareOptions(compare.value);change();};compare.onchange=change;render();
+}
+
+async function mountPerformance(view, signal, getToken, root, shared) {
   const controls=el('div',undefined,'inv-setup');
   const result=el('div');
   const message=el('p','Loading the private inventory comparison…');message.setAttribute('role','status');
@@ -349,7 +413,7 @@ async function mountPerformance(view, signal, getToken, root) {
   download.onclick=()=>{
     try {
       const snapshot=JSON.parse(input.value);
-      analyze(snapshot);
+      if(!reportingYears(snapshot).length)throw Error('No validated inventory results are available.');
       const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
       const link=el('a');link.href=url;link.download='inventory-comparison.json';link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -362,7 +426,7 @@ async function mountPerformance(view, signal, getToken, root) {
   let etag=null;
   let loaded=false;
   const get=(url,options)=>fetch(url,{cache:'no-store',referrerPolicy:'no-referrer',signal,...options});
-  const ready=snapshot=>drawInventory(result,snapshot);
+  const ready=snapshot=>drawInventory(result,snapshot,shared);
   file.onchange=async()=>{
     try { if(file.files[0]) {ready(JSON.parse(await file.files[0].text()));message.textContent='Local preview. Save a snapshot to OneDrive to reopen it from another device.';} }
     catch(error){message.textContent=error.message;}
@@ -371,7 +435,7 @@ async function mountPerformance(view, signal, getToken, root) {
     save.disabled=true;
     try {
       const snapshot=JSON.parse(input.value);
-      analyze(snapshot);
+      if(!reportingYears(snapshot).length)throw Error('No validated inventory results are available.');
       const token=await getToken(true);
       const response=await get(endpoint+':/content',{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',
         ...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(snapshot)});
@@ -410,7 +474,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   });
   function show(target) {
     choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
-    if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
+    if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root,shared).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
     if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
     if(target===historical&&!historicalInitialized){historicalInitialized=true;import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(({mountHistoricalAudit})=>{if(!signal.aborted)return mountHistoricalAudit(historical,{signal,...shared})}).catch(error=>{if(!signal.aborted)historical.append(el('p','Historical audit unavailable: '+error.message));});}
     if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar(calendar,signal,root,shared);}
