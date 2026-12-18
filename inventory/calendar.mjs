@@ -62,10 +62,10 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
  });
  pdf.disabled=true;importBtn.disabled=true;
  actions.append(pdf,refresh,importBtn,file);
- header.append(E('h2',adminMode?'Calendar files':'Inventory schedule','ic-title'));if(yearPicker)header.append(yearPicker);
+ header.append(E('h2',adminMode?'Inventory calendar administration':'Inventory schedule','ic-title'));if(yearPicker)header.append(yearPicker);
  const admin=E('details',undefined,'inv-panel ic-admin');admin.append(E('summary','Calendar administration & original files'),actions,notice);admin.open=adminMode;
  const live=E('p',undefined,'ic-live-message inv-panel');live.setAttribute('role','status');
- const body=E('div',undefined,'inv-flow-body');root.append(css,header,live,body,admin);target.append(root);
+ const body=E('div',undefined,'inv-flow-body');root.append(css,header,live,body);if(adminMode)root.append(admin);target.append(root);
  const request=(url,token,options={})=>fetch(url,{cache:'no-store',signal,referrerPolicy:'no-referrer',...options,headers:{Authorization:'Bearer '+token,...options.headers}});
  async function locate(token){if(endpoint)return endpoint;
    const a=await request(base+'/sites/tritonstonela.sharepoint.com:/sites/IT',token);
@@ -74,13 +74,13 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
    if(!b.ok)throw Error('Cannot locate the shared document library ('+b.status+').');
    const drive=await b.json();return endpoint=base+'/drives/'+encodeURIComponent(drive.id)+'/root:/'+sourcePath(year).split('/').map(encodeURIComponent).join('/');
  }
- function setNotice(text){if(!signal.aborted){notice.textContent=text;live.textContent=/^Shared SharePoint calendar|^Saved in shared SharePoint/.test(text)?'':text;}}
+ function setNotice(text){if(!signal.aborted){notice.textContent=text;live.textContent=adminMode||/^Shared SharePoint calendar|^Saved in shared SharePoint/.test(text)?'':text;}}
  function sync(){pdf.disabled=!data;pdf.textContent=data?.source.xlsxBase64?'Download original Excel':'Open original PDF';importBtn.disabled=!loaded||!!data||busy;refresh.disabled=busy}
  async function load(interactive=false){
    if(busy)return;busy=true;sync();setNotice('Loading shared SharePoint calendar…');
    try{
      const token=await getReadToken(interactive);const url=await locate(token);const r=await request(url,token);
-     if(r.status===404){data=null;etag=null;loaded=true;setNotice('No shared calendar for this year. Import a validated calendar and original source package. Historical schedules do not prove that counts were completed.');}
+     if(r.status===404){data=null;etag=null;loaded=true;setNotice(adminMode?'No shared calendar for this year. Import a validated calendar and original source package.':'No shared calendar for this year. Contact the portal administrator.');}
      else {if(!r.ok)throw Error('Cannot open shared calendar ('+r.status+').');const meta=await r.json();
        const download=new URL(meta['@microsoft.graph.downloadUrl']);if(download.protocol!=='https:')throw Error('Invalid SharePoint download address.');
        const response=await fetch(download,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Cannot download the shared calendar.');
@@ -100,12 +100,13 @@ export async function mountCalendar(target,{signal,getReadToken,getWriteToken,ye
    finally{busy=false;sync();}
  }
  file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>5e6)throw Error('Import exceeds the supported file size.');
-   const next=validateCalendar(JSON.parse(await f.text()),year);if(data)throw Error('An existing calendar cannot be overwritten by import.');if(!confirm('Publish this calendar and its original source to the shared Triton SharePoint document library?'))return;await save(next);
+   const next=validateCalendar(JSON.parse(await f.text()),year);if(!adminMode)throw Error('Calendar imports are available in Admin Center only.');if(data)throw Error('An existing calendar cannot be overwritten by import.');if(!confirm('Publish this calendar and its original source to the shared Triton SharePoint document library?'))return;await save(next);
  }catch(e){setNotice(e.message)}finally{file.value=''}};
  const phase=e=>data.tracking[e.id]?.phase||'Scheduled';
  const status=e=>e.kind!=='Inventory'?e.kind:phase(e)==='Completed'?'Completed':e.end<time?(year<Number(time.slice(0,4))?'Historical plan / verify':'Past due / verify'):phase(e);
  function draw(){
-   body.replaceChildren();admin.querySelector('.ic-source-notes')?.remove();if(!data)return;if(data.source.warnings?.length||data.source.note){const details=E('details',undefined,'ic-source-notes');details.append(E('summary','Source notes and date discrepancies'));if(data.source.note)details.append(E('p',data.source.note));for(const w of data.source.warnings||[])details.append(E('p',w));admin.append(details);if(data.source.warnings?.length){const warning=E('p',data.source.warnings.length+' source notes or date discrepancies. See original files below.','inv-muted');body.append(warning);}}
+   body.replaceChildren();admin.querySelector('.ic-source-notes')?.remove();if(!data)return;if(data.source.warnings?.length||data.source.note){const details=E('details',undefined,'ic-source-notes');details.append(E('summary','Source notes and date discrepancies'));if(data.source.note)details.append(E('p',data.source.note));for(const w of data.source.warnings||[])details.append(E('p',w));admin.append(details);if(data.source.warnings?.length&&!adminMode){const warning=E('p',data.source.warnings.length+' source notes or date discrepancies. Contact the portal administrator.','inv-muted');body.append(warning);}}
+    if(adminMode)return;
    const events=[...data.events].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)),counts=events.filter(e=>e.kind==='Inventory'),done=counts.filter(e=>phase(e)==='Completed'),next=counts.find(e=>e.end>=time&&phase(e)!=='Completed');
    const stat=(label,value,detail)=>add(E('article',undefined,'inv-stat'),E('small',label),E('strong',value),E('span',detail,'inv-muted'));
    body.append(add(E('div',undefined,'inv-kpis'),stat('Inventories scheduled',String(counts.length),'Full counts planned for '+year),stat('Marked complete',done.length+' / '+counts.length,'Recorded tracking status'),stat('Next scheduled inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Awaiting confirmation',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Scheduled end date has passed')));
