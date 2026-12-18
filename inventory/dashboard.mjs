@@ -185,7 +185,7 @@ export function drawInventory(target, snapshot) {
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');
   const panels={};
   const buttons={};
-  for(const key of ['Overview','Branches','Categories','Data checks']) {
+  for(const key of ['Overview','Branches','Categories','Audit history','Data checks']) {
     const button=el('button',key);button.onclick=()=>show(key);buttons[key]=button;nav.append(button);
     panels[key]=el('div',undefined,'inv-flow-body');
   }
@@ -301,6 +301,22 @@ export function drawInventory(target, snapshot) {
   }
   panels.Categories.append(cat);
 
+  const history=panel('Historical count results','Reported master-workbook rows, including entries excluded from the matched executive comparison. A reported count date is not evidence of financial sign-off.');
+  const historyYear=el('select');historyYear.setAttribute('aria-label','Historical results year');
+  ['All years','2025','2026'].forEach(v=>historyYear.append(el('option',v)));
+  const historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch code';historySearch.setAttribute('aria-label','Historical branch search');
+  const historyRows=el('div');
+  function drawHistory(){
+    const years=historyYear.value==='All years'?[2025,2026]:[Number(historyYear.value)];
+    const matches=years.flatMap(year=>snapshot.years[year].map(r=>({...r,year}))).filter(r=>r.code.includes(historySearch.value.trim().toUpperCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.code.localeCompare(b.code));
+    historyRows.replaceChildren(matches.length?table(['Year','Reported date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],matches.map(r=>{
+      const b=el('button',r.code,'inv-branch');b.onclick=()=>openBranch(r.code);
+      const issue=audit.find(a=>a.year===r.year&&a.code===r.code&&a.column===r.column);
+      return [String(r.year),r.date||'Not reported',b,r.column,fmt(r.total[2],2),fmt(r.total[0],0),issue?issue.issue:'Eligible in matched comparison'];
+    })):el('p','No matching source rows.'));
+  }
+  historyYear.onchange=drawHistory;historySearch.oninput=drawHistory;
+  history.append(append(el('div',undefined,'inv-controls'),historyYear,historySearch),historyRows,el('p','Use the Inventory source archive for earlier or supporting original reports. Records outside 2025–2026 are not included in these calculations.','inv-muted'));drawHistory();panels['Audit history'].append(history);
   const checks=panel('Source checks','Resolve these entries against the branch reports before expanding the headline comparison.');
   const corrected=panel('Houston and Indianapolis','2026 figures in the refreshed master.');
   const updated=['HOU','HOU RDC','INDY'].flatMap(code=>sourceRows(code,2026));
@@ -386,20 +402,27 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sky261215',root);
   const shell=el('section',undefined,'inventory-report inv-flow');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
-  const calendar=el('div'),performance=el('div');
-  const choices=[['2027 Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance]];
-  let initialized=false;
+  const calendar=el('div'),performance=el('div'),archive=el('div');
+  const choices=[['Inventory Calendar',calendar],['2025–2026 Inventory Performance',performance],['Inventory Source Archive',archive]];
+  let initialized=false,archiveInitialized=false,calendarInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>show(target);nav.append(b);return b;
   });
   function show(target) {
     choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
     if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
+    if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=history261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
+    if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar();}
   }
-  shell.append(nav,calendar,performance);view.append(style,shell);
+  function setupCalendar(){
+    const filters=el('div',undefined,'inv-controls'),label=el('label','Calendar year '),years=el('select');years.setAttribute('aria-label','Calendar year');
+    const max=Math.max(2027,new Date().getFullYear()+1);
+    for(let year=max;year>=2022;year--){const option=el('option',String(year));years.append(option)}
+    years.value=String(max);label.append(years);filters.append(label);const archiveButton=el('button','Browse original schedules');archiveButton.type='button';archiveButton.onclick=()=>show(archive);filters.append(archiveButton);const content=el('div');calendar.append(filters,content);
+    let controller;
+    const load=async()=>{if(controller)controller.abort();controller=new AbortController();const sub=controller.signal;const year=Number(years.value);content.replaceChildren();try{const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=history261218',root));if(!sub.aborted&&!signal.aborted)await mountCalendar(content,{...shared,year,signal:sub});}catch(error){if(!sub.aborted&&!signal.aborted)content.append(el('p','Calendar unavailable: '+error.message));}};
+    signal.addEventListener('abort',()=>controller?.abort(),{once:true});years.onchange=load;void load();
+  }
+  shell.append(nav,calendar,performance,archive);view.append(style,shell);
   show(calendar);
-  try{
-    const {mountCalendar}=await import(new URL('inventory/calendar.mjs?v=20271218a',root));
-    if(!signal.aborted)await mountCalendar(calendar,{signal,...shared});
-  }catch(error){if(!signal.aborted)calendar.append(el('p','Calendar unavailable: '+error.message));}
 }
