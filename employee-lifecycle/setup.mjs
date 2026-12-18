@@ -114,18 +114,18 @@ export function mountEmployeeSetup(view,signal,{node,renderRecords,loadPrivateTe
  const role=()=>rules?.roles.find(r=>r.name===chosenRole);
  async function ingest(buffer,name){
   try{rules=await readSetupWorkbook(buffer);if(signal.aborted)return;source=name;status=rules.roles.length+' roles · '+rules.branches.length+' branches loaded. Rules are in memory for this session only.';chosenRole=rules.roles.some(r=>r.name===chosenRole)?chosenRole:'';formerRole='';branch='';checks.clear();}
-  catch(e){status=e.message;}
+  catch(e){status='Unable to load these results. Please try again.';}
   if(!signal.aborted)draw();
  }
- async function connectShared(interactive=false){if(!loadSharedMaster)return;status='Loading shared IT role requirements…';draw();try{const data=await loadSharedMaster(interactive);if(signal.aborted)return;await ingest(data.buffer,data.name+' (IT SharePoint)');}catch(e){status='Could not load the shared master: '+e.message+' Use Refresh shared master or select a workbook manually.';if(!signal.aborted)draw();}}
+ async function connectShared(interactive=false){if(!loadSharedMaster)return;status='Loading shared IT role requirements…';draw();try{const data=await loadSharedMaster(interactive);if(signal.aborted)return;await ingest(data.buffer,data.name+' (IT SharePoint)');}catch(e){status='Unable to load role requirements. Please try again.';if(!signal.aborted)draw();}}
  function templateControls(p){
-  add(p,'h2','Role requirements source');
-  add(p,'p',source?'Loaded: '+source:'Import the approved onboarding workbook to populate the role, application, license and location rules.','es-muted');
+  add(p,'h2','Role requirements');
+  add(p,'p',source?'Role requirements loaded':'Import the approved onboarding workbook to populate the role, application, license and location rules.','es-muted');
   const actions=add(p,'div','','es-actions');
   if(loadSharedMaster)button(actions,'Refresh shared master',()=>connectShared(true),'primary');
   const label=add(actions,'label','Select workbook');const input=add(label,'input');input.type='file';input.accept='.xlsx';input.onchange=async()=>{const f=input.files?.[0];if(f)await ingest(await f.arrayBuffer(),f.name);};
-  button(actions,privateLoaded?'Refresh private workbooks':'Find private workbooks',async()=>{status='Looking for workbooks in the signed-in OneDrive folder…';draw();try{privateFiles=await loadPrivateTemplates();privateLoaded=true;status=privateFiles.length?'Choose a private workbook below.':'No .xlsx files found in the existing employee transition folder.';}catch(e){status=e.message;}if(!signal.aborted)draw();});
-  if(privateFiles.length){const s=select(p,'Private workbook',[{value:'',label:'Choose workbook'},...privateFiles.map(f=>({value:f.id,label:f.name}))],'',async id=>{if(!id)return;const file=privateFiles.find(f=>f.id===id);try{await ingest(await readPrivateTemplate(file),file.name);}catch(e){status=e.message;draw();}});s.required=false;}
+  button(actions,privateLoaded?'Refresh private workbooks':'Find private workbooks',async()=>{status='Looking for workbooks in the signed-in OneDrive folder…';draw();try{privateFiles=await loadPrivateTemplates();privateLoaded=true;status=privateFiles.length?'Choose a private workbook below.':'No .xlsx files found in the existing employee transition folder.';}catch(e){status='Unable to load these results. Please try again.';}if(!signal.aborted)draw();});
+  if(privateFiles.length){const s=select(p,'Private workbook',[{value:'',label:'Choose workbook'},...privateFiles.map(f=>({value:f.id,label:f.name}))],'',async id=>{if(!id)return;const file=privateFiles.find(f=>f.id===id);try{await ingest(await readPrivateTemplate(file),file.name);}catch(e){status='Unable to load these results. Please try again.';draw();}});s.required=false;}
   if(status){const msg=add(p,'p',status,'es-muted');msg.setAttribute('role','status');}
   add(p,'p','Only reference worksheets are imported. Employee forms, passwords and credentials are excluded. Nothing is uploaded by the workbook selector.','es-muted');
  }
