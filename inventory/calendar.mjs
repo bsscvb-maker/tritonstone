@@ -1,0 +1,139 @@
+const base='https://graph.microsoft.com/v1.0';
+const sourcePath='Triton Management Portal/Inventory Calendar 2027.json';
+const phases=['Scheduled','Preparing','Counting','Reconciling','Review pending','Completed'];
+const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const add=(n,...children)=>{n.append(...children);return n};
+function button(label,fn,cls='inv-branch'){const b=E('button',label,cls);b.type='button';b.onclick=fn;return b}
+function select(label,options,value){const n=E('select');n.setAttribute('aria-label',label);for(const v of options){const o=E('option',v);o.value=v;n.append(o)}n.value=value;return n}
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const dt=s=>new Date(s+'T12:00:00');
+const fdate=s=>dt(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const range=e=>fdate(e.start)+(e.start===e.end?'':' – '+fdate(e.end));
+export function validateCalendar(data){
+ if(data?.version!==1||data.year!==2027||!Array.isArray(data.events)||!data.events.length||data.events.length>500||!data.tracking||typeof data.tracking!=='object'||Array.isArray(data.tracking))throw Error('Invalid 2027 calendar import.');
+ if(data.source?.name!=='2027-Triton-Calendar.pdf'||typeof data.source.pdfBase64!=='string'||data.source.pdfBase64.length>4e6||!data.source.pdfBase64.startsWith('JVBERi0'))throw Error('The original calendar PDF is missing or invalid.');
+ const ids=new Set();
+ for(const e of data.events){if(typeof e.id!=='string'||ids.has(e.id)||typeof e.name!=='string'||!e.name.trim()||typeof e.region!=='string'||!['Inventory','Holiday','Company event'].includes(e.kind)||![e.start,e.end].every(x=>typeof x==='string'&&/^2027-\d{2}-\d{2}$/.test(x)&&!isNaN(dt(x))&&iso(dt(x))===x)||e.end<e.start)throw Error('Invalid or duplicate calendar event.');ids.add(e.id)}
+ for(const [id,t] of Object.entries(data.tracking)){if(!data.events.some(e=>e.id===id&&e.kind==='Inventory')||!phases.includes(t?.phase)||typeof t.lead!=='string'||typeof t.notes!=='string')throw Error('Invalid count tracking record.')}
+ return data;
+}
+export async function mountCalendar(target,{signal,getReadToken,getWriteToken}){
+ let data=null,etag=null,endpoint=null,loaded=false,busy=false,month=0,mode='Month',type='All types',region='All regions',query='',selected=null;
+ const time=iso(new Date());
+ const root=E('section',undefined,'inventory-report inv-flow inv-cal');
+ const css=E('style');css.textContent=`
+ .inv-cal .ic-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+ .inv-cal .ic-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ .inv-cal .ic-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+ .inv-cal .ic-day{min-height:90px;padding:6px;border:1px solid #466589;border-radius:7px;overflow:hidden;background:#1a3355}
+ .inv-cal .ic-day-empty{opacity:.35}.inv-cal .ic-day strong{font-size:.85rem}
+ .inv-cal .ic-weekday{text-align:center;color:#d3e3ff;font-size:.8rem}
+ .inv-cal .ic-event{display:block;text-align:left;width:100%;min-height:27px;margin-top:5px;white-space:normal;overflow-wrap:anywhere;font-size:.76rem;line-height:1.2;padding:5px!important;border:1px solid #6287bd;background:#27549c;color:#fff;border-radius:5px;cursor:pointer}
+ .inv-cal .ic-event.holiday{background:#765318;border-color:#d8ad52}.inv-cal .ic-event.company-event{background:#624085;border-color:#bca0dc}.inv-cal .ic-event.completed{background:#116958;border-color:#62e2bc}
+ .inv-cal .ic-event.review{background:#724251;border-color:#ff9baa}
+ .inv-cal .ic-year{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ .inv-cal .ic-year-card{border:1px solid #466589;border-radius:8px;padding:12px;min-width:0}.inv-cal .ic-year-card h3{margin:0 0 8px}
+ .inv-cal .ic-detail{border-top:4px solid #438bff}.inv-cal .ic-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+ .inv-cal .ic-form label{display:grid;gap:4px}.inv-cal input,.inv-cal select,.inv-cal textarea{max-width:100%;min-width:0;background:#162e4c;color:#f4f8ff;border:1px solid #466589;border-radius:7px;padding:9px;font:inherit}
+ .inv-cal .ic-notes{grid-column:1/-1}.inv-cal .ic-status{margin:4px 0;color:#d3e3ff}
+ .inv-cal .ic-legend{display:flex;gap:8px;flex-wrap:wrap}.inv-cal .ic-legend span{border:1px solid #466589;border-radius:6px;padding:3px 8px;font-size:.82rem}
+ .inv-cal .ic-row{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #466589;padding:10px 0}.inv-cal .ic-row:last-child{border:0}.inv-cal .ic-row small{display:block;color:#d3e3ff}
+ .inv-cal .ic-row button{text-align:left;white-space:normal}.inv-cal .ic-row>span{font-size:.8rem;text-align:right}
+ @media(max-width:760px){.inv-cal .ic-year{grid-template-columns:repeat(2,minmax(0,1fr))}.inv-cal .ic-day{min-height:55px;padding:3px}.inv-cal .ic-event{font-size:.66rem;padding:2px!important}}
+ @media(max-width:470px){.inv-cal .ic-year,.inv-cal .ic-form{grid-template-columns:1fr}.inv-cal .ic-grid{gap:2px}.inv-cal .ic-weekday{font-size:.65rem}.inv-cal .ic-event{font-size:.62rem}}
+ `;
+ const header=E('article',undefined,'inv-panel');
+ const actions=E('div',undefined,'ic-actions');
+ const notice=E('p','Connecting to shared SharePoint…','ic-status');notice.setAttribute('role','status');
+ const file=E('input');file.type='file';file.accept='.json,application/json';file.hidden=true;
+ const importBtn=button('Import calendar + original PDF',()=>file.click());
+ const refresh=button('Refresh shared calendar',()=>load(true));
+ const pdf=button('Open original PDF',()=>{
+   if(!data)return;
+   const raw=atob(data.source.pdfBase64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+   const a=E('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ });
+ pdf.disabled=true;importBtn.disabled=true;
+ actions.append(pdf,refresh,importBtn,file);
+ header.append(add(E('div',undefined,'ic-header'),E('h2','2027 full inventory calendar'),actions),notice);
+ const body=E('div',undefined,'inv-flow-body');root.append(css,header,body);target.append(root);
+ const request=(url,token,options={})=>fetch(url,{cache:'no-store',signal,referrerPolicy:'no-referrer',...options,headers:{Authorization:'Bearer '+token,...options.headers}});
+ async function locate(token){if(endpoint)return endpoint;
+   const a=await request(base+'/sites/tritonstonela.sharepoint.com:/sites/IT',token);
+   if(!a.ok)throw Error('Cannot locate the shared IT SharePoint site ('+a.status+').');
+   const {id}=await a.json();const b=await request(base+'/sites/'+encodeURIComponent(id)+'/drive',token);
+   if(!b.ok)throw Error('Cannot locate the shared document library ('+b.status+').');
+   const drive=await b.json();return endpoint=base+'/drives/'+encodeURIComponent(drive.id)+'/root:/'+sourcePath.split('/').map(encodeURIComponent).join('/');
+ }
+ function setNotice(text){if(!signal.aborted)notice.textContent=text}
+ function sync(){pdf.disabled=!data;importBtn.disabled=!loaded||!!data||busy;refresh.disabled=busy}
+ async function load(interactive=false){
+   if(busy)return;busy=true;sync();setNotice('Loading shared SharePoint calendar…');
+   try{
+     const token=await getReadToken(interactive);const url=await locate(token);const r=await request(url,token);
+     if(r.status===404){data=null;etag=null;loaded=true;setNotice('No shared calendar yet. Import the prepared JSON package once to publish the schedule and PDF privately.');}
+     else {if(!r.ok)throw Error('Cannot open shared calendar ('+r.status+').');const meta=await r.json();
+       const download=new URL(meta['@microsoft.graph.downloadUrl']);if(download.protocol!=='https:')throw Error('Invalid SharePoint download address.');
+       const response=await fetch(download,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error('Cannot download the shared calendar.');
+       data=validateCalendar(await response.json());etag=meta.eTag;if(!etag)throw Error('SharePoint did not supply a version.');loaded=true;setNotice('Shared SharePoint calendar · original PDF included · source issued December 16, 2026.');}
+     draw();
+   }catch(e){loaded=false;setNotice('Calendar unavailable: '+e.message);draw();}
+   finally{busy=false;sync();}
+ }
+ async function save(next){
+   if(busy||!loaded)return;busy=true;sync();setNotice('Saving to shared SharePoint…');
+   try{validateCalendar(next);const token=await getWriteToken();const url=await locate(token);
+     const r=await request(url+':/content'+(!etag?'?@microsoft.graph.conflictBehavior=fail':''),token,{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(next)});
+     if(!r.ok)throw Error(r.status===412||r.status===409?'A colleague has changed the shared calendar. Refresh before trying again.':'Shared SharePoint save failed ('+r.status+').');
+     const saved=await r.json();etag=saved.eTag;if(!etag){loaded=false;throw Error('Saved, but the version was not returned. Refresh before making further edits.');}
+     data=next;setNotice('Saved in shared SharePoint · available to authorized users.');draw();
+   }catch(e){setNotice(e.message);}
+   finally{busy=false;sync();}
+ }
+ file.onchange=async()=>{try{const f=file.files[0];if(!f)return;if(f.size>5e6)throw Error('Import exceeds the supported file size.');
+   const next=validateCalendar(JSON.parse(await f.text()));if(data)throw Error('An existing calendar cannot be overwritten by import.');if(!confirm('Publish this calendar and its original PDF to the shared Triton SharePoint document library?'))return;await save(next);
+ }catch(e){setNotice(e.message)}finally{file.value=''}};
+ const phase=e=>data.tracking[e.id]?.phase||'Scheduled';
+ const status=e=>e.kind!=='Inventory'?e.kind:phase(e)==='Completed'?'Completed':e.end<time?'Past due / verify':phase(e);
+ function draw(){
+   body.replaceChildren();if(!data)return;
+   const events=[...data.events].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)),counts=events.filter(e=>e.kind==='Inventory'),done=counts.filter(e=>phase(e)==='Completed'),next=counts.find(e=>e.end>=time&&phase(e)!=='Completed');
+   const stat=(label,value,detail)=>add(E('article',undefined,'inv-stat'),E('small',label),E('strong',value),E('span',detail,'inv-muted'));
+   body.append(add(E('div',undefined,'inv-kpis'),stat('Scheduled full inventories',String(counts.length),'2027 calendar'),stat('Recorded complete',done.length+' / '+counts.length,'Tracking status, not SKU accuracy'),stat('Next inventory',next?next.name:'—',next?range(next):'None upcoming'),stat('Past close · not complete',String(counts.filter(e=>e.end<time&&phase(e)!=='Completed').length),'Verify count status')));
+   const p=E('article',undefined,'inv-panel');const filter=E('div',undefined,'inv-controls');
+   const modes=select('Calendar view',['Month','Year','List'],mode),types=select('Event type',['All types','Inventory','Holiday','Company event'],type),regions=select('Region',['All regions',...new Set(counts.map(e=>e.region))],region);
+   const search=E('input');search.type='search';search.placeholder='Find a location or event';search.setAttribute('aria-label','Find a location or event');search.value=query;
+   const prev=button('Previous month',()=>{month=Math.max(0,month-1);draw()});const nextMonth=button('Next month',()=>{month=Math.min(11,month+1);draw()});prev.disabled=month===0;nextMonth.disabled=month===11;
+   const monthLabel=E('strong',new Date(2027,month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
+   const monthSwitch=add(E('div',undefined,'ic-actions'),prev,monthLabel,nextMonth);
+   filter.append(modes,types,regions,search);p.append(add(E('div',undefined,'ic-header'),E('h2','Schedule'),mode==='Month'?monthSwitch:E('span','2027')),filter,
+   add(E('div',undefined,'ic-legend'),E('span','Blue · Inventory'),E('span','Gold · Holiday'),E('span','Purple · Company event'),E('span','Green · Complete')));
+   const listing=E('div');p.append(listing);body.append(p);
+   function filtered(){return events.filter(e=>(type==='All types'||e.kind===type)&&(region==='All regions'||e.region===region)&&(e.name+' '+e.region).toLowerCase().includes(query.toLowerCase()));}
+   const detail=E('article',undefined,'inv-panel ic-detail');detail.hidden=true;body.append(detail);
+   function open(e){selected=e.id;detail.hidden=false;detail.replaceChildren(add(E('div',undefined,'ic-header'),E('h2',e.name),button('Close',()=>{selected=null;detail.hidden=true})),E('p',range(e)+' · '+e.region+' · '+status(e),'inv-muted'));
+     if(e.kind!=='Inventory')return;
+     const tracker=data.tracking[e.id]||{phase:'Scheduled',lead:'',notes:''};
+     const form=E('div',undefined,'ic-form');const state=select('Workflow status',phases,tracker.phase),lead=E('input');lead.value=tracker.lead;lead.maxLength=160;const notes=E('textarea');notes.rows=4;notes.value=tracker.notes;notes.maxLength=4000;
+     const label=(name,node,cls)=>add(E('label',name,cls),node);
+     form.append(label('Count workflow status',state),label('Count lead / coordinator',lead),label('Preparation, count and reconciliation notes',notes,'ic-notes'));
+     const saveBtn=button('Save shared tracking',async()=>{if(busy||!loaded)return;saveBtn.disabled=true;try{if(state.value==='Completed'&&tracker.phase!=='Completed'&&!confirm('Record this inventory as complete? This records tracking status only, not a financial approval or ERP adjustment.'))return;const next=structuredClone(data);next.tracking[e.id]={phase:state.value,lead:lead.value.trim(),notes:notes.value.trim(),updatedAt:new Date().toISOString()};await save(next);}finally{saveBtn.disabled=!loaded;}});
+     saveBtn.disabled=!loaded;
+     detail.append(E('p','Recorded status only. Physical SKU quantities and approved adjustments remain in the authorized inventory system until integrated.','inv-muted'),form,saveBtn);
+   }
+   function eventButton(e){const b=button(e.name,()=>{open(e);detail.scrollIntoView({block:'nearest'})},'ic-event '+(e.kind==='Holiday'?'holiday':e.kind==='Company event'?'company-event':phase(e)==='Completed'?'completed':e.end<time?'review':''));b.title=range(e)+' · '+status(e);b.setAttribute('aria-label',e.name+', '+range(e)+', '+status(e));return b}
+   function renderListing(){listing.replaceChildren();const matches=filtered();
+    if(mode==='Month'){
+      const grid=E('div',undefined,'ic-grid');for(const day of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])grid.append(E('div',day,'ic-weekday'));
+      const first=new Date(2027,month,1),last=new Date(2027,month+1,0).getDate(),offset=first.getDay(),cells=Math.ceil((offset+last)/7)*7;
+      for(let i=0;i<cells;i++){const day=i-offset+1,valid=day>=1&&day<=last,cell=E('div',undefined,'ic-day'+(valid?'':' ic-day-empty'));if(valid){const date=iso(new Date(2027,month,day));cell.append(E('strong',String(day)));for(const e of matches.filter(x=>x.start<=date&&x.end>=date))cell.append(eventButton(e));}grid.append(cell)}listing.append(grid);
+    }else if(mode==='Year'){
+      const grid=E('div',undefined,'ic-year');for(let m=0;m<12;m++){const card=E('section',undefined,'ic-year-card'),monthName=new Date(2027,m).toLocaleDateString('en-US',{month:'long'});card.append(E('h3',monthName));const rows=matches.filter(e=>Number(e.start.slice(5,7))===m+1);for(const e of rows){const b=eventButton(e);b.textContent=range(e)+' · '+e.name;card.append(b)}if(!rows.length)card.append(E('small','No matching events','inv-muted'));grid.append(card)}listing.append(grid);
+    }else{for(const e of matches){const b=button(e.name,()=>{open(e);detail.scrollIntoView({block:'nearest'})});listing.append(add(E('div',undefined,'ic-row'),add(E('div'),b,E('small',range(e)+' · '+e.region)),E('span',status(e))))}if(!matches.length)listing.append(E('p','No matching events.'))}
+   }
+   modes.onchange=()=>{mode=modes.value;draw()};types.onchange=()=>{type=types.value;renderListing()};regions.onchange=()=>{region=regions.value;renderListing()};search.oninput=()=>{query=search.value;renderListing()};renderListing();
+   if(selected){const chosen=events.find(e=>e.id===selected);if(chosen)open(chosen)}
+ }
+ draw();await load();
+}
