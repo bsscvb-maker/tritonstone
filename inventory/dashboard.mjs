@@ -92,11 +92,13 @@ function panel(title, subtitle) {
   if (subtitle) box.append(el('p',subtitle,'inv-muted'));
   return box;
 }
-function table(headers, rows) {
+function compareSort(a,b,direction){if(a==null||b==null)return a==null?(b==null?0:1):-1;return direction*(typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b)));}
+function changeSort(state,column){state.direction=state.column===column?-state.direction:1;state.column=column;}
+function table(headers, rows, sorting=null) {
   const t = el('table');
   const head = el('tr');
   const numeric=headers.map(label=>/accuracy|adjustment|(?:^|\s)net(?:\s|$)|change|%|\$|^Result \d+$|^20\d{2}$/i.test(label));
-  headers.forEach((label,i)=>{const heading=el('th',label,numeric[i]?'inv-numeric-cell':undefined); heading.scope='col';if(label==='Inventory Adjustment (%)')heading.title='Reported inventory adjustment percentage. The calculation basis has not been established.';head.append(heading);});
+  headers.forEach((label,i)=>{const heading=el('th',label,numeric[i]?'inv-numeric-cell':undefined); heading.scope='col';if(label==='Inventory Adjustment (%)')heading.title='Reported inventory adjustment percentage. The calculation basis has not been established.';if(sorting){const active=sorting.column===i,ascending=sorting.direction===1;const arrow=el('span',active?(ascending?'↑':'↓'):'↕','inv-sort-arrow');arrow.setAttribute('aria-hidden','true');const button=el('button',undefined,'inv-sort-header');button.type='button';button.dataset.invSort=String(i);button.append(el('span',label),arrow);button.setAttribute('aria-label','Sort '+label+' '+(active&&ascending?'descending':'ascending'));if(active)heading.setAttribute('aria-sort',ascending?'ascending':'descending');heading.replaceChildren(button);button.onclick=()=>sorting.onSort(i);}head.append(heading);});
   t.append(append(el('thead'),head));
   const body = el('tbody');
   rows.forEach(items=>body.append(append(el('tr'),...items.map((value,i)=>append(el('td',undefined,numeric[i]?'inv-numeric-cell':undefined),value instanceof Node?value:el('span',value))))));
@@ -253,8 +255,7 @@ function drawComparison(target,snapshot,from,to) {
 
   const branches=panel('Branch scorecard','Select a branch to view its results.');
   const query=el('input');query.type='search';query.placeholder='Find a branch';query.setAttribute('aria-label','Find a branch');
-  const sort=el('select');sort.setAttribute('aria-label','Sort branches');
-  ['Largest accuracy decline','Lowest '+to+' accuracy','Largest negative dollar swing','Branch code'].forEach(label=>sort.append(el('option',label)));
+  const branchSort={column:3,direction:1};
   const population=el('select');population.setAttribute('aria-label','Branch coverage');
   ['Matched branches','All branch codes'].forEach(label=>population.append(el('option',label)));
   const listing=el('div');
@@ -282,18 +283,19 @@ function drawComparison(target,snapshot,from,to) {
   function drawBranches() {
     const term=query.value.trim().toUpperCase();
     const byCode=(a,b)=>a.code.localeCompare(b.code);
-    const order=[(a,b)=>a.delta-b.delta,(a,b)=>a.current.total[2]-b.current.total[2],(a,b)=>a.move-b.move,byCode][sort.selectedIndex];
+    const key=r=>[r.code,r.prior.total[2],r.current.total[2],r.delta,r.prior.total[0],r.current.total[0],r.move][branchSort.column];const order=(a,b)=>compareSort(key(a),key(b),branchSort.direction)||byCode(a,b);
     const ranked=rows.filter(r=>r.code.includes(term)).sort(order);
     const list=ranked.map(row=>[row.code,rate(row.prior.total[2]),rate(row.current.total[2]),points(row.delta),dollars(row.prior.total[0]),dollars(row.current.total[0]),dollars(row.move)]);
     if(population.selectedIndex===1) {
       list.push(...allCodes.filter(code=>code.includes(term)&&!rows.some(r=>r.code===code)).map(code=>[code,'—','—','Outside matched set','—','—','—']));
     }
+    if(branchSort.column===0)list.sort((a,b)=>compareSort(a[0],b[0],branchSort.direction));
     listing.replaceChildren(list.length?table(['Branch',from+' accuracy',to+' accuracy','Accuracy change',from+' net',to+' net','Net change'],list.map(([code,...values])=>{
       const button=el('button',code,'inv-branch');button.onclick=()=>openBranch(code);return [button,...values];
-    })):el('p','No matching branches.'));
+    }),{...branchSort,onSort:i=>{changeSort(branchSort,i);drawBranches();listing.querySelector('[data-inv-sort="'+i+'"]')?.focus({preventScroll:true});}}):el('p','No matching branches.'));
   }
-  query.oninput=drawBranches;sort.onchange=drawBranches;population.onchange=drawBranches;
-  drawBranches();branches.append(append(el('div',undefined,'inv-controls'),query,sort,population),listing);
+  query.oninput=drawBranches;population.onchange=drawBranches;
+  drawBranches();branches.append(append(el('div',undefined,'inv-controls'),query,population),listing);
   panels.Branches.append(detail,branches);
 
   const cat=panel('Category accuracy','Each category uses its own matched set. A branch contributes only if that category has a usable result in both years.');
@@ -398,11 +400,11 @@ function drawAnnual(target,snapshot,year){
  actions.append(grid);overview.append(actions);
  const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;if(year<=2024)branchPanel.append(el('p','Partial historical coverage.','inv-muted'));
  const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
- const sort=el('select');sort.setAttribute('aria-label','Sort branches');['Lowest accuracy','Largest negative net adjustment','Branch code'].forEach(v=>sort.append(el('option',v)));
+ const branchSort={column:2,direction:1};
  const list=el('div');
  function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')).join(' | '),'inv-muted'),table(['Metric',...source.map((r,i)=>'Result '+(i+1))],['Net Inventory Adjustment ($)','Inventory Adjustment (%)','Inventory Accuracy'].map((label,i)=>[label,...source.map(r=>reportedCell(r,i))])),table(['Category',...source.flatMap((r,i)=>['Net Inventory Adjustment ($)','Inventory %','Accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>[0,1,2].map(j=>reportedCell(r,j,i)))])));detail.scrollIntoView({block:'start'});}
- function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=snapshot.years[year].filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','Inventory Accuracy','Net Inventory Adjustment ($)','Inventory Adjustment (%)'],results.map(r=>[branchButton(r.code),r.dateDisplay||r.date||'—',reportedCell(r,2),reportedCell(r,0),reportedCell(r,1)])):el('p','No matching source rows.'));}
- search.oninput=drawBranches;sort.onchange=drawBranches;initialize.Branches=drawBranches;branchPanel.append(append(el('div',undefined,'inv-controls'),search,sort),list);panels.Branches.append(detail,branchPanel);
+ function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const key=r=>[r.code,r.date||null,hasFigures(r)&&validRate(r.total[2])?r.total[2]:null,hasFigures(r)&&Number.isFinite(r.total[0])?r.total[0]:null,hasFigures(r)&&Number.isFinite(r.total[1])?r.total[1]:null][branchSort.column];const compare=(a,b)=>compareSort(key(a),key(b),branchSort.direction)||a.code.localeCompare(b.code);const results=snapshot.years[year].filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','Inventory Accuracy','Net Inventory Adjustment ($)','Inventory Adjustment (%)'],results.map(r=>[branchButton(r.code),r.dateDisplay||r.date||'—',reportedCell(r,2),reportedCell(r,0),reportedCell(r,1)]),{...branchSort,onSort:i=>{changeSort(branchSort,i);drawBranches();list.querySelector('[data-inv-sort="'+i+'"]')?.focus({preventScroll:true});}}):el('p','No matching source rows.'));}
+ search.oninput=drawBranches;initialize.Branches=drawBranches;branchPanel.append(append(el('div',undefined,'inv-controls'),search),list);panels.Branches.append(detail,branchPanel);
  const cat=panel('Category accuracy','Equal-weight average of branches with a usable reported category result.');
  initialize.Categories=()=>{for(const [i,label] of categories.entries()){const valid=rows.map(r=>r.detail[i]).filter(t=>validRate(t[2])&&(t[2]!==0||t[0]!==0||t[1]!==0));if(!valid.length)continue;const v=average(valid.map(t=>t[2]));const fill=el('span',undefined,'inv-new');fill.style.width=rate(v);cat.append(append(el('div',undefined,'inv-chart-row'),append(el('div'),el('strong',label),el('small',valid.length+' branches')),append(el('div',undefined,'inv-track'),fill),el('strong',rate(v))));}
  panels.Categories.append(cat);};
@@ -505,7 +507,7 @@ async function mountPerformance(view,signal,getToken,root,shared){
  retry.onclick=load;await load();
 }
 export async function mountInventory(view, signal, getToken, root, shared) {
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=alignment261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sorthead261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
@@ -537,7 +539,7 @@ function setupCalendar(calendar,signal,root,shared,adminMode=false){
   }
 
 export function mountInventoryCalendarAdmin(view,signal,root,shared){
-  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=alignment261218',root);
+  const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=sorthead261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const calendar=el('div'),archive=el('div'),audit=el('div');const nav=el('nav',undefined,'inv-flow-nav');const choices=[['Calendar administration',calendar],['Original files',archive],['Audit history',audit]];const started=new Set();for(const [label,pane] of choices){const b=el('button',label);b.onclick=()=>{for(const [,p] of choices)p.hidden=p!==pane;if(started.has(pane))return;started.add(pane);if(pane===calendar)setupCalendar(calendar,signal,root,shared,true);else if(pane===archive)import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(m=>m.mountArchive(archive,{signal,...shared}));else import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(m=>m.mountHistoricalAudit(audit,{signal,...shared}));};nav.append(b);}shell.append(nav,calendar,archive,audit);view.append(style,shell);nav.firstChild.click();
 }
