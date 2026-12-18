@@ -414,6 +414,7 @@ function drawAnnual(target,snapshot,year){
  target.replaceChildren(report);show('Overview');
  return ()=>{const value=coverageValue();coverageCard.querySelector('strong').textContent=value;coverageCard.setAttribute('aria-label','Reported Branches: '+value+'. '+coverageTip);};
 }
+function workbookModifiedLabel(snapshot,year){const modified=(snapshot.years[year]||[]).map(r=>Date.parse(r.source?.modified||'')).filter(Number.isFinite);const fallback=Date.parse(snapshot.sources?.[year]?.modified||'');if(Number.isFinite(fallback))modified.push(fallback);if(!modified.length)return 'Unavailable';return new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(Math.max(...modified)));}
 export function drawInventory(target,snapshot,{onViewChange}={}){
  let available=reportingYears(snapshot);if(!available.length)throw Error('No reported inventory results are available.');
  const params=new URLSearchParams(typeof location==='undefined'?'':location.search);
@@ -425,14 +426,15 @@ export function drawInventory(target,snapshot,{onViewChange}={}){
  const title=el('h1',undefined,'inv-perf-title'),scope=el('p',undefined,'inv-perf-scope');const sourceLink=el('a','Open source Excel');sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.hidden=true;
  const print=el('button','Print');print.type='button';print.onclick=()=>{body.querySelector('.inv-flow-nav button')?.click();window.print();};
  const controls=append(el('div',undefined,'inv-perf-controls'),append(el('label','Year '),selector),append(el('label','Compare '),compare),print);
- const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title),controls);
+ const freshness=el('p',undefined,'inv-perf-scope');freshness.setAttribute('aria-live','polite');const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title,freshness),controls);
  const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
  function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
+ function updateFreshness(){const year=Number(selector.value),prior=Number(compare.value);freshness.textContent=compare.value?'Source workbooks last modified — '+prior+': '+workbookModifiedLabel(snapshot,prior)+' · '+year+': '+workbookModifiedLabel(snapshot,year):'Source workbook last modified: '+workbookModifiedLabel(snapshot,year);}
  let refreshCoverage=()=>{},renderedCounts='';
- function render(){refreshCoverage=()=>{};const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];renderedCounts=[snapshot.years[year]?.length,compare.value?snapshot.years[prior]?.length:0].join(':');sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p','No comparable results are available.','inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';refreshCoverage=drawAnnual(body,snapshot,year);}}
+ function render(){refreshCoverage=()=>{};updateFreshness();const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];renderedCounts=[snapshot.years[year]?.length,compare.value?snapshot.years[prior]?.length:0].join(':');sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p','No comparable results are available.','inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';refreshCoverage=drawAnnual(body,snapshot,year);}}
  function change(){onViewChange?.({perfYear:selector.value,perfCompare:compare.value});render();}
  compareOptions(params.get('perfCompare')||'');selector.onchange=()=>{compareOptions(compare.value);change();};compare.onchange=change;render();
- return {refresh(){const selected=selector.value,previous=compare.value;available=reportingYears(snapshot);yearOptions(selected);compareOptions(previous);const counts=[snapshot.years[Number(selector.value)]?.length,compare.value?snapshot.years[Number(compare.value)]?.length:0].join(':');if(selected!==selector.value||previous!==compare.value||counts!==renderedCounts)render();else refreshCoverage();}};
+ return {refresh(){const selected=selector.value,previous=compare.value;available=reportingYears(snapshot);yearOptions(selected);compareOptions(previous);const counts=[snapshot.years[Number(selector.value)]?.length,compare.value?snapshot.years[Number(compare.value)]?.length:0].join(':');if(selected!==selector.value||previous!==compare.value||counts!==renderedCounts)render();else{refreshCoverage();updateFreshness();}}};
 }
 
 
@@ -490,7 +492,7 @@ async function mountPerformance(view,signal,getToken,root,shared){
  const retry=el('button','Retry','inv-branch');retry.hidden=true;view.append(retry);
  async function load(){
   notice.hidden=false;notice.textContent='Loading inventory results…';retry.hidden=true;
-  const params=new URLSearchParams(location.search),requested=Number(params.get('perfYear'))||2026,prior=Number(params.get('perfCompare'));let controller;
+  const params=new URLSearchParams(location.search),requested=Number(params.get('perfYear'))||Math.max(...reportNames.map(r=>r.year??0)),prior=Number(params.get('perfCompare'));let controller;
   function progress(snapshot,complete=false){
    if(signal.aborted||!Object.keys(snapshot.years).length)return;
    const years=reportingYears(snapshot);if(!years.length)return;
@@ -511,7 +513,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
-  const choices=[['Calendar',calendar],['Performance',performance]];
+  const choices=[['Performance',performance],['Calendar',calendar]];
   let initialized=false,archiveInitialized=false,calendarInitialized=false,historicalInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>{shared.onViewChange?.({invTab:label});show(target);};nav.append(b);return b;
@@ -525,7 +527,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   }
   shell.append(nav,calendar,performance,historical,archive);view.append(style,shell);
   const requested=new URLSearchParams(location.search).get('invTab');
-  show(choices.find(([label])=>label===requested)?.[1]||calendar);
+  show(choices.find(([label])=>label===requested)?.[1]||performance);
 }
 
 function setupCalendar(calendar,signal,root,shared,adminMode=false){
