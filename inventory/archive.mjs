@@ -13,10 +13,10 @@ export async function mountArchive(target,{signal,getReadToken}){
  for(const y of ['All years',...Array.from({length:9},(_,i)=>String(2027-i)),'Older / unspecified'])year.append(E('option',y));
  const kind=E('select');kind.setAttribute('aria-label','Filter source document type');
  for(const label of ['All documents','Schedules & calendars','Audit & results','Cycle counts','Preparation & procedures','Other'])kind.append(E('option',label));
- let driveId,root,items=[],stack=[],token,scanning=false,all=false,version=0;
+ let driveId,root,items=[],stack=[],token,scanning=false,all=false,version=0,indexState=null;
  const connect=button('Connect / refresh',()=>load(true)),scan=button('Search all subfolders',()=>scanAll());scan.disabled=true;
  const folderLink=E('a','Open original SharePoint folder');folderLink.target='_blank';folderLink.rel='noopener noreferrer';folderLink.hidden=true;
- toolbar.append(connect,scan,folderLink,q,year,kind);panel.append(E('h2','Inventory source archive'),E('p','Browse original schedules, count results, cycle-count records and preparation documents in the authorized Ops Analyst inventory folder. Source documents are not copied or modified by this view.'),toolbar,status,trail,listing);target.append(panel);
+ toolbar.append(connect,scan,folderLink,q,year,kind);panel.append(E('h2','Inventory source archive'),E('p','Browse original schedules, count results, cycle-count records and preparation documents in the authorized Ops Analyst inventory folder. Originals are read-only; authorized users can download copies directly from SharePoint.'),toolbar,status,trail,listing);target.append(panel);
  async function request(url){
   if(!url.startsWith(graph+'/'))throw Error('Unexpected Microsoft Graph address.');
   const r=await fetch(url,{signal,cache:'no-store',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+token}});
@@ -28,6 +28,21 @@ export async function mountArchive(target,{signal,getReadToken}){
  }
  const itemUrl=id=>graph+'/drives/'+encodeURIComponent(driveId)+'/items/'+encodeURIComponent(id);
  const children=id=>pages(itemUrl(id)+'/children?$select=id,name,folder,file,webUrl,lastModifiedDateTime,size&$top=200');
+ async function downloadOriginal(r,control){
+  control.disabled=true;const old=control.textContent;control.textContent='Preparing…';
+  try{
+   token=await getReadToken(false);
+   if(r.size>100*1024*1024)throw Error('File exceeds the 100 MB browser download limit; open it in SharePoint.');
+   const meta=await request(itemUrl(r.id));
+   const url=new URL(meta['@microsoft.graph.downloadUrl']);if(url.protocol!=='https:')throw Error('Unexpected download address.');
+   const response=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+   if(!response.ok)throw Error('Source download failed ('+response.status+').');
+   const blob=await response.blob();if(!blob.size)throw Error('The source file is empty.');
+   const href=URL.createObjectURL(blob),a=E('a');a.href=href;a.download=r.name;a.click();setTimeout(()=>URL.revokeObjectURL(href),60000);
+   control.textContent='Download again';status.textContent='Downloaded original: '+r.name;
+  }catch(e){if(!signal.aborted)status.textContent=e.message;control.textContent=old;}
+  finally{control.disabled=false;}
+ }
  const category=r=>{const s=(r.path+' '+r.name).toLowerCase();if(/calendar|schedule/.test(s))return 'Schedules & calendars';if(/cycle.count/.test(s))return 'Cycle counts';if(/audit|result|variance|reconcil|discrep|accuracy|exception/.test(s))return 'Audit & results';if(/prep|procedur|template|sign.off|instruction|checklist|training/.test(s))return 'Preparation & procedures';return 'Other'};
  function render(){
   listing.replaceChildren();trail.replaceChildren();if(!root)return;
@@ -36,10 +51,10 @@ export async function mountArchive(target,{signal,getReadToken}){
   const term=q.value.trim().toLowerCase(),y=year.value,k=kind.value;
   const matches=items.filter(r=>{const text=r.path+' '+r.name, ys=text.match(/\b20\d{2}\b/g)||[];return text.toLowerCase().includes(term)&&(r.folder&&!all||y==='All years'||(y==='Older / unspecified'?!ys.some(v=>Number(v)>=2019&&Number(v)<=2027):ys.includes(y)))&&(r.folder&&!all||k==='All documents'||category(r)===k)});
   if(!matches.length){listing.append(E('p','No matching documents.'));return}
-  const t=E('table'),head=E('tr');for(const h of ['Document / folder','Type','Modified'])head.append(E('th',h));t.append(add(E('thead'),head));const body=E('tbody');
+  const t=E('table'),head=E('tr');for(const h of ['Document / folder','Type','Modified','Source copy'])head.append(E('th',h));t.append(add(E('thead'),head));const body=E('tbody');
   for(const r of matches.slice(0,500)){
    const label=E('div');if(r.folder){label.append(button(r.name,()=>browse([...stack,{id:r.id,name:r.name}])))}else{const url=safeLink(r.webUrl);if(url){const a=E('a',r.name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';label.append(a)}else label.append(E('span',r.name));}
-   label.append(E('small',r.path,'inv-muted'));const tr=E('tr');tr.append(add(E('td'),label),E('td',r.folder?'Folder':category(r)),E('td',r.lastModifiedDateTime?.slice(0,10)||'—'));body.append(tr);
+   label.append(E('small',r.path,'inv-muted'));const tr=E('tr');tr.append(add(E('td'),label),E('td',r.folder?'Folder':category(r)),E('td',r.lastModifiedDateTime?.slice(0,10)||'—'));const action=E('td');if(!r.folder){const get=button('Download',()=>downloadOriginal(r,get));get.setAttribute('aria-label','Download '+r.name);action.append(get)}tr.append(action);body.append(tr);
   }
   listing.append(add(E('div',undefined,'inv-table'),add(t,body)));
   if(matches.length>500)listing.append(E('p','Showing 500 of '+matches.length+' matches. Narrow the search.','inv-muted'));
@@ -60,20 +75,28 @@ export async function mountArchive(target,{signal,getReadToken}){
    const found=[];
    for(const drive of drives){const url=graph+'/drives/'+encodeURIComponent(drive.id)+'/root:/Inventory';try{const f=await request(url);if(f.folder&&normal(f.name)==='inventory'&&safeLink(f.webUrl))found.push({drive,f});}catch(e){if(!e.message.includes('(404)'))throw e}}
    if(found.length!==1)throw Error('Could not uniquely locate the Inventory folder in the Ops Analyst document libraries.');
-   driveId=found[0].drive.id;root=found[0].f;folderLink.href=safeLink(root.webUrl);folderLink.hidden=false;scan.disabled=false;
+   driveId=found[0].drive.id;root=found[0].f;indexState=null;scan.textContent='Search all subfolders';folderLink.href=safeLink(root.webUrl);folderLink.hidden=false;scan.disabled=false;
    await browse([{id:root.id,name:root.name}]);
   }catch(e){if(!signal.aborted)status.textContent=e.message+' Use Connect / refresh to retry.';}finally{connect.disabled=false;}
  }
  async function scanAll(){
-  if(!root||scanning)return;scanning=true;scan.disabled=true;connect.disabled=true;const queue=[{id:root.id,path:root.name}],seen=new Set(),files=[];let partial=false;
+  if(!root||scanning)return;scanning=true;scan.disabled=true;connect.disabled=true;
+  if(!indexState)indexState={queue:[{id:root.id,path:root.name}],seen:new Set(),files:new Map()};
+  const {queue,seen,files}=indexState;let processed=0,added=0,error='';
   try{
-   while(queue.length){if(seen.size>=200||files.length>=5000){partial=true;break;}const folder=queue.shift();if(seen.has(folder.id))continue;seen.add(folder.id);
-    status.textContent='Reading source folders · '+seen.size+' folders, '+files.length+' files…';
-    const rows=await children(folder.id);for(const r of rows){if(r.folder)queue.push({id:r.id,path:folder.path+' / '+r.name});else files.push({...r,path:folder.path});}
+   if(queue.length)token=await getReadToken(false);
+   while(queue.length&&processed<200&&added<5000){
+    const folder=queue[0];if(seen.has(folder.id)){queue.shift();continue;}
+    status.textContent='Reading source folders · '+seen.size+' folders, '+files.size+' files…';
+    const rows=await children(folder.id);if(signal.aborted)return;
+    queue.shift();seen.add(folder.id);processed++;
+    for(const r of rows){if(r.folder){if(!seen.has(r.id))queue.push({id:r.id,path:folder.path+' / '+r.name});}else if(!files.has(r.id)){files.set(r.id,{...r,path:folder.path});added++;}}
    }
-   if(signal.aborted)return;all=true;stack=[{id:root.id,name:root.name}];items=files.sort((a,b)=>a.path.localeCompare(b.path)||a.name.localeCompare(b.name));status.textContent=files.length+' source files indexed across '+seen.size+' folders'+(partial?' (scan limit reached; browse remaining folders individually).':'.');render();
-  }catch(e){if(!signal.aborted)status.textContent='Archive scan stopped: '+e.message+' Browse individual folders instead.';}
-  finally{scanning=false;scan.disabled=false;connect.disabled=false;}
+  }catch(e){error=e.message;}
+  finally{
+   if(!signal.aborted){all=true;stack=[{id:root.id,name:root.name}];items=[...files.values()].sort((a,b)=>a.path.localeCompare(b.path)||a.name.localeCompare(b.name));status.textContent=files.size+' source files indexed across '+seen.size+' folders'+(queue.length?' · '+queue.length+' folders queued; select Continue scan.': ' · Scan complete.')+(error?' Last batch paused: '+error:'');scan.textContent=queue.length?'Continue scan':'Show indexed files';render();}
+   scanning=false;scan.disabled=false;connect.disabled=false;
+  }
  }
  q.oninput=render;year.onchange=render;kind.onchange=render;
  await load(false);
