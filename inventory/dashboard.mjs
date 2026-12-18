@@ -209,7 +209,7 @@ function drawComparison(target,snapshot,from,to) {
   function jump(label,page) {
     const button=el('button',label,'inv-branch');button.onclick=()=>show(page,true);return button;
   }
-  const overview=panels.Overview, workbookTotal=snapshot.workbookTotals?.[year];
+  const overview=panels.Overview;
   const headline=panel('What changed this year');
   headline.append(el('p','The same '+rows.length+' branches are used for both years. The accuracy figures give each branch equal weight. Dollar adjustments retain their signs.'));
   const metrics=el('div',undefined,'inv-flow-metrics');
@@ -351,7 +351,7 @@ function drawAnnual(target,snapshot,year){
  const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):String(v);
  const reportedCell=(r,i,category=null)=>{const value=category===null?r.rawTotal?.[i]:r.rawDetail?.[category]?.[i],ref=category===null?r.source?.totalCells?.[i]:r.source?.detailCells?.[category]?.[i];const n=el('span',value??fmt(category===null?r.total[i]:r.detail[category][i],i));if(ref)n.title=r.source.name+' · '+ref;return n;};
  const metric=(label,value,sub,tip)=>{const card=append(el('article',undefined,'inv-stat inv-perf-kpi'),el('small',label),el('strong',value));if(sub)card.append(el('span',sub,'inv-muted'));if(tip)card.title=tip;return card;};
- const overview=panels.Overview;
+ const overview=panels.Overview, workbookTotal=snapshot.workbookTotals?.[year];
  overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',workbookTotal?workbookTotal.raw[2]:total.accuracy===null?'—':rate(total.accuracy),workbookTotal?'Excel reported total':'Calculated branch average',workbookTotal?workbookTotal.refs[2]:'Equal-weight average of calculable branch results.'),metric('Net Adjustment',workbookTotal?workbookTotal.raw[0]:dollars(total.dollars),workbookTotal?'Excel reported total':'Calculated branch sum',workbookTotal?workbookTotal.refs[0]:'Signed branch adjustments summed for calculable rows.'),metric('Total Branch Variance',money(sum(snapshot.years[year].map(r=>Math.abs(r.total[0]??0)))),'Calculated from source rows','Sum of absolute reported branch net adjustments; blanks do not contribute.'),metric('Reported Branches',String(sourceCount),'Source workbook rows','All source branch rows, including blank or undated results.')));
  overview.append(el('p','Excel is the source of truth. Calculated figures are labeled; all reported rows and cell references are under Branches.','inv-perf-note'));
  const byAccuracy=[...rows].sort((a,b)=>a.total[2]-b.total[2]),byLoss=[...rows].sort((a,b)=>a.total[0]-b.total[0]);
