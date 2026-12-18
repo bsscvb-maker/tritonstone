@@ -192,8 +192,8 @@ function drawComparison(target,snapshot,from,to) {
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');
   const panels={};
   const buttons={};
-  for(const key of ['Overview','Branches','Categories','Audit history','Data checks']) {
-    const button=el('button',key);button.onclick=()=>show(key);buttons[key]=button;nav.append(button);
+  for(const key of ['Overview','Branches','Categories','Count History','Data checks']) {
+    const button=el('button',key);button.onclick=()=>show(key);buttons[key]=button;if(key!=='Data checks')nav.append(button);
     panels[key]=el('div',undefined,'inv-flow-body');
   }
   function show(key, focus=false) {
@@ -204,7 +204,7 @@ function drawComparison(target,snapshot,from,to) {
     }
     if(focus) nav.scrollIntoView({block:'start'});
   }
-  report.append(nav,...Object.values(panels));
+  report.append(nav,...Object.entries(panels).filter(([k])=>k!=='Data checks').map(([,p])=>p));
 
   function jump(label,page) {
     const button=el('button',label,'inv-branch');button.onclick=()=>show(page,true);return button;
@@ -247,10 +247,10 @@ function drawComparison(target,snapshot,from,to) {
     ['Signed net',dollars(prior.dollars),dollars(current.dollars),dollars(current.dollars-prior.dollars)]]));
   actions.append(actionGrid);overview.append(actions,bridge);
   const coverage=panel('Comparison coverage');
-  coverage.append(el('p',rows.length+' matched branch codes from '+snapshot.years[from].length+' source columns in '+from+' and '+snapshot.years[to].length+' in '+to+'.'),jump('Review data checks','Data checks'));
+  coverage.append(el('p',rows.length+' matched branches in '+from+' and '+to+'.'));
   overview.append(coverage);
 
-  const branches=panel('Branch scorecard','Compare matched branches or switch to all branch codes. Select a branch to see its category values, count dates and source columns.');for(const year of [from,to]){const source=snapshot.sources?.[year];if(source?.webUrl){const a=el('a','Open '+year+' Excel workbook');a.href=source.webUrl;a.title=source.name;a.target='_blank';a.rel='noopener noreferrer';branches.append(append(el('p'),a));}}
+  const branches=panel('Branch scorecard','Select a branch to view its results.');
   const query=el('input');query.type='search';query.placeholder='Find a branch';query.setAttribute('aria-label','Find a branch');
   const sort=el('select');sort.setAttribute('aria-label','Sort branches');
   ['Largest accuracy decline','Lowest '+to+' accuracy','Largest negative dollar swing','Branch code'].forEach(label=>sort.append(el('option',label)));
@@ -270,9 +270,9 @@ function drawComparison(target,snapshot,from,to) {
     const sections=[from,to].flatMap(year=>sourceRows(code,year).map(r=>({year,...r})));
     detail.hidden=false;
     detail.replaceChildren(el('h2',code+' · category detail'),
-      el('p',sections.map(r=>r.year+' · '+(r.date??'date unavailable')+' · column '+r.column).join('  |  '),'inv-muted'),
-      el('p',paired?'Matched year-over-year comparison.':'Source figures shown for review. This branch is outside the headline comparison.'),
-      table(['Metric',...sections.map(r=>r.year+' · '+r.column)],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...sections.map(r=>fmt(r.total[i],i))])),
+      el('p',sections.map(r=>r.year+' · '+(r.date??'date unavailable')).join('  |  '),'inv-muted'),
+      el('p',paired?'Matched year-over-year comparison.':'This branch is outside the matched comparison.'),
+      table(['Metric',...sections.map(r=>String(r.year))],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...sections.map(r=>fmt(r.total[i],i))])),
       table(['Category',...sections.flatMap(r=>[r.year+' net',r.year+' inv. %',r.year+' accuracy'])],
         categories.map((label,i)=>[label,...sections.flatMap(r=>r.detail[i].map(fmt))])));
     detail.querySelector('h2').tabIndex=-1;detail.querySelector('h2').focus({preventScroll:true});
@@ -316,14 +316,14 @@ function drawComparison(target,snapshot,from,to) {
   function drawHistory(){
     const years=historyYear.value==='All years'?[from,to]:[Number(historyYear.value)];
     const matches=years.flatMap(year=>snapshot.years[year].map(r=>({...r,year}))).filter(r=>r.code.includes(historySearch.value.trim().toUpperCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.code.localeCompare(b.code));
-    historyRows.replaceChildren(matches.length?table(['Year','Reported date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],matches.map(r=>{
+    historyRows.replaceChildren(matches.length?table(['Year','Reported date','Branch','SKU accuracy','Net adjustment','Review status'],matches.map(r=>{
       const b=el('button',r.code,'inv-branch');b.onclick=()=>openBranch(r.code);
       const issue=audit.find(a=>a.year===r.year&&a.code===r.code&&a.column===r.column);
-      return [String(r.year),r.date||'Not reported',b,r.column,fmt(r.total[2],2),fmt(r.total[0],0),issue?issue.issue:'Eligible in matched comparison'];
+      return [String(r.year),r.date||'Not reported',b,fmt(r.total[2],2),fmt(r.total[0],0),'Reported'];
     })):el('p','No matching source rows.'));
   }
   historyYear.onchange=drawHistory;historySearch.oninput=drawHistory;
-  history.append(append(el('div',undefined,'inv-controls'),historyYear,historySearch),historyRows,el('p','Use the Inventory source archive for earlier or supporting original reports. Only the selected reporting years are included in these calculations.','inv-muted'));drawHistory();panels['Audit history'].append(history);
+  history.append(append(el('div',undefined,'inv-controls'),historyYear,historySearch),historyRows,el('p','Only the selected reporting years are included.','inv-muted'));drawHistory();panels['Count History'].append(history);
   const checks=panel('Source checks','Resolve these entries against the branch reports before expanding the headline comparison.');
   const corrected=panel('Houston and Indianapolis',to+' figures in the selected master.');
   const updated=['HOU','HOU RDC','INDY'].flatMap(code=>sourceRows(code,to));
@@ -345,32 +345,32 @@ function drawAnnual(target,snapshot,year){
  const {rows,audit,total,sourceCount}=analyzeAnnual(snapshot,year);
  const report=el('div',undefined,'inventory-report inv-flow');
  const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory report sections');const panels={},buttons={};
- for(const key of ['Overview','Branches','Categories','Audit history','Data checks']){const b=el('button',key);b.onclick=()=>show(key);buttons[key]=b;nav.append(b);panels[key]=el('div',undefined,'inv-flow-body');}
+ for(const key of ['Overview','Branches','Categories','Count History','Data checks']){const b=el('button',key);b.onclick=()=>show(key);buttons[key]=b;if(key!=='Data checks')nav.append(b);panels[key]=el('div',undefined,'inv-flow-body');}
  function show(key){for(const k of Object.keys(panels)){panels[k].hidden=k!==key;if(k===key)buttons[k].setAttribute('aria-current','page');else buttons[k].removeAttribute('aria-current');}}
- report.append(nav,...Object.values(panels));
+ report.append(nav,...Object.entries(panels).filter(([k])=>k!=='Data checks').map(([,p])=>p));
  const fmt=(v,i)=>v==null?'—':i===0?dollars(v):validRate(v)?rate(v,i===1?3:2):String(v);
- const reportedCell=(r,i,category=null)=>{const value=category===null?r.rawTotal?.[i]:r.rawDetail?.[category]?.[i],ref=category===null?r.source?.totalCells?.[i]:r.source?.detailCells?.[category]?.[i];const n=el('span',value??fmt(category===null?r.total[i]:r.detail[category][i],i));if(ref)n.title=r.source.name+' · '+ref;return n;};
+ const reportedCell=(r,i,category=null)=>{const value=category===null?r.rawTotal?.[i]:r.rawDetail?.[category]?.[i],ref=category===null?r.source?.totalCells?.[i]:r.source?.detailCells?.[category]?.[i];const n=el('span',value??fmt(category===null?r.total[i]:r.detail[category][i],i));return n;};
  const metric=(label,value,sub,tip)=>{const card=append(el('article',undefined,'inv-stat inv-perf-kpi'),el('small',label),el('strong',value));if(sub)card.append(el('span',sub,'inv-muted'));if(tip)card.title=tip;return card;};
  const overview=panels.Overview, workbookTotal=snapshot.workbookTotals?.[year];
- overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',workbookTotal?workbookTotal.raw[2]:total.accuracy===null?'—':rate(total.accuracy),workbookTotal?'Excel reported total':'Calculated branch average',workbookTotal?workbookTotal.refs[2]:'Equal-weight average of calculable branch results.'),metric('Net Adjustment',workbookTotal?workbookTotal.raw[0]:dollars(total.dollars),workbookTotal?'Excel reported total':'Calculated branch sum',workbookTotal?workbookTotal.refs[0]:'Signed branch adjustments summed for calculable rows.'),metric('Total Branch Variance',money(sum(snapshot.years[year].map(r=>Math.abs(r.total[0]??0)))),'Calculated from source rows','Sum of absolute reported branch net adjustments; blanks do not contribute.'),metric('Reported Branches',String(sourceCount),'Source workbook rows','All source branch rows, including blank or undated results.')));
- overview.append(el('p','Excel is the source of truth. Calculated figures are labeled; all reported rows and cell references are under Branches.','inv-perf-note'));
+ overview.append(append(el('div',undefined,'inv-kpis inv-perf-kpis'),metric('SKU Accuracy',(()=>{const vals=snapshot.years[year].filter(r=>r.date||r.total.some(v=>v!==null&&v!==0)).map(r=>r.total[2]).filter(v=>validRate(v));return vals.length?rate(average(vals)):'—'})(),'Branch average','Average of reported branch accuracy percentages.'),metric('Net Adjustment',dollars(sum(snapshot.years[year].map(r=>r.total[0]??0))),'Total net adjustment'),metric('Total Branch Variance',money(sum(snapshot.years[year].map(r=>Math.abs(r.total[0]??0)))),'Before branch offsets','Sum of absolute branch adjustments.'),metric('Reported Branches',String(sourceCount),'Branch count')));
+ if(year<=2024)overview.append(el('p','Partial historical coverage.','inv-perf-note'));
  const byAccuracy=[...rows].sort((a,b)=>a.total[2]-b.total[2]),byLoss=[...rows].sort((a,b)=>a.total[0]-b.total[0]);
  const actions=panel('Reported extremes'),grid=el('div',undefined,'inv-insights inv-perf-attention');
  function branchButton(code){const b=el('button',code,'inv-branch');b.onclick=()=>openBranch(code);return b;}
  if(rows.length){for(const [title,row,detail] of [['Lowest Accuracy',byAccuracy[0],rate(byAccuracy[0].total[2])],['Largest Negative Net',byLoss[0],dollars(byLoss[0].total[0])]]){if(title.startsWith('Largest')&&row.total[0]>=0)continue;grid.append(append(el('article',undefined,'inv-insight'),el('h3',title),el('strong',detail),branchButton(row.code)));}}
  actions.append(grid);overview.append(actions);
- const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;const source=snapshot.sources?.[year];if(source?.webUrl){const a=el('a','Open original Excel workbook');a.href=source.webUrl;a.title=source.name;a.target='_blank';a.rel='noopener noreferrer';branchPanel.append(a);}if(year<=2024)branchPanel.append(el('p','Dated entries from the trailing-period workbook; partial historical coverage.','inv-muted'));
+ const branchPanel=panel('Branch scorecard'),detail=panel('Branch details');detail.hidden=true;if(year<=2024)branchPanel.append(el('p','Partial historical coverage.','inv-muted'));
  const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');
  const sort=el('select');sort.setAttribute('aria-label','Sort branches');['Lowest accuracy','Largest negative net adjustment','Branch code'].forEach(v=>sort.append(el('option',v)));
  const list=el('div');
- function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')+' · column '+r.column).join(' | '),'inv-muted'),table(['Metric',...source.map(r=>r.column)],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...source.map(r=>reportedCell(r,i))])),table(['Category',...source.flatMap(r=>[r.column+' net',r.column+' inventory %',r.column+' accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>[0,1,2].map(j=>reportedCell(r,j,i)))])));detail.scrollIntoView({block:'start'});}
- function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=snapshot.years[year].filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','SKU accuracy','Net adjustment','Net adjustment / inventory','Source cells'],results.map(r=>[branchButton(r.code),r.dateDisplay||r.date||'—',reportedCell(r,2),reportedCell(r,0),reportedCell(r,1),r.source?.totalCells.join(' · ')||r.column])):el('p','No matching source rows.'));}
+ function openBranch(code){show('Branches');const source=snapshot.years[year].filter(r=>r.code===code);detail.hidden=false;detail.replaceChildren(el('h2',code+' · '+year),el('p',source.map(r=>(r.date||'Date unavailable')+' · column '+r.column).join(' | '),'inv-muted'),table(['Metric',...source.map((r,i)=>'Result '+(i+1))],['Net adjustment','Net adjustment % of inventory','Line / SKU accuracy'].map((label,i)=>[label,...source.map(r=>reportedCell(r,i))])),table(['Category',...source.flatMap((r,i)=>['Net adjustment','Inventory %','Accuracy'])],categories.map((label,i)=>[label,...source.flatMap(r=>[0,1,2].map(j=>reportedCell(r,j,i)))])));detail.scrollIntoView({block:'start'});}
+ function drawBranches(){const term=search.value.toUpperCase().replace(/[^A-Z0-9]/g,'');const compare=[(a,b)=>a.total[2]-b.total[2],(a,b)=>a.total[0]-b.total[0],(a,b)=>a.code.localeCompare(b.code)][sort.selectedIndex]||((a,b)=>a.code.localeCompare(b.code));const results=snapshot.years[year].filter(r=>r.code.replace(/[^A-Z0-9]/g,'').includes(term)).sort(compare);list.replaceChildren(results.length?table(['Branch','Count date','SKU accuracy','Net adjustment','Net adjustment / inventory'],results.map(r=>[branchButton(r.code),r.dateDisplay||r.date||'—',reportedCell(r,2),reportedCell(r,0),reportedCell(r,1)])):el('p','No matching source rows.'));}
  search.oninput=drawBranches;sort.onchange=drawBranches;drawBranches();branchPanel.append(append(el('div',undefined,'inv-controls'),search,sort),list);panels.Branches.append(detail,branchPanel);
  const cat=panel('Category accuracy','Equal-weight average of branches with a usable reported category result.');
  for(const [i,label] of categories.entries()){const valid=rows.map(r=>r.detail[i]).filter(t=>validRate(t[2])&&(t[2]!==0||t[0]!==0||t[1]!==0));if(!valid.length)continue;const v=average(valid.map(t=>t[2]));const fill=el('span',undefined,'inv-new');fill.style.width=rate(v);cat.append(append(el('div',undefined,'inv-chart-row'),append(el('div'),el('strong',label),el('small',valid.length+' branches')),append(el('div',undefined,'inv-track'),fill),el('strong',rate(v))));}
  panels.Categories.append(cat);
- const history=panel('Reported count results'),historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch';historySearch.setAttribute('aria-label','Historical branch search');const historyRows=el('div');function drawHistory(){const term=historySearch.value.trim().toUpperCase();const source=snapshot.years[year].filter(r=>r.code.includes(term)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));historyRows.replaceChildren(table(['Date','Branch','Source column','SKU accuracy','Net adjustment','Review status'],source.map(r=>[r.date||'Not reported',branchButton(r.code),r.column,reportedCell(r,2),reportedCell(r,0),audit.find(a=>a.code===r.code&&a.column===r.column)?.issue||'Reported'])));}
- historySearch.oninput=drawHistory;drawHistory();history.append(historySearch,historyRows);panels['Audit history'].append(history);
+ const history=panel('Reported count results'),historySearch=el('input');historySearch.type='search';historySearch.placeholder='Search branch';historySearch.setAttribute('aria-label','Historical branch search');const historyRows=el('div');function drawHistory(){const term=historySearch.value.trim().toUpperCase();const source=snapshot.years[year].filter(r=>r.code.includes(term)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));historyRows.replaceChildren(table(['Date','Branch','SKU accuracy','Net adjustment','Review status'],source.map(r=>[r.date||'Not reported',branchButton(r.code),reportedCell(r,2),reportedCell(r,0),'Reported'])));}
+ historySearch.oninput=drawHistory;drawHistory();history.append(historySearch,historyRows);panels['Count History'].append(history);
  const checks=panel('Source checks');checks.append(audit.length?table(['Branch','Column','Reason'],audit.map(r=>[branchButton(r.code),r.column,r.issue])):el('p','No validation exceptions in the selected year.'));panels['Data checks'].append(checks);
  target.replaceChildren(report);show('Overview');
 }
@@ -387,7 +387,7 @@ export function drawInventory(target,snapshot,{onViewChange}={}){
  const heading=append(el('header',undefined,'inv-panel inv-perf-heading'),append(el('div'),title),controls);
  const body=el('div',undefined,'inv-perf-body');target.replaceChildren(heading,body);
  function compareOptions(preferred=''){compare.replaceChildren();const none=el('option','None');none.value='';compare.append(none);for(const year of available){if(year>=Number(selector.value))continue;const option=el('option',String(year));option.value=String(year);compare.append(option);}compare.value=[...compare.options].some(o=>o.value===preferred)?preferred:'';}
- function render(){const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p',e.message,'inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';drawAnnual(body,snapshot,year);}}
+ function render(){const year=Number(selector.value),prior=Number(compare.value),source=snapshot.sources?.[year];sourceLink.hidden=!source?.webUrl;if(source?.webUrl){sourceLink.href=source.webUrl;sourceLink.title=source.name;sourceLink.textContent='Source of truth: '+source.name;}title.textContent=compare.value?prior+' vs. '+year+' Inventory Results':year+' Inventory Results';if(compare.value){try{const analysis=analyze(snapshot,prior,year);scope.textContent=analysis.compare.length+' matched calculable branches · Year-over-year comparison; raw figures in source workbooks';drawComparison(body,snapshot,prior,year);}catch(e){scope.textContent='No comparable matched results';body.replaceChildren(el('p','No comparable results are available.','inv-panel'));}}else{const result=analyzeAnnual(snapshot,year);scope.textContent=year<=2024?'Reported count dates from the trailing-period workbook · Partial historical coverage':'Reported inventory counts · Original Excel source';drawAnnual(body,snapshot,year);}}
  function change(){onViewChange?.({perfYear:selector.value,perfCompare:compare.value});render();}
  compareOptions(params.get('perfCompare')||'');selector.onchange=()=>{compareOptions(compare.value);change();};compare.onchange=change;render();
 }
@@ -447,9 +447,9 @@ async function readMasterReports(shared,signal){
  if(!Object.keys(snapshot.years).length)throw Error('None of the original source workbooks could be read. '+snapshot.sourceErrors.join('; '));return snapshot;
 }
 async function mountPerformance(view,signal,getToken,root,shared){
- const result=el('div'),notice=el('p','Loading original Excel results…','inv-muted');notice.setAttribute('role','status');view.append(notice,result);
- const retry=el('button','Retry source read','inv-branch');retry.hidden=true;view.append(retry);
- async function load(){notice.textContent='Loading original Excel results…';retry.hidden=true;try{const snapshot=await readMasterReports(shared,signal);if(signal.aborted)return;drawInventory(result,snapshot,shared);notice.textContent=snapshot.sourceErrors.length?'Some original source files could not be loaded: '+snapshot.sourceErrors.join('; '):'';notice.hidden=!snapshot.sourceErrors.length;}catch(e){if(signal.aborted)return;notice.hidden=false;notice.textContent=e.message;retry.hidden=false;}}
+ const result=el('div'),notice=el('p','Loading inventory results…','inv-muted');notice.setAttribute('role','status');view.append(notice,result);
+ const retry=el('button','Retry','inv-branch');retry.hidden=true;view.append(retry);
+ async function load(){notice.textContent='Loading inventory results…';retry.hidden=true;try{const snapshot=await readMasterReports(shared,signal);if(signal.aborted)return;drawInventory(result,snapshot,shared);notice.textContent=snapshot.sourceErrors.length?'Some results are temporarily unavailable. Please try again.':'';notice.hidden=!snapshot.sourceErrors.length;}catch(e){if(signal.aborted)return;notice.hidden=false;notice.textContent='Inventory results are temporarily unavailable. Please try again.';retry.hidden=false;}}
  retry.onclick=load;await load();
 }
 export async function mountInventory(view, signal, getToken, root, shared) {
@@ -457,14 +457,14 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
   const nav=el('nav',undefined,'inv-flow-nav');nav.setAttribute('aria-label','Inventory management views');
   const calendar=el('div'),performance=el('div'),archive=el('div'),historical=el('div');
-  const choices=[['Calendar',calendar],['Performance',performance],['Audit Results',historical],['Source Files',archive]];
+  const choices=[['Calendar',calendar],['Performance',performance]];
   let initialized=false,archiveInitialized=false,calendarInitialized=false,historicalInitialized=false;
   const buttons=choices.map(([label,target])=>{
     const b=el('button',label);b.type='button';b.onclick=()=>{shared.onViewChange?.({invTab:label});show(target);};nav.append(b);return b;
   });
   function show(target) {
     choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
-    if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root,shared).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
+    if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root,shared).catch(error=>{if(!signal.aborted)performance.append(el('p','Inventory results are temporarily unavailable.'));});}
     if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
     if(target===historical&&!historicalInitialized){historicalInitialized=true;import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(({mountHistoricalAudit})=>{if(!signal.aborted)return mountHistoricalAudit(historical,{signal,...shared})}).catch(error=>{if(!signal.aborted)historical.append(el('p','Historical audit unavailable: '+error.message));});}
     if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar(calendar,signal,root,shared);}
@@ -487,5 +487,5 @@ function setupCalendar(calendar,signal,root,shared,adminMode=false){
 export function mountInventoryCalendarAdmin(view,signal,root,shared){
   const style=el('link');style.rel='stylesheet';style.href=new URL('inventory/dashboard.css?v=execcompact261218',root);
   const shell=el('section',undefined,'inventory-report inv-flow inv-module-shell');
-  const calendar=el('div');shell.append(calendar);view.append(style,shell);setupCalendar(calendar,signal,root,shared,true);
+  const calendar=el('div'),archive=el('div'),audit=el('div');const nav=el('nav',undefined,'inv-flow-nav');const choices=[['Calendar administration',calendar],['Original files',archive],['Audit history',audit]];const started=new Set();for(const [label,pane] of choices){const b=el('button',label);b.onclick=()=>{for(const [,p] of choices)p.hidden=p!==pane;if(started.has(pane))return;started.add(pane);if(pane===calendar)setupCalendar(calendar,signal,root,shared,true);else if(pane===archive)import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(m=>m.mountArchive(archive,{signal,...shared}));else import(new URL('inventory/historical-audit.mjs?v=audit261218',root)).then(m=>m.mountHistoricalAudit(audit,{signal,...shared}));};nav.append(b);}shell.append(nav,calendar,archive,audit);view.append(style,shell);nav.firstChild.click();
 }
