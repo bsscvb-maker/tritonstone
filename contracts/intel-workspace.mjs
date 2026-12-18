@@ -132,6 +132,29 @@ const intelligenceStyles = `
 .ct-workspace .ci-status{font-size:13px;color:#b3cde5}
 @media(max-width:700px){.ct-workspace .ci-deadline{grid-template-columns:1fr}.ct-workspace .ci-tabs button{flex:1 1 auto;padding:8px}.ct-workspace .ci-surface{padding:16px}.ct-workspace .ci-grid{grid-template-columns:1fr 1fr;gap:8px}.ct-workspace .ci-tile{padding:12px}}
 @media(max-width:420px){.ct-workspace .ci-grid{grid-template-columns:1fr}}
+
+/* Vendor directory only: dark, logo-led tiles; document views stay unchanged. */
+.ct-workspace .ci-surface.ci-vendor-directory{background:radial-gradient(ellipse at 15% 0%,#1c3852 0%,#111f30 42%,#0c1624 100%);border:1px solid #34516c;color:#e7f1fc;box-shadow:0 16px 48px #060d1866}
+.ct-workspace .ci-vendor-directory h2{color:#f2f7ff}
+.ct-workspace .ci-vendor-directory h3{color:#d2e5f6}
+.ct-workspace .ci-vendor-directory p{color:#9eb6cd}
+.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.ct-workspace .ci-vendor-directory .ci-brand-tile{position:relative;display:grid;place-items:center;isolation:isolate;aspect-ratio:16/9;min-height:0;height:auto;width:100%;min-width:0;overflow:hidden;padding:0;border:1px solid #3c5870;border-radius:12px;background:linear-gradient(135deg,#263d50,#142434 68%,#101c2b);box-shadow:inset 0 1px 0 #d9eeff13,0 8px 20px #02091455;transition:transform 200ms ease,border-color 200ms ease,box-shadow 200ms ease;cursor:pointer}
+.ct-workspace .ci-vendor-directory .ci-brand-tile:hover,.ct-workspace .ci-vendor-directory .ci-brand-tile:focus-visible{border-color:#69caff;transform:translateY(-3px);box-shadow:0 0 0 1px #59baff66,0 8px 24px #0a7bc344;outline:none}
+.ct-workspace .ci-vendor-directory .ci-brand-tile .ci-logo-frame{position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;background:none;margin:0;border-radius:inherit;opacity:0}
+.ct-workspace .ci-vendor-directory .ci-logo-ready .ci-logo-frame{opacity:1}
+.ct-workspace .ci-vendor-directory .ci-logo-frame img{width:88%;height:86%;max-width:none;object-fit:contain;filter:brightness(.88);transition:transform 200ms ease}
+.ct-workspace .ci-vendor-directory .ci-brand-tile:hover img{transform:scale(1.035)}
+.ct-workspace .ci-vendor-directory .ci-brand-fallback{display:block;text-align:center;max-width:90%;font-size:clamp(15px,2vw,24px);color:#e3effc;letter-spacing:-.02em;font-weight:700;padding:12px}
+.ct-workspace .ci-vendor-directory .ci-logo-ready .ci-brand-fallback{visibility:hidden}
+.ct-workspace .ci-vendor-directory .ci-archive{border-top:1px solid #344c62}
+.ct-workspace .ci-vendor-directory .ci-archive .ci-tile{background:#172a3b;border-color:#3c566e;color:#dceafa;min-height:58px}
+.ct-workspace .ci-vendor-directory .ci-archive .ci-tile strong{color:#dceafa}
+.ct-workspace .ci-vendor-directory .ci-archive .ci-tile small{display:none}
+@media(max-width:1100px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:380px){.ct-workspace .ci-vendor-directory .ci-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.ct-workspace .ci-vendor-directory .ci-brand-tile,.ct-workspace .ci-vendor-directory .ci-logo-frame img{transition:none}.ct-workspace .ci-vendor-directory .ci-brand-tile:hover{transform:none}}
 `;
 export async function mountContractWorkspace(view,{signal,account,isCurrent,getSharePointToken,portalRoot,initialQuery='',onRefresh,cache,pdfPageLines,readPdfPage,appendHighlights,interactive=false}){
  const el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
@@ -277,7 +300,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  function chooseVendor(name){mode='vendors';q.value='';type.value='';vendor.value=name;selectedId=null;manualSelection=false;runReady=true;draw();pump()}
  function showQuestion(question,v=''){mode='search';type.value='';vendor.value=v;q.value=question;runQuery(true)}
  function renderOverview(plan,scope,ranked){
-  overview.replaceChildren();
+  overview.replaceChildren();overview.classList.remove('ci-vendor-directory');
   for(const [key,b] of tabButtons)b.setAttribute('aria-pressed',String(mode===key));
   layout.hidden=mode==='deadlines'||(mode==='vendors'&&!vendor.value);
   filters.hidden=mode==='deadlines'||(mode==='vendors'&&!vendor.value);
@@ -289,12 +312,19 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
     const names=[...new Set(docs().map(f=>f.vendor))].sort((a,b)=>a.localeCompare(b));
     const archived=names.includes('Archived Documents');
     const activeNames=names.filter(n=>n!=='Archived Documents');
+    overview.classList.add('ci-vendor-directory');
     for(const name of activeNames){
-      const group=docs().filter(f=>f.vendor===name),tile=button(grid,'',()=>chooseVendor(name),'ci-tile');
+      const tile=button(grid,'',()=>chooseVendor(name),'ci-tile ci-brand-tile');
+      tile.setAttribute('aria-label',name);tile.title=name;
+      const label=add(tile,'strong',name,'ci-brand-fallback');
       const logo=vendorLogoUrls[name];
-      if(logo){const frame=add(tile,'div','','ci-logo-frame'),img=add(frame,'img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>frame.remove(),{once:true});img.src=logo;}
-      add(tile,'strong',vendorLabel(name));const kinds=[...new Set(group.map(f=>f.kind))].filter(k=>!['Unclassified','Supporting documents'].includes(k));
-      add(tile,'small',kinds.length?kinds.slice(0,3).join(' · '):'Related documents');
+      if(logo){
+        const frame=add(tile,'div','','ci-logo-frame'),img=add(frame,'img');
+        img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
+        img.addEventListener('load',()=>{tile.classList.add('ci-logo-ready')},{once:true});
+        img.addEventListener('error',()=>{frame.remove();tile.classList.remove('ci-logo-ready')},{once:true});
+        img.src=logo;
+      }
     }
     if(archived){const archive=add(overview,'div','','ci-archive');add(archive,'h3','Archived documents');const tile=button(archive,'',()=>chooseVendor('Archived Documents'),'ci-tile');add(tile,'strong','Archived Documents');add(tile,'small','Historical device work and aged records');}
     if(!names.length)add(overview,'p',loading?'Loading vendors from SharePoint…':'No accessible vendor documents were located.','ci-empty');
