@@ -527,6 +527,10 @@ body.triton-working .mobile-primary-brand .brand-globe{animation:original-globe-
 
 .dashboard-modules button.knowbe4-shortcut{display:flex;align-items:center;padding-block:9px}.knowbe4-shortcut img,.kb-toolbar-logo{display:block;max-width:100%;height:auto;border-radius:5px}
 /* Keep the product photos on the canvas behind the working panels. */
+body > main.portal-workspace{background-color:transparent!important}
+body > main.portal-workspace > #view{background-color:transparent!important}
+body > main.portal-workspace > #view > .ct-workspace{background:transparent!important;border-color:transparent}
+
 main.portal-workspace{position:relative;isolation:isolate}
 .portal-workspace::before{
   content:'';
@@ -1780,6 +1784,15 @@ function rotateWorkspacePhoto(route) {
   try { window.sessionStorage.setItem(workspacePhotoKey, String(nextWorkspacePhoto)); } catch {}
 }
 
+// Rotate on explicit in-module navigation without reacting to data refreshes.
+let workspaceSubpageSequence=0;
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target.closest('button,a,[role="tab"]'):null;
+ if(!target||!target.closest('.portal-workspace')||target.closest('.workspace-photo-label'))return;
+ const text=(target.getAttribute('aria-label')||target.textContent||'').trim();
+ const isNavigation=target.matches('[role="tab"],.ci-tabs button,.ci-brand-tile,.ci-archive .ci-tile,.hr-tabs button')||!!target.closest('[role="tablist"],.module-tabs,.subtabs')||/^(?:all vendors|read full document|open original in reader|read source|return to search|back to (?:documents|search|vendor directory))$/i.test(text);
+ if(isNavigation)rotateWorkspacePhoto('subpage:'+ (++workspaceSubpageSequence));
+});
 const routeNames = new Map(Array.from(Array.from(routes).filter(([name]) => !hrRoutes.has(name)),([name,path]) => [portalRoot.pathname + path,name]));
 // A full portal load (including a browser refresh or a route-redirect page) starts at Home.
 const startupUrl = new URL(portalRoot);
