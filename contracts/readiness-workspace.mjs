@@ -220,7 +220,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  const header=add(host,'header','','ct-header'),title=add(header,'div');add(title,'h1','Contract Management');add(title,'p','Find contractual commitments, compare vendor terms and prepare for renewals.');
  const actions=add(header,'div','','ct-actions');
  const base='https://graph.microsoft.com/v1.0',site='https://tritonstonela.sharepoint.com/sites/IT';
- link(actions,'SharePoint',site+'/Shared%20Documents');button(actions,'Refresh',onRefresh);
+ button(actions,'Refresh',onRefresh);
  const library=add(host,'div'),searchPanel=add(library,'section','','ct-search-panel');
  add(searchPanel,'div','What do you need to know?','ci-search-title');
  const label=add(searchPanel,'label','Ask a question or search by vendor, document or clause');label.htmlFor='ct-research-search';
@@ -230,7 +230,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
  for(const [label,value] of [['Service levels','SLA'],['Renewal','renewal'],['Cancellation','termination notice'],['Pricing','pricing'],['Signatures','signed']]){
   button(topicRow,label,()=>{const old=queryPlan(q.value,docs(),vendor.value);q.value=(old.vendorTerms.join(' ')+' '+value).trim();runQuery(true)},'ct-chip');
  }
- const progress=add(searchPanel,'p','Connecting to the Triton SharePoint library…','ct-status');progress.setAttribute('role','status');
+ const progress=add(searchPanel,'p','Loading contracts…','ct-status');progress.setAttribute('role','status');
  const tabs=add(library,'nav','','ci-tabs');tabs.setAttribute('aria-label','Contract workspace views');
  const overview=add(library,'section','','ci-surface');const filters=add(library,'div','','ct-filterbar'),kindLabel=add(filters,'label','Document type');kindLabel.htmlFor='ct-document-type';
  const type=add(filters,'select','','ct-control');type.id='ct-document-type';for(const k of ['All document types',...categories]){const o=add(type,'option',k);o.value=k==='All document types'?'':k}
@@ -354,7 +354,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   add(card,'small',vendorLabel(f.vendor)+' · '+docTitle(f)+' · '+f.kind);
   const quote=add(card,'p','','ci-primary-line');appendHighlights(quote,hit.text,highlightPattern(plan));
   add(card,'small',hit.ref);
-  const row=add(card,'div','','ct-row');button(row,'Read source',()=>preview(f,hit,plan.sets.map(x=>x.terms[0]).join(' ')),'ct-open');link(row,'SharePoint original',f.webUrl,'ct-open');
+  const row=add(card,'div','','ct-row');button(row,'Read source',()=>preview(f,hit,plan.sets.map(x=>x.terms[0]).join(' ')),'ct-open');
   return card;
  }
  function chooseVendor(name){mode='vendors';q.value='';type.value='';vendor.value=name;selectedId=null;manualSelection=false;runReady=true;draw();pump()}
@@ -413,7 +413,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
    }
    const dates=new Set(values.map(x=>x.passage.text));
    for(const hit of [...new Map([...renewal,...clauses].map(h=>[h.ref,h])).values()].filter(h=>!dates.has(h.text)).slice(0,3)){add(card,'p',hit.text);button(card,'Read provision · '+hit.ref,()=>preview(f,hit),'ct-open')}
-   link(card,'SharePoint original',f.webUrl,'ct-open');
+   
   }
   for(const {f,r} of projections){const card=add(box,'article','','ci-evidence');add(card,'h3','Conditional initial-term anniversary · '+docTitle(f));add(card,'p',r.value);add(card,'small','This is not a verified current expiration date.');button(card,'Read calculation basis · '+r.hit.ref,()=>preview(f,r.hit),'ct-open')}
   if(plan.intent==='notice')for(const item of computedNoticeDates(scope)){const card=add(box,'article','','ci-evidence');add(card,'h3','Calculated notice deadline: '+item.date);add(card,'p',docTitle(item.f)+' · '+item.noticeDays+' calendar days before stated expiration. Verify the controlling term.');button(card,'Read notice clause',()=>preview(item.f,item.hit),'ct-open');button(card,'Read expiration clause',()=>preview(item.f,item.basis),'ct-open')}
@@ -449,7 +449,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
       }
     }
     if(archived){const archive=add(overview,'div','','ci-archive');add(archive,'h3','Archived documents');const tile=button(archive,'',()=>chooseVendor('Archived Documents'),'ci-tile');add(tile,'strong','Archived Documents');add(tile,'small','Historical device work and aged records');}
-    if(!names.length)add(overview,'p',loading?'Loading vendors from SharePoint…':'No accessible vendor documents were located.','ci-empty');
+    if(!names.length)add(overview,'p',loading?'Loading vendors…':'No accessible vendor documents were located.','ci-empty');
     return;
    }
    const header=add(overview,'div','','ci-sectionhead'),intro=add(header,'div');add(intro,'h2',vendorLabel(vendor.value));add(intro,'p','Contract intelligence · document-by-document findings');button(header,'All vendors',()=>chooseVendor(''),'ct-open');
@@ -500,7 +500,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
       displayTerms(entry,f);
       if(!known.has(f.id))add(entry,'p','Deadline unconfirmed. Check the signed original, start date and applicable amendments.');
       if(f.state!=='Unsupported')button(entry,'Read source',()=>preview(f),'ct-open');
-      link(entry,'SharePoint original',f.webUrl,'ct-open')
+      
      }
     }
    }
@@ -531,7 +531,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   const {f,hits,match}=selected,head=add(detail,'header','','ct-detail-head');add(head,'span',vendorLabel(f.vendor)+' · '+f.kind,'ct-vendor');add(head,'h2',docTitle(f));add(head,'p',f.name,'ct-filename');
   const tools=add(head,'div','','ct-actions');const term=plan.sets.map(s=>s.terms[0]).join(' ');
   button(tools,'Read full document',()=>preview(f,null,term),'ct-primary');
-  const dl=button(tools,'Download',()=>download(f,dl));link(tools,'Open in SharePoint',f.webUrl);button(tools,'Deadline reminders',()=>reminders(f));button(tools,'Readiness calendar',()=>{mode='readiness';scanRequested=true;draw();pump()});
+  const dl=button(tools,'Download',()=>download(f,dl));button(tools,'Deadline reminders',()=>reminders(f));button(tools,'Readiness calendar',()=>{mode='readiness';scanRequested=true;draw();pump()});
   const body=add(detail,'div','','ct-detail-body');add(body,'h3','Document details');
   const grid=add(body,'div','','ct-details-grid'),dateFacts=facts(f),state=f.state;
   const field=(name,value)=>{const box=add(grid,'div','','ct-field');add(box,'span',name);add(box,'strong',value);return box};
@@ -558,7 +558,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
    else if(state==='Reading'||state==='Not indexed')add(body,'p','Reading the document to identify key dates and opening terms…','ct-hint');
   }
   if(state==='Review')add(body,'p','Text extraction is incomplete. Verify the original PDF or Word document.','ct-hint');
-  add(body,'p','Source: '+f.path,'ct-hint');
+  
  }
  function draw(){
   if(!alive()||!library||library.hidden)return;updateVendors();
@@ -581,7 +581,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   pane.scrollTop=scroll;
   if(!ranked.length)add(pane,'div',loading?'Loading document library…':workerCount?'Searching document text…':'No matching documents. Try a different vendor or keyword.','ct-blank');
   const chosen=ranked.find(r=>r.f.id===selectedId);if(!layout.hidden)detailView(chosen,plan);
-  if(loading)progress.textContent='Connecting to SharePoint and discovering relevant documents…';
+  if(loading)progress.textContent='Loading documents…';
   else{
    const target=searchTarget(plan,scope),unread=target.filter(f=>['Not indexed','Reading'].includes(f.state)).length,review=target.filter(f=>['Review','Unsupported'].includes(f.state)).length;
    const who=plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):'';
