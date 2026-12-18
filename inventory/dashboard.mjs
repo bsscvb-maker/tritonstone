@@ -357,6 +357,11 @@ const hasFigures=r=>[...r.total,...r.detail.flat()].some(v=>typeof v==='number'&
 export function branchCoverage(snapshot,year){
  const reported=new Map(),listed=new Map(),review=new Set(analyzeAnnual(snapshot,year).audit.filter(a=>a.issue!=='No reported count results.').map(a=>codeFor(a.code)||a.code));
  for(const r of snapshot.years[year]||[]){if(closedLocation(r.code,year))continue;const key=codeFor(r.code)||r.code;listed.set(key,r.code);if(hasFigures(r)){const entries=reported.get(key)||[];entries.push(r);reported.set(key,entries);}}
+ // Historical calendars can be partial imports. Annual 2025 results define the reporting roster; trailing-period years do not establish a complete roster.
+ if(year<=2025){
+   const entries=[...listed].map(([key,name])=>({key,name,reported:reported.has(key),status:reported.has(key)?(review.has(key)?'Reported – review needed':'Reported'):'Not Reported',dates:[]}));
+   return {available:year===2025,reported:reported.size,expected:year===2025?entries.length:null,entries,outside:[],showDates:false};
+ }
  const plan=snapshot.plans?.[year];if(!Array.isArray(plan))return {available:false,reported:reported.size,expected:null,entries:[...listed].map(([key,name])=>({key,name,reported:reported.has(key),status:reported.has(key)?(review.has(key)?'Reported – review needed':'Reported'):'Not Reported',dates:[]})),outside:[]};
  const expected=new Map();
  for(const entry of plan){for(const location of eventGroups(entry.name)){if(closedLocation(location.key,year))continue;const item=expected.get(location.key)||{...location,dates:[]};item.dates.push(entry.start);expected.set(location.key,item);}}
@@ -375,10 +380,10 @@ function metricDialog(title,description,body=null){
 }
 function coverageDialog(coverage,year,scheduled){
  const body=el('div');const list=scheduled.available?scheduled.entries:coverage.entries;
- const missing=list.filter(x=>!x.reported).length;
+ const missing=list.filter(x=>!x.reported).length;const showDates=scheduled.available&&scheduled.showDates!==false;
  const description=scheduled.available?scheduled.reported+' of '+scheduled.expected+' branches reported · '+missing+' not reported':coverage.reported+' branches reported · Expected count unavailable';
  const select=el('select');select.setAttribute('aria-label','Filter reporting status');for(const s of ['Not Reported','Reported','All'])select.append(el('option',s));const search=el('input');search.type='search';search.placeholder='Find a branch';search.setAttribute('aria-label','Find a branch');const results=el('div');
- function render(){const term=search.value.trim().toLowerCase();const items=list.filter(x=>(select.value==='All'||(select.value==='Reported'?x.reported:!x.reported))&&[x.name,x.key].some(v=>v.toLowerCase().includes(term)));results.replaceChildren(items.length?table(scheduled.available?['Location','Status','Scheduled date']:['Location','Status'],items.map(x=>[x.name,x.reported?'Reported':'Not Reported',...(scheduled.available?[x.dates.join(', ')||'—']:[])])):el('p','No matching locations.'));}
+ function render(){const term=search.value.trim().toLowerCase();const items=list.filter(x=>(select.value==='All'||(select.value==='Reported'?x.reported:!x.reported))&&[x.name,x.key].some(v=>v.toLowerCase().includes(term)));results.replaceChildren(items.length?table(showDates?['Location','Status','Scheduled date']:['Location','Status'],items.map(x=>[x.name,x.reported?'Reported':'Not Reported',...(showDates?[x.dates.join(', ')||'—']:[])])):el('p','No matching locations.'));}
  select.onchange=search.oninput=render;body.append(append(el('div',undefined,'inv-controls'),select,search),results);render();metricDialog('Reported Branches · '+year,description,body);
 }
 
@@ -392,7 +397,7 @@ function drawAnnual(target,snapshot,year){
  const fmt=(v,i)=>v==null?'—':i===0?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v):validRate(v)?rate(v,i===1?3:2):String(v);
  const reportedCell=(r,i,category=null)=>{if(!hasFigures(r))return el('span','—');const value=category===null?r.total[i]:r.detail[category][i];if(value===null||value===undefined)return el('span','—');if(i!==0&&!validRate(value)){const n=el('span','Review needed');n.title='Reported percentage requires review.';return n;}return el('span',fmt(value,i));};
  const reviewStatus=r=>!hasFigures(r)?'Not Reported':audit.some(a=>a.code===r.code&&a.column===r.column)?'Reported – review needed':'Reported';
- const workbookCoverage=()=>branchCoverage({...snapshot,plans:{}},year);const coverageValue=()=>{const c=branchCoverage(snapshot,year);return c.available?c.reported+' / '+c.expected:workbookCoverage().reported+' / '+(snapshot.plansPending?'…':'—');};
+ const workbookCoverage=()=>branchCoverage({...snapshot,plans:{}},year);const coverageValue=()=>{const c=branchCoverage(snapshot,year);return c.available?c.reported+' / '+c.expected:year<=2024?String(c.reported):workbookCoverage().reported+' / '+(snapshot.plansPending?'…':'—');};
  const metric=(label,value,tip,onClick)=>{const card=append(el('button',undefined,'inv-stat inv-perf-kpi inv-metric-card'),el('small',label),el('strong',value));card.type='button';const tooltip=el('span',tip,'inv-metric-tip');tooltip.setAttribute('role','tooltip');card.append(tooltip);card.setAttribute('aria-label',label+': '+value+'. '+tip);card.onclick=onClick||(()=>metricDialog(label,tip));return card;};
  const overview=panels.Overview;
  const accuracyRows=snapshot.years[year].filter(hasFigures).map(r=>r.total[2]).filter(validRate);
