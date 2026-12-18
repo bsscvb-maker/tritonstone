@@ -411,7 +411,7 @@ export async function mountInventory(view, signal, getToken, root, shared) {
   function show(target) {
     choices.forEach(([,pane],i)=>{pane.hidden=pane!==target;pane.style.display=pane===target?'':'none';if(pane===target)buttons[i].setAttribute('aria-current','page');else buttons[i].removeAttribute('aria-current');});
     if(target===performance&&!initialized){initialized=true;mountPerformance(performance,signal,getToken,root).catch(error=>{if(!signal.aborted)performance.append(el('p','Comparison unavailable: '+error.message));});}
-    if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=history261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
+    if(target===archive&&!archiveInitialized){archiveInitialized=true;import(new URL('inventory/archive.mjs?v=source-download261218',root)).then(({mountArchive})=>{if(!signal.aborted)return mountArchive(archive,{signal,...shared})}).catch(error=>{if(!signal.aborted)archive.append(el('p','Source archive unavailable: '+error.message));});}
     if(target===calendar&&!calendarInitialized){calendarInitialized=true;setupCalendar();}
   }
   function setupCalendar(){
