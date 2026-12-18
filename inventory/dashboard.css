@@ -159,3 +159,6 @@ section.inv-module-shell,section.inv-module-shell .inv-cal{background:transparen
 
 /* Align comparable numeric values and their headers consistently. */
 .inventory-report th.inv-numeric-cell,.inventory-report td.inv-numeric-cell,.inv-metric-dialog th.inv-numeric-cell,.inv-metric-dialog td.inv-numeric-cell{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Compact, keyboard-accessible sortable column headers. */
+.inventory-report th .inv-sort-header{display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;background:transparent;border:0;border-radius:5px;box-shadow:none;color:inherit;font:inherit;font-weight:700;padding:4px 0;min-height:28px;white-space:normal;text-align:inherit;cursor:pointer}.inventory-report th.inv-numeric-cell .inv-sort-header{justify-content:flex-end}.inventory-report th .inv-sort-header:hover{color:#a9ddff;background:transparent}.inventory-report th .inv-sort-header:focus-visible{outline:2px solid #7cb9ff;outline-offset:3px}.inventory-report .inv-sort-arrow{color:#b0c7e6;font-size:.85em;line-height:1;flex:none}.inventory-report th[aria-sort] .inv-sort-arrow{color:#68cfff;font-weight:700}@media print{.inventory-report .inv-sort-arrow{display:none}}
