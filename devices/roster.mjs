@@ -443,7 +443,14 @@ function workbookClient(signal){
       cache: 'no-store'
     });
     if (!response.ok) throw Error('Workbook download failed (' + response.status + ').');
-    return parse(await response.arrayBuffer(), false);
+    const bytes=await response.arrayBuffer();
+    try{
+      const {parseOffThread}=await import('../workbook-worker.mjs?v=1');
+      return await parseOffThread('inventory',bytes,signal);
+    }catch{
+      signal.throwIfAborted();
+      return parse(bytes,false);
+    }
   }
   async function resolveWorkbook(token) {
     const response = await graph(graphRoot + '/sites/' + siteHost + ':' + sitePath + '?$select=id', token);
@@ -490,7 +497,7 @@ export function warmInventory({account,userId,getToken}){
   pendingInventory=entry;
   const clear=()=>{if(pendingInventory===entry)pendingInventory=null};
   setTimeout(()=>{if(pendingInventory===entry)pendingInventory=null},60000);
-  import(parserUrl).catch(()=>{});
+
   entry.read=Promise.resolve().then(()=>getToken(false)).then(token=>{
     controller.signal.throwIfAborted();
     return workbookClient(controller.signal).readPrimary(token);
