@@ -1440,8 +1440,13 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
       const dl=node('dl');
       for(const field of config.fields.slice(1)){if(record.values[field]){dl.append(node('dt',field),node('dd',record.values[field]));}}
       if(config.checklist){const done=(record.checks||[]).length;dl.append(node('dt','Checklist'),node('dd',done+' of '+config.checklist.length+' complete'));}
-      const edit=node('button','Edit');edit.onclick=()=>editor(record);
-      card.append(heading,dl,edit);list.append(card);
+      const action=node('button',name==='Task Tracker'?'Actions':'Edit');
+      if(name==='Task Tracker'){
+        action.setAttribute('aria-label','Actions for '+(record.values.Task||'untitled task'));
+        action.setAttribute('aria-haspopup','dialog');
+      }
+      action.onclick=()=>name==='Task Tracker'?taskActions(record):editor(record);
+      card.append(heading,dl,action);list.append(card);
     }
     if(!filtered.length)list.append(node('div',records.length?'No matching records.':'No records yet. Add your first record to save it privately in OneDrive.','operations-empty'));
   }
@@ -1464,6 +1469,58 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
       return true;
     }catch(error){feedback.textContent='Unable to complete this request. Please try again.';return false;}
     finally{button.disabled=false;}
+  }
+  function taskActions(record){
+    if(!ready)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='operation-dialog';
+    const body=node('div','','operation-form');
+    const title=node('h2',record.values.Task||'Untitled task');
+    const feedback=node('p','');
+    feedback.setAttribute('role','status');
+    const actions=node('div','','operation-actions');
+    const edit=node('button','Edit task'),cancel=node('button','Cancel');
+    const completed=record.values.Status==='Completed';
+    const complete=node('button',completed?'Reopen':'Complete');
+    const remove=node('button','Delete task');
+    const buttons=[edit,cancel,complete,remove];
+    let saving=false,confirming=false;
+    cancel.onclick=()=>dialog.close();
+    edit.onclick=()=>{dialog.close();editor(record);};
+    dialog.oncancel=event=>{if(saving)event.preventDefault();};
+    async function apply(next,button){
+      saving=true;
+      buttons.forEach(control=>control.disabled=true);
+      try{
+        if(await save(next,button,feedback)){
+          dialog.close();
+          await load();
+        }
+      }finally{
+        saving=false;
+        buttons.forEach(control=>control.disabled=false);
+      }
+    }
+    complete.onclick=()=>apply(records.map(item=>item.id===record.id
+      ? {...item,values:{...item.values,Status:completed?'Open':'Completed'},updatedAt:new Date().toISOString()}
+      : item),complete);
+    remove.onclick=()=>{
+      if(!confirming){
+        confirming=true;
+        complete.hidden=edit.hidden=true;
+        remove.textContent='Confirm delete';
+        feedback.textContent='Delete this task from the tracker?';
+        cancel.focus();
+        return;
+      }
+      return apply(records.filter(item=>item.id!==record.id),remove);
+    };
+    actions.append(edit,complete,remove,cancel);
+    body.append(title,feedback,actions);
+    dialog.append(body);
+    document.body.append(dialog);
+    dialog.onclose=()=>dialog.remove();
+    dialog.showModal();
   }
   function editor(record){
     const dialog=document.createElement('dialog');dialog.className='operation-dialog';
