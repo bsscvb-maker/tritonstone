@@ -1488,10 +1488,16 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
       try{
         const request={scopes:['Mail.Read'],account:outlookAccount};
         let auth;
-        try{auth=await microsoft.acquireTokenSilent(request);}
-        catch(error){
-          if(!interactive||error.name!=='InteractionRequiredAuthError')throw error;
+        if(interactive&&!connected){
+          // Start directly from the click so the browser can open Microsoft's consent window.
           auth=await microsoft.acquireTokenPopup(request);
+        }else{
+          try{auth=await microsoft.acquireTokenSilent(request);}
+          catch(error){
+            if(!interactive||!(error.name==='InteractionRequiredAuthError'
+              ||['interaction_required','login_required','consent_required'].includes(error.errorCode)))throw error;
+            auth=await microsoft.acquireTokenPopup(request);
+          }
         }
         signal.throwIfAborted();
         if(auth.account?.homeAccountId!==outlookAccount.homeAccountId)throw Error('Connect with your Triton Stone account.');
@@ -1522,7 +1528,15 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
         pause.hidden=false;
         notice.textContent=incoming.length?incoming.length+' Outlook task(s) added.':'No new actionable Outlook messages found.';
       }catch(error){
-        if(!signal.aborted)notice.textContent=interactive?error.message:'Outlook sync needs attention. Select Check Outlook to retry.';
+        if(!signal.aborted){
+          if(!interactive)notice.textContent='Outlook sync needs attention. Select Check Outlook to retry.';
+          else if(error.errorCode==='popup_window_error'||error.errorCode==='empty_window_error')
+            notice.textContent='Allow pop-ups for this portal in your browser, then select Connect Outlook again.';
+          else if(/AADSTS(?:65001|90094|900941|65004)\b/.test(error.message||'')
+            ||error.errorCode==='consent_required')
+            notice.textContent='Microsoft requires consent for Mail.Read. If you submitted a request, a Triton Entra reviewer can check Admin consent requests.';
+          else notice.textContent=error.message||'Microsoft did not complete the Outlook connection.';
+        }
       }finally{
         checking=false;
         check.disabled=pause.disabled=false;
