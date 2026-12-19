@@ -1417,6 +1417,12 @@ function renderSpeedShip(panel, signal) {
   void load();
 }
 
+function compareTaskDueDates(a,b) {
+  const due = record => String(record.values['Due date'] || '').trim() || '9999';
+  return due(a).localeCompare(due(b))
+    || String(a.values.Task || '').localeCompare(String(b.values.Task || ''));
+}
+
 async function renderOperations(view,name,signal,{showHero = true} = {}) {
   const config=operationModules[name];
   if (showHero) operationHero(view,name==='Device Inventory'?'Device Setup Queue':config.label||name,config.description);
@@ -1432,6 +1438,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
   function draw() {
     list.replaceChildren();
     const filtered=records.filter(record=>JSON.stringify(record.values).toLowerCase().includes(search.value.toLowerCase()));
+    if(name==='Task Tracker')filtered.sort(compareTaskDueDates);
     for(const record of filtered){
       const card=node('article','','operation-record');
       const heading=node('div','','operation-record-heading');
@@ -1635,7 +1642,7 @@ function renderDashboard(view) {
     queue.replaceChildren();
     if(!etag){workStat('—','No list connected');add(queue,'p','No saved work list.');return}
     const groups=[['Open','Open'],['In progress','Active'],['Waiting','Waiting']];
-    const lists=groups.map(([key])=>records.filter(r=>r.values.Status===key).sort((a,b)=>String(a.values['Due date']||'9999').localeCompare(String(b.values['Due date']||'9999'))));
+    const lists=groups.map(([key])=>records.filter(r=>r.values.Status===key).sort(compareTaskDueDates));
     workStat(lists.flat().length,'Across all open stages');
     const tabs=add(queue,'div','','ops-stages'),rows=add(queue,'div','','ops-list');
     function show(index,all=false){
