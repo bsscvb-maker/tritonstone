@@ -13,7 +13,7 @@ function isAgreementSource(f){
 }
 function billingClauses(f){
  return passages(f.pages).filter(hit=>!hit.heading&&
-  /\b(?:free months?|months? free|at no (?:charge|cost)|waiv\w+|prorat\w+|billing (?:start|commencement|cycle|frequency)|begin billing|recurring (?:charge|fee)|one[- ]time (?:charge|fee)|net\s+\d{1,3})\b/i.test(hit.text));
+  /\b(?:free months?|months? free|at no (?:charge|cost)|waiv\w+|prorat\w+|billing (?:start|commencement|cycle|frequency)|begin billing|recurring (?:monthly |annual )?(?:charge|fee)|one[- ]time (?:charge|fee)|net\s+\d{1,3})\b/i.test(hit.text));
 }
 const termCache=new WeakMap();
 function reviewTerms(f){
@@ -484,7 +484,8 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
      continue;
     }
     const attr=add(section,'div','','ci-attributes');displayTerms(attr,f);
-    const billing=billingClauses(f);
+    const displayedClauses=new Set(reviewTerms(f).map(row=>row.hit.text));
+    const billing=billingClauses(f).filter(hit=>!displayedClauses.has(hit.text)).slice(0,5);
     if(billing.length){
      const box=add(attr,'article','','ci-attribute');
      add(box,'h3','Billing schedule & credits');
