@@ -1418,19 +1418,46 @@ function renderSpeedShip(panel, signal) {
 }
 
 
+function outlookSubjectDue(subject) {
+  const long=subject.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+  const short=subject.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})\b/);
+  let year,month,day;
+  if(long){
+    month=['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(long[1].toLowerCase())+1;
+    day=Number(long[2]);year=Number(long[3]);
+  }else if(short){
+    month=Number(short[1]);day=Number(short[2]);year=Number(short[3])+(short[3].length===2?2000:0);
+  }else return '';
+  const date=new Date(Date.UTC(year,month-1,day));
+  return date.getUTCMonth()===month-1&&date.getUTCDate()===day?date.toISOString().slice(0,10):'';
+}
+
 function outlookTask(message) {
   const subject=String(message.subject||'').trim();
   const body=String(message.bodyPreview||'').split(/-----Original Message-----|Unsubscribe/i)[0].trim();
   const flagged=message.flag?.flagStatus==='flagged';
   const sender=message.from?.emailAddress?.address||'';
   if(!message.id||!subject||message.isDraft)return null;
-  if(!flagged&&(/no[._ -]*reply|newsletter/i.test(sender)
-    ||/automatic reply|out of office|no action (?:is )?(?:needed|required)|daily digest/i.test(subject+' '+body)))return null;
-  const action=body.match(/(?:\bplease\s+|\b(?:can|could|would)\s+you\s+(?:please\s+)?)(?:review|approve|confirm|reply|respond|send|provide|submit|schedule|update|complete|sign|check)\b[^.!?\n]{0,170}/i)?.[0];
-  if(!flagged&&!action)return null;
+  if(!flagged&&/automatic reply|out of office|daily digest/i.test(subject))return null;
+  const workflowSubject=subject.replace(/^(?:(?:fw|fwd|re):\s*)+/i,'');
+  let nextAction='',due='';
+  if(/\bretir(?:e[sd]?|ement|ing)|\bdeprecat(?:ed|ion|ing|es)\b/i.test(workflowSubject)&&/\bmigrat(?:e|ion|ing)\b/i.test(workflowSubject)){
+    nextAction='Identify affected integrations and coordinate migration before the retirement date.';
+    due=outlookSubjectDue(workflowSubject);
+  }else if(/\bnew hire\b.*\bbenefits?\s+enroll?ment\b/i.test(workflowSubject)){
+    nextAction='Review the enrollment notice and complete any required follow-up.';
+  }else if(/^new hire\s*[-–—:]/i.test(workflowSubject)){
+    nextAction='Confirm onboarding requirements and prepare the new hire’s equipment and access before the start date.';
+    due=outlookSubjectDue(workflowSubject);
+  }else if(/\b(?:chromebook|laptop|computer|device|tablet|mobile)\b.*\b(?:pricing|quote|proposal)\b|\b(?:pricing|quote|proposal)\b.*\b(?:chromebook|laptop|computer|device|tablet|mobile)\b/i.test(workflowSubject)){
+    nextAction='Review the vendor pricing and confirm the purchasing next step.';
+  }
+  const action=(workflowSubject+' '+body).match(/(?:\bplease\s+|\b(?:can|could|would)\s+you\s+(?:please\s+)?)(?:review|approve|confirm|reply|respond|send|provide|submit|schedule|update|complete|sign|check|migrate)\b[^.!?\n]{0,170}/i)?.[0];
+  if(!flagged&&!nextAction&&(!action||/no[._ -]*reply|newsletter/i.test(sender)
+    ||/no action (?:is )?(?:needed|required)/i.test(subject+' '+body)))return null;
   if(!/^https:\/\/(?:outlook\.office\.com|outlook\.office365\.com|outlook\.cloud\.microsoft|outlook\.live\.com)\//i.test(message.webLink||''))return null;
-  return {id:'outlook:'+message.id,values:{Task:subject.slice(0,240),'Assigned to':'Todd Humphrey',Status:'Open','Due date':'',Priority:'Medium',
-    Notes:action||'Review the flagged Outlook email and decide the next action.'},outlookUrl:message.webLink,updatedAt:new Date().toISOString()};
+  return {id:'outlook:'+message.id,values:{Task:subject.slice(0,240),'Assigned to':'Todd Humphrey',Status:'Open','Due date':due,Priority:'Medium',
+    Notes:nextAction||action||'Review the flagged Outlook email and decide the next action.'},outlookUrl:message.webLink,updatedAt:new Date().toISOString()};
 }
 
 function compareTaskDueDates(a,b) {
@@ -1503,16 +1530,24 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
         if(auth.account?.homeAccountId!==outlookAccount.homeAccountId)throw Error('Connect with your Triton Stone account.');
         const parameters=new URLSearchParams({
           '$select':'id,subject,bodyPreview,webLink,flag,from,isDraft,receivedDateTime',
-          '$filter':'receivedDateTime ge '+new Date(Date.now()-7*86400000).toISOString(),
+          '$filter':'receivedDateTime ge '+new Date(Date.now()-(interactive?30:7)*86400000).toISOString(),
           '$orderby':'receivedDateTime desc','$top':'100'
         });
-        const response=await fetch('https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?'+parameters,{
-          headers:{Authorization:'Bearer '+auth.accessToken,Prefer:'IdType="ImmutableId"'},cache:'no-store',signal
-        });
-        if(!response.ok)throw Error('Outlook mail access could not be verified. Check Microsoft permissions and retry.');
-        const {value}=await response.json();
+        const messages=[];
+        let page='https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?'+parameters;
+        for(let count=0;page&&count<(interactive?10:3);count++){
+          const url=new URL(page);
+          if(url.origin!=='https://graph.microsoft.com'||!/^\/v1\.0\/(?:me|users\/[^/]+)\/mailfolders(?:\/[^/]+|\([^/]+\))\/messages$/i.test(url.pathname))throw Error('Unexpected Outlook paging link.');
+          const response=await fetch(url,{
+            headers:{Authorization:'Bearer '+auth.accessToken,Prefer:'IdType="ImmutableId"'},cache:'no-store',signal
+          });
+          if(!response.ok)throw Error('Outlook mail access could not be verified. Check Microsoft permissions and retry.');
+          const data=await response.json();
+          messages.push(...(data.value||[]));
+          page=data['@odata.nextLink'];
+        }
         const known=new Set(records.map(record=>record.id));
-        const incoming=(value||[]).map(outlookTask).filter(task=>{
+        const incoming=messages.map(outlookTask).filter(task=>{
           if(!task||known.has(task.id))return false;
           known.add(task.id);
           return true;
