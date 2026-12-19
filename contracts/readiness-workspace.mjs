@@ -3,9 +3,21 @@ import {categories,classify,vendorLabel,docTitle,topics,queryPlan,searchDocument
 import {mountContractReader,extractWordSections} from './intel-reader.mjs?v=20261217-intel1';
 import {parseCandidateDate,deadlineCandidates,summaryEvidence,computedNoticeDates} from './intelligence.mjs?v=20261217-intel2';
 
+const agreementKinds=new Set(['Contracts & agreements','Amendments & renewals','SLAs & service schedules','Statements of work']);
+function isBillingDocument(f){
+ return /\b(?:invoice|receipt|bill)(?:s)?\b/i.test(f.name.replace(/[_-]/g,' ')) &&
+  !/\b(?:bill of (?:sale|materials|lading)|agreement|contract|amendment)\b/i.test(f.name.replace(/[_-]/g,' '));
+}
+function isAgreementSource(f){
+ return agreementKinds.has(f.kind)&&!isBillingDocument(f);
+}
+function billingClauses(f){
+ return passages(f.pages).filter(hit=>!hit.heading&&
+  /\b(?:free months?|months? free|at no (?:charge|cost)|waiv\w+|prorat\w+|billing (?:start|commencement|cycle|frequency)|begin billing|recurring (?:monthly |annual )?(?:charge|fee)|one[- ]time (?:charge|fee)|net\s+\d{1,3})\b/i.test(hit.text));
+}
 const termCache=new WeakMap();
 function reviewTerms(f){
- if(!f.pages?.length)return [];
+ if(!isAgreementSource(f)||!f.pages?.length)return [];
  if(termCache.has(f.pages))return termCache.get(f.pages);
  const rows=[], all=passages(f.pages), signatures=[], lengths=new Set();
  let lastSignature,fromEffective;
@@ -253,6 +265,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   }
  }
  const docs=()=>[...files.values()];
+ const agreementDocs=()=>docs().filter(isAgreementSource);
  const cacheKey=f=>JSON.stringify([account.homeAccountId,drive,f.id,f.eTag]);
  const cached=f=>f.eTag?cache.get(cacheKey(f)):null;
  signal.addEventListener('abort',()=>{viewerController?.abort();clearTimeout(queryTimer);clearTimeout(drawTimer);if(dialog.open)dialog.close();files.clear()},{once:true});
@@ -383,7 +396,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   const box=add(overview,'section','','ci-contract-summary');
   add(box,'h2',label+(plan.scope.size?' · '+[...plan.scope].map(vendorLabel).join(', '):''));
   const seen=new Set();
-  const findings=answerEvidence(scope,plan.intent).filter(({f})=>{
+  const findings=answerEvidence(scope.filter(isAgreementSource),plan.intent).filter(({f})=>{
    // Only collapse fully indexed duplicates with the same filename and extracted content.
    if(f.state!=='Indexed')return true;
    const key=JSON.stringify([f.vendor,f.name,passages(f.pages).map(p=>p.text)]);
@@ -454,21 +467,37 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
    }
    const header=add(overview,'div','','ci-sectionhead'),intro=add(header,'div');add(intro,'h2',vendorLabel(vendor.value));add(intro,'p','Contract intelligence · document-by-document findings');button(header,'All vendors',()=>chooseVendor(''),'ct-open');
    const group=docs().filter(f=>f.vendor===vendor.value);
+   if(!group.some(isAgreementSource))add(overview,'p','Signed agreement needed to populate contract terms.','ci-subtle');
    const checked=group.filter(f=>!['Reading','Not indexed'].includes(f.state)).length;
    add(overview,'p',checked+' of '+group.length+' documents processed · '+group.filter(f=>['Review','Unsupported'].includes(f.state)).length+' require original review.','ci-subtle');
    add(overview,'p','Each agreement is shown separately so unrelated service orders and conflicting amendments are not combined. Values are extracted from source text, not independently verified.','ci-subtle');
-   for(const f of group){
+   for(const f of [...group].sort((a,b)=>Number(isAgreementSource(b))-Number(isAgreementSource(a)))){
     const section=add(overview,'article','','ci-contract-summary');
     add(section,'h3',docTitle(f));add(section,'p',f.kind+' · '+f.state,'ci-meta');
     button(section,'Open original in reader',()=>preview(f),'ct-open');
+    if(isBillingDocument(f)){
+     add(section,'p','Billing record available for invoice reconciliation.','ci-subtle');
+     continue;
+    }
+    if(!isAgreementSource(f)){
+     add(section,'p',['Reading','Not indexed'].includes(f.state)?'Checking document type…':'Open the original to verify whether it contains agreement terms.','ci-subtle');
+     continue;
+    }
     const attr=add(section,'div','','ci-attributes');displayTerms(attr,f);
+    const displayedClauses=new Set(reviewTerms(f).map(row=>row.hit.text));
+    const billing=billingClauses(f).filter(hit=>!displayedClauses.has(hit.text)).slice(0,5);
+    if(billing.length){
+     const box=add(attr,'article','','ci-attribute');
+     add(box,'h3','Billing schedule & credits');
+     for(const hit of billing){add(box,'p',hit.text);button(box,'Read source · '+hit.ref,()=>preview(f,hit),'ct-textlink');}
+    }
     for(const item of summaryEvidence([f])){
      const box=add(attr,'article','','ci-attribute');add(box,'h3',item.label);
      if(item.items.length){
       const values=[...new Set(item.items.map(x=>x.value).filter(Boolean))];
       if(values.length){add(box,'p',values.join(' / '));if(values.length>1)add(box,'small','Multiple values — verify controlling term.','ci-meta');}
       const details=add(box,'details');add(details,'summary',item.items.length+' supporting reference'+(item.items.length===1?'':'s'));
-      for(const {f:source,hit,value} of item.items){if(!value)add(details,'p',hit.text);button(details,hit.ref,()=>preview(source,hit),'ct-textlink')}
+      for(const {f:source,hit,value} of item.items){add(details,'p',hit.text);button(details,'Read source · '+hit.ref,()=>preview(source,hit),'ct-textlink')}
      }else add(box,'p',['Reading','Not indexed'].includes(f.state)?'Reading document…':f.state==='Unsupported'||f.state==='Review'?'Original review required':'Not found in readable text');
     }
     for(const item of computedNoticeDates([f])){
@@ -481,7 +510,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   if(mode==='deadlines'){
    const head=add(overview,'div','','ci-sectionhead'),intro=add(head,'div');add(intro,'h2','Renewal watch');add(intro,'p','Renewal, expiration and notice dates from every accessible contract document.');
    const scan=button(head,scanRequested?'Scan requested':'Scan contract dates',()=>{scanRequested=true;runReady=true;draw();pump()},'ct-open ct-primary');scan.disabled=scanRequested||loading;
-   const relevant=[...deadlineCandidates(docs()),...computedNoticeDates(docs())].sort((a,b)=>a.t-b.t),upcoming=relevant.filter(x=>x.days>=0&&x.days<=180),later=relevant.filter(x=>x.days>180),past=relevant.filter(x=>x.days<0);
+   const relevant=[...deadlineCandidates(agreementDocs()),...computedNoticeDates(agreementDocs())].sort((a,b)=>a.t-b.t),upcoming=relevant.filter(x=>x.days>=0&&x.days<=180),later=relevant.filter(x=>x.days>180),past=relevant.filter(x=>x.days<0);
    const remaining=docs().filter(f=>['Not indexed','Reading'].includes(f.state)).length,limited=docs().filter(f=>['Review','Unsupported'].includes(f.state)).length;
    add(overview,'p',remaining?(scanRequested?'Scanning accessible documents; results will update as they are read.':'Reading all accessible contracts automatically…'):'Available text has been checked.','ci-subtle');
    const known=new Set(relevant.map(x=>x.f.id)),records=docs().sort((a,b)=>vendorLabel(a.vendor).localeCompare(vendorLabel(b.vendor))||a.name.localeCompare(b.name));
@@ -592,7 +621,7 @@ export async function mountContractWorkspace(view,{signal,account,isCurrent,getS
   }
  }
  let manualSelection=false,store;
- const readiness=makeReadinessUI({add,button,link,dialog,docs,readCandidates:()=>[...deadlineCandidates(docs()),...computedNoticeDates(docs())].sort((a,b)=>a.t-b.t),preview,docTitle,vendorLabel,signal,alive,redraw:draw,getStore:()=>drive&&!loading?(store||=readinessStore({drive,getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken,signal})):null});
+ const readiness=makeReadinessUI({add,button,link,dialog,docs,readCandidates:()=>[...deadlineCandidates(agreementDocs()),...computedNoticeDates(agreementDocs())].sort((a,b)=>a.t-b.t),preview,docTitle,vendorLabel,signal,alive,redraw:draw,getStore:()=>drive&&!loading?(store||=readinessStore({drive,getReadToken:getSharePointToken,getWriteToken:getWorkbookWriteToken,signal})):null});
  function runQuery(immediate=false){if(q.value.trim())mode='search';manualSelection=false;selectedId=null;draw();clearTimeout(queryTimer);queryTimer=setTimeout(()=>{runReady=true;pump()},immediate?0:300)}
  form.onsubmit=e=>{e.preventDefault();mode='search';runQuery(true)};q.oninput=()=>{if(mode==='vendors'){vendor.value='';type.value=''}mode='search';runQuery()};type.onchange=()=>runQuery(true);vendor.onchange=()=>{if(mode==='vendors')chooseVendor(vendor.value);else runQuery(true)};
  draw();
