@@ -1463,7 +1463,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
     catch(error){if(!signal.aborted){status.textContent='Unable to complete this request. Please try again.'+' Refresh to retry.';}}
     finally{add.disabled=!ready;refresh.disabled=false;}
   }
-  async function save(next,button,feedback){
+  async function save(next,button,feedback,editedTask){
     button.disabled=true;
     try{
       const token=await operationsToken(true);
@@ -1473,8 +1473,24 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
       if(etag)headers['If-Match']=etag;
       const response=await fetch(operationsEndpoint(name)+':/content',{method:'PUT',headers,body:JSON.stringify({records:next}),signal});
       if(!response.ok)throw Error(response.status===412?'Records changed on another device. Refresh before saving.':'OneDrive did not save the record ('+response.status+'). Microsoft write access may need approval.');
+      if(editedTask){
+        const expected=editedTask.values['Due date']||'';
+        for(let attempt=0;attempt<3;attempt++){
+          if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*350));
+          const saved=await readOperations(name,token,signal);
+          const task=saved.records.find(item=>item.id===editedTask.id);
+          if(task&&(task.values['Due date']||'')===expected){
+            records=saved.records;
+            etag=saved.etag;
+            status.textContent=records.length+' records · Private OneDrive storage';
+            draw();
+            return true;
+          }
+        }
+        throw Error('OneDrive did not confirm the saved due date. Refresh the task list before retrying.');
+      }
       return true;
-    }catch(error){feedback.textContent='Unable to complete this request. Please try again.';return false;}
+    }catch(error){feedback.textContent=editedTask?error.message:'Unable to complete this request. Please try again.';return false;}
     finally{button.disabled=false;}
   }
   function taskActions(record){
@@ -1547,7 +1563,7 @@ async function renderOperations(view,name,signal,{showHero = true} = {}) {
     const feedback=node('p','');feedback.setAttribute('role','status');
     const actions=node('div','','operation-actions');const cancel=node('button','Cancel'),submit=node('button','Save to OneDrive','primary');cancel.type='button';cancel.onclick=()=>dialog.close();submit.type='submit';actions.append(cancel,submit);
     if(record){const remove=node('button','Delete record');remove.type='button';remove.onclick=async()=>{if(!confirm('Delete this record?'))return;if(await save(records.filter(x=>x.id!==record.id),remove,feedback)){dialog.close();await load();}};actions.prepend(remove);}
-    form.append(feedback,actions);form.onsubmit=async event=>{event.preventDefault();const item={id:record?.id||crypto.randomUUID(),values:Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()])),checks:checks.filter(([,input])=>input.checked).map(([name])=>name),updatedAt:new Date().toISOString()};const next=record?records.map(x=>x.id===record.id?item:x):[item,...records];if(await save(next,submit,feedback)){dialog.close();await load();}};
+    form.append(feedback,actions);form.onsubmit=async event=>{event.preventDefault();const item={id:record?.id||crypto.randomUUID(),values:Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()])),checks:checks.filter(([,input])=>input.checked).map(([name])=>name),updatedAt:new Date().toISOString()};const next=record?records.map(x=>x.id===record.id?item:x):[item,...records];const editedTask=name==='Task Tracker'?item:undefined;if(await save(next,submit,feedback,editedTask)){dialog.close();if(!editedTask)await load();}};
     dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
   }
   search.oninput=draw;refresh.onclick=load;add.onclick=()=>{if(ready)editor();};await load();
