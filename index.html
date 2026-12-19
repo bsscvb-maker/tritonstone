@@ -1435,7 +1435,12 @@ function outlookTask(message) {
 
 function compareTaskDueDates(a,b) {
   const due = record => String(record.values['Due date'] || '').trim() || '9999';
+  const priority = record => {
+    const value=String(record.values.Priority||'').trim().toLowerCase();
+    return /^(high|critical|tier1)\b/.test(value)?0:/^(medium|normal|tier2)\b/.test(value)?1:/^(low|tier3)\b/.test(value)?2:3;
+  };
   return due(a).localeCompare(due(b))
+    || priority(a)-priority(b)
     || String(a.values.Task || '').localeCompare(String(b.values.Task || ''));
 }
 
